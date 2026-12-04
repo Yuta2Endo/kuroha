@@ -4,27 +4,31 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 01 foundation complete locally; awaiting owner review. Not deployed.
+**Status:** Stage 02 portal experience complete locally; awaiting owner review. Not deployed.
 
 ## Current implementation status
 
 Stage 01 established the application boundaries, design system, responsive
-portal shell, and quality gates. It did **not** implement authentication,
-persistence, multi-tenancy, content editing, search, media, moderation, custom
-domains, or production deployment.
+shell, and quality gates. Stage 02 added the portal experience over typed
+fixtures: discovery, Wiki previews, categories, search, community, informational
+pages, route metadata, and complete loading/empty/unavailable states.
 
-| Area | Stage 01 state |
+Neither stage implements authentication, persistence, multi-tenancy, content
+editing, live search, media, moderation, custom domains, or production
+deployment.
+
+| Area | Current state |
 |---|---|
-| Web | Next.js 16 App Router portal shell with responsive header, hero, discovery sections, theme toggle, search entry point, and placeholder routes |
+| Web | Next.js 16 App Router portal with home, discovery, Wiki previews, categories, community, search, create, about, help, legal, and account placeholders |
 | API | NestJS 11 service with `GET /api/v1/health`, Helmet, CORS allowlist, validation pipe, and shutdown hooks |
 | Worker | Node.js process with a typed heartbeat and graceful shutdown |
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
-| Content | Clearly labelled sample data only; no database or editorial workflow |
-| Tests | Unit tests, API integration test, and Playwright/axe browser checks |
-| CI | GitHub Actions workflow defined for lint, typecheck, test, build, and E2E |
+| Content | Typed sample data only in development/demo mode; production builds render empty states and no sample records |
+| Tests | Vitest unit tests, API integration tests, and Playwright/axe browser checks |
+| CI | GitHub Actions workflow for format, lint, typecheck, unit tests, API tests, build, and E2E |
 | Deployment | None. No DNS, hosting, database, or production change has been made |
 
-Stage 02 has not started. The Stage 01 gate is waiting for owner review.
+The Stage 02 gate is waiting for owner review. Stage 03 has not started.
 
 ## Product statement
 
@@ -88,9 +92,12 @@ Services:
 Optional environment overrides are documented in `.env.example`. Copy it to
 `.env.local` only when you need to change a default. Do not commit secrets.
 
-The portal uses sample data. `NEXT_PUBLIC_DEMO_MODE` defaults to true outside
-production, and the UI displays a visible demo banner. There are no fake
-production metrics or claims of live data.
+The portal uses typed sample data only in development/demo mode.
+`NEXT_PUBLIC_DEMO_MODE` defaults to true outside production, and the UI displays
+a visible demo banner. A production build without that flag renders “not
+connected” alerts and empty states instead of sample content. Card counts are
+derived from the sample records; there are no fabricated production metrics or
+claims of live data.
 
 ## Quality gates
 
@@ -108,33 +115,42 @@ pnpm test:e2e
 
 Verified locally on 2026-12-04:
 
-- `pnpm typecheck` — all 7 workspace projects pass.
-- `pnpm test` — 4 test files, 10 tests pass.
-- `pnpm --filter @kuroha/api test` — 2 API integration tests pass.
-- `pnpm build` — Next.js production build succeeds; API and worker compile.
-- `pnpm lint` — clean.
 - `pnpm format:check` — clean.
-- `pnpm test:e2e` — 9 passed, 1 intentionally skipped (desktop-only run of the
-  mobile-menu test). Axe reports no critical or serious violations on the home
-  page in desktop and mobile Chromium; no horizontal overflow at 360px.
+- `pnpm lint` — clean.
+- `pnpm typecheck` — all 7 workspace projects pass.
+- `pnpm test` — 5 test files, 16 tests pass.
+- `pnpm test:api` — 2 API integration tests pass.
+- `pnpm build` — Next.js production build succeeds; 18 routes generated; API
+  and worker compile.
+- `pnpm test:e2e` — 15 passed, 1 intentionally skipped (desktop run of the
+  mobile-menu test). Axe reports no critical or serious violations on the home,
+  discovery, search, and category routes in desktop and mobile Chromium; no
+  horizontal overflow at 360px on key routes.
+- Production smoke — `/`, `/discover`, and `/search?q=anime` return 200 without
+  sample records when demo mode is disabled.
 
 The GitHub Actions workflow has not run remotely because this repository has
 not been pushed. The local commands match the workflow steps.
 
 ## Security and accessibility baseline
 
-Stage 01 includes:
+Stages 01–02 include:
 
 - Security headers on web responses, including a report-only Content Security
   Policy and production-only HSTS.
 - No `dangerouslySetInnerHTML`, no inline theme script, and no secrets in the
   repository.
+- A preview `noindex, nofollow` policy, a disallow-all `robots.txt`, and a
+  sitemap for the portal routes.
 - API Helmet headers, an explicit CORS origin, request validation, and no
   privileged database access.
+- Demo content gated behind an explicit mode; production builds show empty and
+  unavailable states instead of sample records.
 - Semantic landmarks, a skip link, visible focus styles, keyboard-operable
   menus, reduced-motion handling, and labelled form controls.
-- Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on the portal home
-  page. This is a baseline, not a complete manual accessibility audit.
+- Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on the home,
+  discovery, search, and category routes. This is a baseline, not a complete
+  manual accessibility audit.
 
 Authentication, authorization, tenant isolation, audit logging, rate limiting,
 and data protection are **not implemented yet**. They are mandatory before any
@@ -175,7 +191,7 @@ feature that stores or exposes user or Wiki data.
 | `docs/opencode/STAGE_00_AUDIT.md` | First task: inspect repository, no implementation |
 | `docs/opencode/STAGE_PROMPT_TEMPLATE.md` | Template for future stages |
 | `docs/DECISIONS_AND_OPEN_QUESTIONS.md` | Decisions to preserve and items to resolve |
-| `docs/reports/` | Stage audit and implementation reports |
+| `docs/reports/` | Stage audit and implementation reports, including `STAGE_02_REPORT.md` |
 | `docs/adr/` | Architecture decision records |
 
 ## Important implementation rule
@@ -185,9 +201,9 @@ This documentation describes the target product. It does **not** prove that any 
 ## Stage gates
 
 - **Stage 00:** repository and architecture audit — complete.
-- **Stage 01:** foundation, design system, and portal shell — complete locally,
-  awaiting owner review.
-- **Stage 02:** portal experience — not started.
+- **Stage 01:** foundation, design system, and portal shell — complete locally.
+- **Stage 02:** portal experience — complete locally, awaiting owner review.
+- **Stage 03:** identity and access — not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

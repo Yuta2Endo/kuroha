@@ -19,6 +19,7 @@
     "pretypecheck": "pnpm --filter @kuroha/config --filter @kuroha/contracts build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "test:api": "pnpm --filter @kuroha/api test",
     "test:watch": "vitest",
     "pretest:e2e": "pnpm --filter @kuroha/config --filter @kuroha/contracts build",
     "test:e2e": "playwright test",

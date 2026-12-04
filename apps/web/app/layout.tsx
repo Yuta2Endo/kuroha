@@ -54,6 +54,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang="en"
       data-theme={theme}
+      data-scroll-behavior="smooth"
       className={`${exo.variable} ${inter.variable}`}
       suppressHydrationWarning
     >

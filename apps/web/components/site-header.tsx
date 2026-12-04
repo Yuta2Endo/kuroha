@@ -38,6 +38,12 @@ export function SiteHeader({ initialTheme = 'dark' }: SiteHeaderProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <Link
+            href="/login"
+            className="hidden rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:inline-flex"
+          >
+            Sign in
+          </Link>
           <ThemeToggle initialTheme={initialTheme} />
           <MobileMenu />
         </div>

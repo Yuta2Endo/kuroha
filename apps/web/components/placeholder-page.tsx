@@ -18,7 +18,7 @@ export function PlaceholderPage({ eyebrow, title, description, note }: Placehold
       <div className="mt-8 max-w-3xl space-y-6">
         <Alert variant="info">
           {note ??
-            'This area is intentionally a skeleton in Stage 01. Accounts, data, search, and publishing arrive in later approved stages.'}
+            'This area is intentionally a preview shell. Accounts, data, search, and publishing arrive in later approved stages.'}
         </Alert>
 
         <EmptyState

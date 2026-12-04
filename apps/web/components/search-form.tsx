@@ -5,9 +5,10 @@ import { Button } from '@kuroha/ui';
 export type SearchFormProps = {
   id?: string;
   compact?: boolean;
+  defaultValue?: string;
 };
 
-export function SearchForm({ id = 'site-search', compact = false }: SearchFormProps) {
+export function SearchForm({ id = 'site-search', compact = false, defaultValue }: SearchFormProps) {
   return (
     <form action="/search" method="get" role="search" className="w-full">
       <label htmlFor={id} className="sr-only">
@@ -24,6 +25,7 @@ export function SearchForm({ id = 'site-search', compact = false }: SearchFormPr
             name="q"
             type="search"
             autoComplete="off"
+            defaultValue={defaultValue}
             placeholder="Search wikis and articles"
             className="h-10 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 pl-9 pr-3 text-sm text-text placeholder:text-text-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />

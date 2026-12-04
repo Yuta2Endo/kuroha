@@ -1,22 +1,29 @@
 import Link from 'next/link';
 
-import type { DemoArticle } from '@/lib/demo-data';
+import type { PortalArticle } from '@/lib/portal-data';
 
-export function ArticleRow({ article }: { article: DemoArticle }) {
+export function ArticleRow({
+  article,
+  showSummary = false,
+}: {
+  article: PortalArticle;
+  showSummary?: boolean;
+}) {
   return (
     <article className="flex flex-col gap-2 border-b border-border py-4 last:border-b-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
       <div className="min-w-0 space-y-1">
         <p className="text-xs text-text-subtle">
-          {article.wiki} · {article.category}
+          {article.wikiName} · {article.categoryName}
         </p>
         <h3 className="text-base font-medium leading-snug text-text">
           <Link
-            href={`/search?q=${encodeURIComponent(article.title)}`}
+            href={`/wikis/${article.wikiSlug}#${article.slug}`}
             className="rounded-sm transition-colors hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             {article.title}
           </Link>
         </h3>
+        {showSummary ? <p className="text-sm text-text-muted">{article.summary}</p> : null}
       </div>
       <p className="shrink-0 text-xs text-text-subtle">{article.updatedAt}</p>
     </article>

@@ -1,18 +1,55 @@
+import { Compass } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { buttonVariants, Container, EmptyState, SectionHeading } from '@kuroha/ui';
 
-export const metadata: Metadata = {
+import { CategoryCard } from '@/components/category-card';
+import { DemoBanner } from '@/components/demo-banner';
+import { createPageMetadata } from '@/lib/metadata';
+import { getPortalData } from '@/lib/portal-data';
+
+export const metadata: Metadata = createPageMetadata({
   title: 'Categories',
-};
+  description: 'Browse public knowledge categories across independent wikis in the KUROHA network.',
+  path: '/categories',
+});
 
 export default function CategoriesPage() {
+  const data = getPortalData();
+
   return (
-    <PlaceholderPage
-      eyebrow="Categories"
-      title="Browse by subject"
-      description="Categories will help readers move across independent wikis without flattening their local editorial choices."
-      note="Category pages depend on the content model and public visibility rules. The sample pills on the portal are illustrative only."
-    />
+    <>
+      <DemoBanner />
+      <Container className="py-16 sm:py-20">
+        <SectionHeading
+          as="h1"
+          eyebrow="Categories"
+          title="Browse by subject"
+          description="Categories help readers move across independent wikis without flattening their local editorial choices."
+        />
+
+        {data.categories.length > 0 ? (
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {data.categories.map((category) => (
+              <CategoryCard key={category.slug} category={category} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-8">
+            <EmptyState
+              icon={<Compass className="size-8" aria-hidden="true" />}
+              title="No categories yet"
+              description="Categories will appear when public content is connected."
+              action={
+                <Link href="/" className={buttonVariants({ variant: 'secondary' })}>
+                  Back to the portal
+                </Link>
+              }
+            />
+          </div>
+        )}
+      </Container>
+    </>
   );
 }

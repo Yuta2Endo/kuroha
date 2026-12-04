@@ -1,18 +1,95 @@
+import { Library } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { buttonVariants, Container, EmptyState, SectionHeading } from '@kuroha/ui';
 
-export const metadata: Metadata = {
+import { DemoBanner } from '@/components/demo-banner';
+import { WikiCard } from '@/components/wiki-card';
+import { createPageMetadata } from '@/lib/metadata';
+import { getPortalData, getWikisForCategory } from '@/lib/portal-data';
+
+export const metadata: Metadata = createPageMetadata({
   title: 'Wikis',
+  description: 'Explore independent, community-maintained knowledge spaces in the KUROHA network.',
+  path: '/wikis',
+});
+
+type WikisPageProps = {
+  searchParams: Promise<{ category?: string | string[] }>;
 };
 
-export default function WikisPage() {
+export default async function WikisPage({ searchParams }: WikisPageProps) {
+  const params = await searchParams;
+  const rawCategory = Array.isArray(params.category) ? params.category[0] : params.category;
+  const data = getPortalData();
+  const activeCategory = rawCategory
+    ? data.categories.find((category) => category.slug === rawCategory)
+    : undefined;
+  const wikis = activeCategory ? getWikisForCategory(data, activeCategory.slug) : data.wikis;
+
   return (
-    <PlaceholderPage
-      eyebrow="Wikis"
-      title="Independent knowledge spaces"
-      description="Every wiki will have its own community, governance, and editorial identity while sharing KUROHA's foundations."
-      note="The wiki directory will be connected after tenancy, domains, and public visibility rules are implemented."
-    />
+    <>
+      <DemoBanner />
+      <Container className="py-16 sm:py-20">
+        <SectionHeading
+          as="h1"
+          eyebrow="Wikis"
+          title="Independent knowledge spaces"
+          description="Every wiki has its own community, governance, and editorial identity while sharing KUROHA's foundations."
+        />
+
+        <div className="mt-8 flex flex-wrap gap-2" aria-label="Filter wikis by category">
+          <Link
+            href="/wikis"
+            aria-current={!activeCategory ? 'page' : undefined}
+            className={buttonVariants({
+              variant: activeCategory ? 'ghost' : 'secondary',
+              size: 'sm',
+            })}
+          >
+            All wikis
+          </Link>
+          {data.categories.map((category) => (
+            <Link
+              key={category.slug}
+              href={`/wikis?category=${category.slug}`}
+              aria-current={activeCategory?.slug === category.slug ? 'page' : undefined}
+              className={buttonVariants({
+                variant: activeCategory?.slug === category.slug ? 'secondary' : 'ghost',
+                size: 'sm',
+              })}
+            >
+              {category.name}
+            </Link>
+          ))}
+        </div>
+
+        {wikis.length > 0 ? (
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {wikis.map((wiki) => (
+              <WikiCard key={wiki.slug} wiki={wiki} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-8">
+            <EmptyState
+              icon={<Library className="size-8" aria-hidden="true" />}
+              title={activeCategory ? 'No wikis in this category yet' : 'No public wikis yet'}
+              description={
+                activeCategory
+                  ? 'Try another category or browse the full directory.'
+                  : 'The public directory will appear when tenancy and visibility are connected.'
+              }
+              action={
+                <Link href="/wikis" className={buttonVariants({ variant: 'secondary' })}>
+                  Browse all wikis
+                </Link>
+              }
+            />
+          </div>
+        )}
+      </Container>
+    </>
   );
 }

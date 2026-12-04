@@ -49,8 +49,11 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Unit and integration tests
+      - name: Unit tests
         run: pnpm test
+
+      - name: API integration tests
+        run: pnpm test:api
 
       - name: Build
         run: pnpm build
