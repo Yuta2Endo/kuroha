@@ -86,6 +86,9 @@ authenticator signs in. These tests run on desktop and mobile Chromium.
   separate, privacy-reviewed intake path and their own retention decision.
 - OIDC sign-in and password recovery are now audited; see
   `docs/reports/STAGE_11_RECOVERY_AUDIT.md` for their remaining limits.
+- Completed TOTP and backup-code sign-ins are now audited. The sign-in form also
+  routes backup codes to the backup-code endpoint; see
+  `docs/reports/STAGE_11_MFA_SIGN_IN_AUDIT.md`.
 - Events do not record IP address, user-agent, or geolocation.
 - Audit writes remain best-effort, not fail-closed.
 - High-volume accounts can push older events out of the newest-25 view.

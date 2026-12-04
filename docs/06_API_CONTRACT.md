@@ -232,9 +232,9 @@ See `docs/reports/STAGE_11_STEP_UP.md` and
 `GET /api/v1/auth/security-events` returns the current account's authentication
 history as `{events:[{id,action,metadataRedacted,createdAt}],nextCursor}`,
 newest first. It requires a session, reads only rows where `actor_user_id` is the
-caller, and includes only `auth.*` actions (password, passkey, and OIDC
-sign-ins; session ends; password changes and resets; factor changes; and step-up
-events). `auth.session_ended` is
+caller, and includes only `auth.*` actions (password, passkey, OIDC, TOTP, and
+backup-code sign-ins; session ends; password changes and resets; factor changes;
+and step-up events). `auth.session_ended` is
 deliberately generic: it records that a session row was deleted, not whether that
 came from sign-out, revocation, password-reset cleanup, or expiry. The default
 page size is 25 and no page exceeds 100; pass the returned `nextCursor` as

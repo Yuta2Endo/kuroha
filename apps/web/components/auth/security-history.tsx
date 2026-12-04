@@ -34,12 +34,22 @@ const CATEGORY_OPTIONS: { value: SecurityEventCategory; label: string }[] = [
   { value: 'step-up', label: 'Sensitive actions' },
 ];
 
+const METHOD_LABELS: Record<string, string> = {
+  'backup-code': 'backup code',
+  totp: 'authenticator app',
+};
+
 function describe(event: SecurityEvent): string {
   const label = ACTION_LABELS[event.action] ?? event.action.replaceAll('_', ' ');
   const method = event.metadataRedacted.method;
+  const provider = event.metadataRedacted.provider;
 
   if (typeof method === 'string' && method.length > 0) {
-    return `${label} (${method})`;
+    if (method === 'oidc' && typeof provider === 'string' && provider.length > 0) {
+      return `${label} (${provider})`;
+    }
+
+    return `${label} (${METHOD_LABELS[method] ?? method})`;
   }
 
   return label;

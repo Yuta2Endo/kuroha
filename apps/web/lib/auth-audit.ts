@@ -28,6 +28,13 @@ export type AuthAuditInput = {
 
 const OAUTH_CALLBACK_PATH = /^\/callback\/([a-z0-9_-]{1,40})$/i;
 
+// A completed second-factor sign-in creates the first session for the request.
+// The same TOTP endpoint is also used while signed in to finish enrolment.
+const TWO_FACTOR_SIGN_IN_METHODS: Record<string, string> = {
+  '/two-factor/verify-totp': 'totp',
+  '/two-factor/verify-backup-code': 'backup-code',
+};
+
 const DIRECT_ACTIONS: Record<string, AuthAuditAction> = {
   '/sign-in/email': 'auth.signed_in',
   '/passkey/verify-authentication': 'auth.signed_in',
@@ -70,7 +77,9 @@ function responseUserId(
  * pure so path gating and metadata can be tested without a database. An OAuth
  * or OIDC callback redirects instead of returning a response, so it is mapped
  * from the new session that the callback established rather than from
- * `returned`.
+ * `returned`. Completed TOTP and backup-code sign-ins are mapped the same way:
+ * the second factor creates the request's first session, so the new session
+ * identifies both the account and the fact that a sign-in just finished.
  */
 export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
   if (!input.path) {
@@ -98,19 +107,35 @@ export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
   const returned = asRecord(input.returned);
   const userId = input.userId ?? responseUserId(input.path, returned);
 
-  if (!userId) {
-    return null;
-  }
-
   if (input.path === '/two-factor/verify-totp') {
     const enabled = asRecord(returned?.user)?.twoFactorEnabled === true;
     if (enabled && input.previousTwoFactorEnabled === false) {
-      return {
-        userId,
-        action: 'auth.mfa_enabled',
-        metadata: { method: 'totp' },
-      };
+      return userId
+        ? {
+            userId,
+            action: 'auth.mfa_enabled',
+            metadata: { method: 'totp' },
+          }
+        : null;
     }
+  }
+
+  const twoFactorMethod = TWO_FACTOR_SIGN_IN_METHODS[input.path];
+  if (twoFactorMethod) {
+    // A completed second-factor sign-in has no request session yet. Better Auth
+    // has just created the first session and exposed it as the new session;
+    // without one, this was a verification inside an existing session.
+    if (userId || !input.newSessionUserId) {
+      return null;
+    }
+    return {
+      userId: input.newSessionUserId,
+      action: 'auth.signed_in',
+      metadata: { method: twoFactorMethod },
+    };
+  }
+
+  if (!userId) {
     return null;
   }
 

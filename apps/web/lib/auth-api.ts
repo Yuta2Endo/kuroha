@@ -98,7 +98,11 @@ export async function enableTwoFactor(password: string) {
 }
 
 export async function verifyTwoFactorCode(code: string) {
-  const result = await authClient.twoFactor.verifyTotp({ code });
+  const normalized = code.trim();
+  // TOTP is exactly six digits; a backup code is ten characters with a hyphen.
+  const result = /^\d{6}$/.test(normalized)
+    ? await authClient.twoFactor.verifyTotp({ code: normalized })
+    : await authClient.twoFactor.verifyBackupCode({ code: normalized });
   if (result.error) {
     raise(result.error);
   }

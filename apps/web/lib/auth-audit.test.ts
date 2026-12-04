@@ -69,6 +69,67 @@ describe('resolveAuthAudit', () => {
     ).toBeNull();
   });
 
+  it('records a completed TOTP sign-in as a sign-in, not an enrolment', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/verify-totp',
+        userId: null,
+        newSessionUserId: USER_ID,
+        returned: { token: 'session-token', user: { id: USER_ID, twoFactorEnabled: true } },
+        previousTwoFactorEnabled: null,
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.signed_in',
+      metadata: { method: 'totp' },
+    });
+  });
+
+  it('records a completed backup-code sign-in', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/verify-backup-code',
+        userId: null,
+        newSessionUserId: USER_ID,
+        returned: { token: 'session-token', user: { id: USER_ID, twoFactorEnabled: true } },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.signed_in',
+      metadata: { method: 'backup-code' },
+    });
+  });
+
+  it('skips a second-factor verification that creates no new session', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/verify-totp',
+        userId: USER_ID,
+        newSessionUserId: USER_ID,
+        returned: { user: { twoFactorEnabled: true } },
+        previousTwoFactorEnabled: true,
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/verify-backup-code',
+        userId: USER_ID,
+        newSessionUserId: USER_ID,
+        returned: { token: 'session-token' },
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/verify-backup-code',
+        userId: null,
+        newSessionUserId: null,
+        returned: new Error('invalid code'),
+      }),
+    ).toBeNull();
+  });
+
   it('records the backup-code replacement count but not the codes', () => {
     expect(
       resolveAuthAudit({

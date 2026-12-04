@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import { expect, test } from '@playwright/test';
 import { Pool } from 'pg';
 
@@ -9,6 +11,39 @@ import {
   signIn,
   uniqueEmail,
 } from './helpers';
+
+function decodeBase32(secret: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+
+  for (const character of secret.replace(/=+$/, '').toUpperCase()) {
+    const index = alphabet.indexOf(character);
+    if (index === -1) {
+      continue;
+    }
+    value = (value << 5) | index;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+
+  return Buffer.from(bytes);
+}
+
+function totpCode(secret: string, now = Date.now()): string {
+  const counter = Math.floor(now / 1000 / 30);
+  const message = Buffer.alloc(8);
+  message.writeUInt32BE(Math.floor(counter / 2 ** 32), 0);
+  message.writeUInt32BE(counter % 2 ** 32, 4);
+  const digest = createHmac('sha1', decodeBase32(secret)).update(message).digest();
+  const offset = (digest[digest.length - 1] ?? 0) & 0x0f;
+  const binary = digest.readUInt32BE(offset) & 0x7fffffff;
+  return String(binary % 1_000_000).padStart(6, '0');
+}
 
 test.describe('identity flows', () => {
   test('registers, verifies, signs in, updates profile, and signs out', async ({
@@ -282,6 +317,58 @@ test.describe('identity flows', () => {
     await page.goto('/account');
     await expect(page.getByRole('heading', { name: 'Security activity' })).toBeVisible();
     await expect(page.getByText('Two-factor enrolment started')).toBeVisible();
+  });
+
+  test('audits completed TOTP and backup-code sign-ins', async ({ page }) => {
+    const email = uniqueEmail('e2e-mfa-signin');
+    const origin = 'http://localhost:3000';
+
+    await registerAndVerify(page, email, 'MFA Sign-in Tester');
+    await signIn(page, email, PASSWORD);
+
+    const enableResponse = await page.request.post(`${origin}/api/auth/two-factor/enable`, {
+      headers: { origin },
+      data: { password: PASSWORD },
+    });
+    expect(enableResponse.status()).toBe(200);
+    const enrolment = (await enableResponse.json()) as {
+      totpURI: string;
+      backupCodes: string[];
+    };
+    const secret = new URL(enrolment.totpURI).searchParams.get('secret');
+    if (!secret) {
+      throw new Error('The TOTP enrolment did not include a secret.');
+    }
+    const backupCode = enrolment.backupCodes[0];
+    if (!backupCode) {
+      throw new Error('The TOTP enrolment did not include backup codes.');
+    }
+
+    const enrolResponse = await page.request.post(`${origin}/api/auth/two-factor/verify-totp`, {
+      headers: { origin },
+      data: { code: totpCode(secret) },
+    });
+    expect(enrolResponse.status()).toBe(200);
+
+    await page.request.post(`${origin}/api/auth/sign-out`, { headers: { origin } });
+
+    async function signInWithSecondFactor(code: string) {
+      await page.goto('/login');
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page.getByLabel('Authentication code')).toBeVisible();
+      await page.getByLabel('Authentication code').fill(code);
+      await page.getByRole('button', { name: 'Verify and sign in' }).click();
+      await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
+    }
+
+    await signInWithSecondFactor(totpCode(secret));
+    await expect(page.getByText('Signed in (authenticator app)')).toBeVisible();
+
+    await page.request.post(`${origin}/api/auth/sign-out`, { headers: { origin } });
+    await signInWithSecondFactor(backupCode);
+    await expect(page.getByText('Signed in (backup code)')).toBeVisible();
   });
 
   test('login and registration pages have no critical axe violations', async ({ page }) => {
