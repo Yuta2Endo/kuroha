@@ -87,11 +87,24 @@ chain is broken. Run hourly in production and on every release. A broken chain i
 a security incident: freeze privileged changes, preserve the database, and follow
 `docs/runbooks/database-restore.md` only after investigation.
 
+## CSP violation reports
+
+`POST /api/csp-report` accepts browser reports as `application/csp-report`,
+`application/reports+json`, or `application/json`, rejects bodies over 8 KB, and
+logs one JSON line per event:
+
+```json
+{"event":"csp.violation","documentUri":"...","violatedDirective":"...","effectiveDirective":"...","blockedUri":"...","disposition":"...","sourceFile":"...","lineNumber":"..."}
+```
+
+Reports are not stored. Add a log-pipeline rule and a dashboard for repeated
+violations before launch; a steady stream means the policy or the application is
+wrong.
+
 ## Missing
 
 - Distributed tracing across web, API, and worker.
 - Queue and worker job metrics (no queue exists).
 - Client-side error and Core Web Vitals reporting.
-- CSP violation report collection.
 - Paging destination, escalation policy, and on-call ownership.
 - Log retention and access policy approval.

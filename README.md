@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. RLS is designed but not enabled. Public launch is not approved. Not deployed.
+**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. Multi-target container images and a local staging compose topology are included; no real environment is deployed. RLS is designed but not enabled. Public launch is not approved. Not deployed.
 
 ## Current implementation status
 
@@ -43,7 +43,9 @@ security review, and updated beta-readiness documentation. The first
 production-blocker closure round added TOTP two-factor authentication, server-side
 MFA enforcement for platform staff and privileged Wiki actions, a nonce-based
 production CSP, feedback retention tooling, Prometheus alert rules, audit-chain
-CI verification, and an RLS design.
+CI verification, and an RLS design. A multi-target Dockerfile and a local
+staging compose topology now build the same web, API, and worker artefacts
+without deploying them.
 
 Email notifications, passkeys, staging/production deployment, and managed backups
 with approved RPO/RTO are not implemented. The beta gate records production
@@ -79,7 +81,8 @@ blockers; public launch is not approved.
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
 | Portal content | Typed sample data only in development/demo mode; production builds render empty states and no sample records |
 | Tests | Vitest unit tests, Jest + Supertest API tests, and Playwright/axe browser checks |
-| CI | GitHub Actions on Node 26.13.0 with PostgreSQL 18, dependency audit, secret scan, and E2E |
+| CI | GitHub Actions on Node 26.13.0 with PostgreSQL 18, dependency audit, secret scan, audit-chain verification, and E2E |
+| Packaging | Multi-target Dockerfile for web, API, and worker; local staging compose topology with migrations and PostgreSQL |
 | Deployment | None. No DNS, hosting, production database, or production change has been made |
 
 The Stage 11 beta review is waiting for the owner decision on public launch.
@@ -212,6 +215,20 @@ pnpm security:secrets
 pnpm load:test
 ```
 
+Container images and a local staging topology:
+
+```bash
+docker build --target api -t kuroha-api .
+cd deploy/compose
+cp .env.staging.example .env   # then set generated secrets
+docker compose -f staging.compose.yml up --build -d
+```
+
+The compose topology runs PostgreSQL, migrations, API, web, and worker on
+`localhost:8080` and `localhost:8081`. It is HTTP-only, has no object storage or
+antivirus, and must not hold real data. See `deploy/compose/README.md` and
+`docs/handover/DEPLOYMENT.md`.
+
 Environment files are documented in `.env.example`. Local secrets belong in
 `apps/api/.env` and `apps/web/.env.local`, both ignored by Git. Do not commit
 secrets.
@@ -269,7 +286,7 @@ Verified locally on 2026-12-04:
   remain and are not release blockers at the configured threshold.
 - `pnpm security:secrets` - passes for tracked files (count reported by the
   command).
-- `pnpm build` - Next.js production build succeeds with 45 routes; API and
+- `pnpm build` - Next.js production build succeeds with 46 routes; API and
   worker compile.
 - `pnpm test:e2e` - 39 passed, 1 intentionally skipped (desktop run of the
   mobile-menu test). The flows cover registration, verification, login, profile
@@ -466,6 +483,7 @@ These are mandatory before any multi-tenant production surface.
 | `docs/operations/BACKUP_POLICY.md` | Proposed RPO/RTO, retention, and restore policy |
 | `docs/operations/EXTERNAL_BLOCKERS.md` | Owner-action blockers with acceptance evidence |
 | `docs/reports/STAGE_11_BLOCKER_CLOSURE.md` | First production-blocker closure round and remaining gaps |
+| `docs/reports/STAGE_11_DEPLOYMENT_SMOKE.md` | Container image build and local staging smoke evidence |
 | `docs/handover/README.md` | Production handover package index for an external team |
 | `docs/handover/ARCHITECTURE.md` | Runtime topology, request flows, and failure modes |
 | `docs/handover/ENVIRONMENTS.md` | Proposed staging/production topology, DNS, TLS, and network rules |

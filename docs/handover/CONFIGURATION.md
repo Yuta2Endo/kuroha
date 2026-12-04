@@ -10,6 +10,7 @@
 |---|---|---|---|
 | `NEXT_PUBLIC_DEMO_MODE` | no | `false` | `true` shows demo content; must be false in shared environments |
 | `NEXT_PUBLIC_API_BASE_URL` | no | `http://localhost:3001/api/v1` | Baked into the client bundle at build time |
+| `API_INTERNAL_URL` | no | same as `NEXT_PUBLIC_API_BASE_URL` | Server-only; use the private API address in containers, e.g. `http://api:3001/api/v1` |
 | `NEXT_PUBLIC_APP_URL` | no | `http://localhost:3000` | Public web origin |
 | `BETTER_AUTH_URL` | no | `http://localhost:3000` | Better Auth base URL; must match public web origin |
 | `BETTER_AUTH_SECRET` | yes | none | At least 32 characters; random |
@@ -44,6 +45,7 @@
 | `REQUIRE_PLATFORM_MFA` | production | `false` | Must be `true` in production |
 | `REQUIRE_WIKI_OWNER_MFA` | production | `false` | Must be `true` in production |
 | `FEEDBACK_RETENTION_DAYS` | no | `180` | Used by `db:prune-feedback`; must be a positive integer |
+| `BACKUP_RETENTION_DAYS` | no | `30` | Used by `db:backup`; `0` disables pruning of old dumps |
 | `TRUSTED_ORIGINS` | no | unset | Comma-separated additional allowed origins |
 
 The API validates this set with `apiEnvSchema` at startup and refuses to start on

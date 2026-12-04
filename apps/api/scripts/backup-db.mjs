@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 try {
@@ -58,6 +58,21 @@ if (bytes === 0) {
   process.exit(1);
 }
 
+const retentionDays = Number.parseInt(process.env.BACKUP_RETENTION_DAYS ?? '30', 10);
+let pruned = 0;
+
+if (Number.isFinite(retentionDays) && retentionDays > 0) {
+  const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  for (const entry of readdirSync(outputDirectory)) {
+    if (!entry.startsWith(`${database}-`) || !entry.endsWith('.dump')) continue;
+    const candidate = path.join(outputDirectory, entry);
+    if (candidate === outputFile) continue;
+    if (statSync(candidate).mtimeMs >= cutoff) continue;
+    unlinkSync(candidate);
+    pruned += 1;
+  }
+}
+
 console.log(
   JSON.stringify({
     event: 'backup.completed',
@@ -65,6 +80,8 @@ console.log(
     file: outputFile,
     bytes,
     method: container ? 'docker' : 'local',
+    retentionDays: retentionDays > 0 ? retentionDays : null,
+    pruned,
     createdAt: new Date().toISOString(),
   }),
 );

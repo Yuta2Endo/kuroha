@@ -1,7 +1,7 @@
 # Deployment
 
-- Current reality: no container images, infrastructure-as-code, or deployment job
-  exists in the repository
+- Current reality: a multi-target `Dockerfile` and a local staging compose
+  topology exist; no infrastructure-as-code or deployment job exists
 - This document specifies what the receiving team must build and the order of a
   release
 
@@ -15,13 +15,40 @@
 | Shared packages | `packages/*/dist` | Built before apps |
 | Migrations | `apps/api/db/migrations` | Forward-only SQL |
 | Alert rules | `deploy/observability/alerts.yml` | Prometheus format |
-| No Dockerfile | - | Must be produced |
+| Container images | `Dockerfile` | Targets `web`, `api`, `worker`; Node 26 slim, non-root runtime |
+| Local staging topology | `deploy/compose/staging.compose.yml` | PostgreSQL, migrations, API, web, worker |
 | No Terraform/Pulumi | - | Must be produced |
 | No deploy job | `.github/workflows/ci.yml` | CI verifies only |
 
-## Artefacts to produce
+## Images that now exist
 
-Recommended: three images from one build context.
+The root `Dockerfile` builds three independent runtime images from one context:
+
+- **web**: `next start -p 3000`, `.next` output, no media volume.
+- **api**: `node dist/main.js`, `db/migrations`, `scripts`, media and backup
+  directories under `/app/var`.
+- **worker**: `node dist/main.js`, heartbeat only.
+
+All three use `pnpm deploy --prod` to produce a self-contained bundle, run as the
+`node` user, and exclude source, tests, local `var`, and `.env` files. Build
+arguments `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_APP_URL`, and
+`NEXT_PUBLIC_DEMO_MODE` are compile-time values.
+
+Two build details matter when changing dependencies:
+
+- `express` is a direct dependency of `@kuroha/api` because `app.setup.ts`
+  imports it. Do not rely on hoisting from `@nestjs/platform-express`.
+- Next 16.5's Turbopack build appends a hash to external package ids in some
+  builds. The `web-build` stage normalizes `pg-<hash>` and
+  `@node-rs/argon2-<hash>` back to their package names; without that, the
+  deployed server exits with `MODULE_NOT_FOUND`. Do not add these packages to
+  `serverExternalPackages` without verifying the deployed image.
+
+## Artefacts still to produce
+
+- Infrastructure-as-code for the target platform.
+- A deployment job that builds, signs, scans, and promotes the images.
+- Object storage and antivirus integration for media.
 
 - **web**: Node 26, runs `next start --port 3000`, needs `.next`, `public`, and
   runtime public env values.
@@ -83,6 +110,23 @@ Then, with a dedicated staging account:
 - post a talk message and file a report;
 - submit beta feedback and triage it as platform staff;
 - verify the audit chain with `audit:verify`.
+
+## Local staging topology
+
+`deploy/compose/staging.compose.yml` builds the same three targets and runs
+PostgreSQL 18, migrations, API, web, and worker on one host. Use it to smoke-test
+images before promoting them.
+
+```bash
+cd deploy/compose
+cp .env.staging.example .env
+# generate POSTGRES_PASSWORD, BETTER_AUTH_SECRET, METRICS_TOKEN
+docker compose -f staging.compose.yml up --build -d
+```
+
+See `deploy/compose/README.md` for URLs, account bootstrap, platform-role
+granting, and teardown. The topology is HTTP-only, has no object storage, and
+must not hold real data.
 
 ## Rollback
 

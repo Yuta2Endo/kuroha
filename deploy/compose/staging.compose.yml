@@ -1,0 +1,123 @@
+name: kuroha-staging
+
+# Local staging topology for the handover team. It builds the same Dockerfile
+# targets used for production, but it is not a production deployment and has no
+# TLS terminator. See README.md in this directory before using it.
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: '3001'
+  WEB_ORIGIN: http://localhost:8080
+  AUTH_INTERNAL_URL: http://web:3000/api/auth
+  DATABASE_URL: postgresql://kuroha:${POSTGRES_PASSWORD}@postgres:5432/kuroha
+  # Mounted below as a named volume. Docker copies the image directory into an
+  # empty volume, so the node user already owns it on first start.
+  MEDIA_STORAGE_DIR: /app/var/media
+  METRICS_TOKEN: ${METRICS_TOKEN}
+  REQUIRE_PLATFORM_MFA: 'true'
+  REQUIRE_WIKI_OWNER_MFA: 'true'
+  FEEDBACK_RETENTION_DAYS: '180'
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: kuroha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: kuroha
+    volumes:
+      # PostgreSQL 18 stores data under a major-version subdirectory, so the
+      # volume must mount the parent path rather than /data.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kuroha -d kuroha']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ../..
+      target: api
+    command: ['node', 'scripts/migrate.mjs']
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build:
+      context: ../..
+      target: api
+    environment: *api-env
+    ports:
+      - '8081:3001'
+    volumes:
+      - media:/app/var/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/api/v1/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      target: web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8081/api/v1
+        NEXT_PUBLIC_APP_URL: http://localhost:8080
+        NEXT_PUBLIC_DEMO_MODE: 'false'
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://kuroha:${POSTGRES_PASSWORD}@postgres:5432/kuroha
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: http://localhost:8080
+      NEXT_PUBLIC_APP_URL: http://localhost:8080
+      API_INTERNAL_URL: http://api:3001/api/v1
+    ports:
+      - '8080:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ../..
+      target: worker
+    environment:
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  media:

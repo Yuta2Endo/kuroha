@@ -16,6 +16,8 @@ Relevant variables:
 
 - `BACKUP_DATABASE_URL` - source database for backups.
 - `BACKUP_DIR` - output directory; defaults under `apps/api/var/backups`.
+- `BACKUP_RETENTION_DAYS` - delete older dumps for the same database; default
+  `30`, `0` disables pruning.
 - `PG_DOCKER_CONTAINER` - run `pg_dump`/`psql` inside a container instead of
   requiring local PostgreSQL tools.
 - `RESTORE_DATABASE_URL` - restore target.
@@ -79,7 +81,8 @@ them.
 
 ## Gaps to close before launch
 
-- No scheduler, retention automation, encryption, or off-site copy.
+- No scheduler, encryption, off-site copy, or immutable storage. The script
+  prunes old local dumps, but nothing schedules it.
 - No production-sized restore drill or measured RTO.
 - Media files are not covered by database backups.
 - Backups are not tested against a different PostgreSQL minor version.

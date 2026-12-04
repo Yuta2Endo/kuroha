@@ -16,9 +16,16 @@ import type {
   WikiThemeUpdate,
 } from '@kuroha/contracts';
 
-export const API_BASE_URL = (
+const publicApiBaseUrl = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/api/v1'
 ).replace(/\/$/, '');
+
+// Server-side rendering and route handlers use the internal address when one is
+// configured, so containers do not need to leave and re-enter the network.
+// The public URL is still used in the browser bundle.
+const serverApiBaseUrl = (process.env.API_INTERNAL_URL ?? publicApiBaseUrl).replace(/\/$/, '');
+
+export const API_BASE_URL = typeof window === 'undefined' ? serverApiBaseUrl : publicApiBaseUrl;
 
 export type WikiSummary = {
   id: string;

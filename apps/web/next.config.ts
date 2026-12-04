@@ -17,7 +17,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@kuroha/config', '@kuroha/contracts', '@kuroha/ui'],
-  serverExternalPackages: ['@node-rs/argon2', 'pg'],
+  // Do not add serverExternalPackages here. Next 16.5's Turbopack build rewrites
+  // external package ids with a hash suffix (for example `pg-ad45...`), and the
+  // deployed server then fails with MODULE_NOT_FOUND. Bundling works for both pg
+  // and @node-rs/argon2; see docs/handover/DEPLOYMENT.md.
   async headers() {
     return [
       {
