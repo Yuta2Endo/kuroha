@@ -121,7 +121,11 @@ server-side:
 
 Covered by `apps/api/test/mfa.e2e-spec.ts`. Passkeys are implemented as a second
 authentication method, and a step-up challenge using the password or a fresh
-TOTP code now gates privileged mutations (see F12).
+TOTP code now gates privileged mutations (see F12). Starting MFA enrolment,
+enabling MFA after TOTP verification, disabling MFA, regenerating backup codes,
+and adding or removing a passkey now write hash-chained `auth.*` audit events.
+The audit write is best-effort and does not expose passwords, codes, secrets, or
+credential material. See `docs/reports/STAGE_11_AUTH_AUDIT.md`.
 
 ### F11. Passkeys were unavailable - implemented
 

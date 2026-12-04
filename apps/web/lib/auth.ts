@@ -3,15 +3,12 @@ import 'server-only';
 import { hash, verify } from '@node-rs/argon2';
 import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
+import { createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { genericOAuth, twoFactor } from 'better-auth/plugins';
-import { Pool } from 'pg';
 
+import { auditAuthRequest, recordAuthAudit } from './auth-audit';
+import { pool } from './database';
 import { sendAuthEmail } from './email';
-
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error('DATABASE_URL is required for authentication.');
-}
 
 const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret || secret.length < 32) {
@@ -75,8 +72,6 @@ const plugins = [
       ]
     : []),
 ];
-
-const pool = new Pool({ connectionString: databaseUrl, max: 10 });
 
 export const auth = betterAuth({
   database: pool,
@@ -168,6 +163,25 @@ export const auth = betterAuth({
       '/sign-up/email': { window: 3600, max: signUpLimit },
       '/request-password-reset': { window: 900, max: resetLimit },
     },
+  },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      const returned = ctx.context.returned;
+      if (returned === undefined || isAPIError(returned)) {
+        return;
+      }
+      await auditAuthRequest(
+        {
+          path: ctx.path,
+          userId: ctx.context.session?.user?.id,
+          returned,
+          previousTwoFactorEnabled: ctx.context.session
+            ? ctx.context.session.user.twoFactorEnabled === true
+            : null,
+        },
+        (entry) => recordAuthAudit(entry, pool),
+      );
+    }),
   },
   advanced: {
     database: {

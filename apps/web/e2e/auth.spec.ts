@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { Pool } from 'pg';
 
 import {
   expectNoSeriousAxeViolations,
@@ -69,6 +70,52 @@ test.describe('identity flows', () => {
 
     await page.getByRole('link', { name: 'Sign in with the new password' }).click();
     await signIn(page, email, NEW_PASSWORD);
+  });
+
+  test('audits the start of MFA enrolment', async ({ page }) => {
+    const email = uniqueEmail('e2e-auth-audit');
+
+    await registerAndVerify(page, email, 'Audit Tester');
+    await signIn(page, email, PASSWORD);
+
+    const sessionResponse = await page.request.get('http://localhost:3000/api/auth/get-session');
+    expect(sessionResponse.status()).toBe(200);
+    const session = (await sessionResponse.json()) as { user: { id: string } };
+
+    const enableResponse = await page.request.post(
+      'http://localhost:3000/api/auth/two-factor/enable',
+      {
+        headers: { origin: 'http://localhost:3000' },
+        data: { password: PASSWORD },
+      },
+    );
+    expect(enableResponse.status()).toBe(200);
+
+    const databaseUrl =
+      process.env.TEST_APP_DATABASE_URL ??
+      'postgresql://kuroha_app:kuroha_app_local_dev@localhost:5432/kuroha_test';
+    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+    const client = await pool.connect();
+
+    try {
+      await client.query('begin');
+      await client.query("select set_config('app.user_id', $1, true)", [session.user.id]);
+      await expect
+        .poll(async () => {
+          const result = await client.query<{ count: string }>(
+            `select count(*)::text as count
+               from audit_events
+              where actor_user_id = $1 and action = 'auth.mfa_enrolment_started'`,
+            [session.user.id],
+          );
+          return Number(result.rows[0]?.count ?? 0);
+        })
+        .toBe(1);
+    } finally {
+      await client.query('rollback').catch(() => undefined);
+      client.release();
+      await pool.end();
+    }
   });
 
   test('login and registration pages have no critical axe violations', async ({ page }) => {

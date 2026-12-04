@@ -52,9 +52,10 @@ could not be invalidated without the same disruption.
 
 - Regeneration is authenticated and password-gated by Better Auth.
 - A stolen session alone cannot replace backup codes without the password.
-- The action is not written to KUROHA's `audit_events` table. Two-factor
-  enablement, disablement, and backup-code regeneration are Better Auth concerns
-  and remain outside the local audit chain. This is a residual audit gap.
+- The action is written to KUROHA's `audit_events` table as
+  `auth.backup_codes_regenerated` with the code count and method, never the
+  codes themselves. MFA enable/disable and passkey changes are audited by the
+  same Better Auth after-hook. See `docs/reports/STAGE_11_AUTH_AUDIT.md`.
 - Codes cannot be viewed again after leaving the page; there is no download or
   clipboard action.
 - An account without a password cannot regenerate codes. Passkey-only step-up and

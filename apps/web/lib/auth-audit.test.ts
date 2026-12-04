@@ -1,0 +1,210 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { auditAuthRequest, recordAuthAudit, resolveAuthAudit } from './auth-audit';
+
+const USER_ID = '11111111-1111-4111-8111-111111111111';
+
+function fakeDatabase(failOn?: string) {
+  const query = vi.fn(async (text: string, _values?: unknown[]) => {
+    if (failOn && text.includes(failOn)) {
+      throw new Error('database unavailable');
+    }
+    return {};
+  });
+  const release = vi.fn();
+  const connect = vi.fn(async () => ({ query, release }));
+
+  return {
+    database: { connect } as unknown as Parameters<typeof recordAuthAudit>[1],
+    connect,
+    query,
+    release,
+  };
+}
+
+describe('resolveAuthAudit', () => {
+  it('maps a successful MFA enrolment start without returning secrets', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/enable',
+        userId: USER_ID,
+        returned: { method: 'totp', totpURI: 'otpauth://secret', backupCodes: ['AAAAA-BBBBB'] },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.mfa_enrolment_started',
+      metadata: { method: 'totp' },
+    });
+  });
+
+  it('records MFA as enabled only when verification flips it on', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/verify-totp',
+        userId: USER_ID,
+        returned: { user: { twoFactorEnabled: true } },
+        previousTwoFactorEnabled: false,
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.mfa_enabled',
+      metadata: { method: 'totp' },
+    });
+
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/verify-totp',
+        userId: USER_ID,
+        returned: { user: { twoFactorEnabled: true } },
+        previousTwoFactorEnabled: true,
+      }),
+    ).toBeNull();
+  });
+
+  it('records the backup-code replacement count but not the codes', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/generate-backup-codes',
+        userId: USER_ID,
+        returned: { status: true, backupCodes: ['AAAAA-BBBBB', 'CCCCC-DDDDD'] },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.backup_codes_regenerated',
+      metadata: { method: 'totp', count: 2 },
+    });
+  });
+
+  it('maps passkey registration and removal', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/passkey/verify-registration',
+        userId: USER_ID,
+        returned: { verified: true },
+      })?.action,
+    ).toBe('auth.passkey_added');
+
+    expect(
+      resolveAuthAudit({
+        path: '/passkey/delete-passkey',
+        userId: USER_ID,
+        returned: { status: true },
+      })?.action,
+    ).toBe('auth.passkey_removed');
+  });
+
+  it('skips failed, anonymous, and unmapped requests', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/disable',
+        userId: USER_ID,
+        returned: new Error('invalid password'),
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveAuthAudit({
+        path: '/two-factor/disable',
+        userId: null,
+        returned: { status: true },
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveAuthAudit({
+        path: '/sign-in/email',
+        userId: USER_ID,
+        returned: { user: { id: USER_ID } },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('recordAuthAudit', () => {
+  it('writes the actor-scoped audit row in one transaction', async () => {
+    const { database, query, release } = fakeDatabase();
+
+    await recordAuthAudit(
+      {
+        userId: USER_ID,
+        action: 'auth.mfa_disabled',
+        metadata: { method: 'totp' },
+      },
+      database,
+    );
+
+    expect(query.mock.calls.map(([text]) => text)).toEqual([
+      'begin',
+      "select set_config('app.user_id', $1, true)",
+      expect.stringContaining('insert into audit_events'),
+      'commit',
+    ]);
+    expect(query.mock.calls[1]?.[1]).toEqual([USER_ID]);
+    expect(query.mock.calls[2]?.[1]).toEqual([
+      USER_ID,
+      'auth.mfa_disabled',
+      JSON.stringify({ method: 'totp' }),
+    ]);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('rolls back and releases the connection when the insert fails', async () => {
+    const { database, query, release } = fakeDatabase('insert into audit_events');
+
+    await expect(
+      recordAuthAudit(
+        {
+          userId: USER_ID,
+          action: 'auth.mfa_disabled',
+          metadata: { method: 'totp' },
+        },
+        database,
+      ),
+    ).rejects.toThrow('database unavailable');
+
+    expect(query.mock.calls.map(([text]) => text)).toContain('rollback');
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('auditAuthRequest', () => {
+  it('does not write for a failed request', async () => {
+    const write = vi.fn(async () => undefined);
+
+    await auditAuthRequest(
+      {
+        path: '/two-factor/disable',
+        userId: USER_ID,
+        returned: new Error('invalid password'),
+      },
+      write,
+    );
+
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('logs and swallows an audit write failure', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const write = vi.fn(async () => {
+      throw new Error('audit warehouse offline');
+    });
+
+    await expect(
+      auditAuthRequest(
+        {
+          path: '/two-factor/disable',
+          userId: USER_ID,
+          returned: { status: true },
+        },
+        write,
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
+      action: 'auth.mfa_disabled',
+      path: '/two-factor/disable',
+      message: 'audit warehouse offline',
+    });
+    log.mockRestore();
+  });
+});

@@ -1,0 +1,166 @@
+import type { Pool } from 'pg';
+
+export type AuthAuditAction =
+  | 'auth.mfa_enrolment_started'
+  | 'auth.mfa_enabled'
+  | 'auth.mfa_disabled'
+  | 'auth.backup_codes_regenerated'
+  | 'auth.passkey_added'
+  | 'auth.passkey_removed';
+
+export type AuthAuditEntry = {
+  userId: string;
+  action: AuthAuditAction;
+  metadata: Record<string, unknown>;
+};
+
+export type AuthAuditInput = {
+  path?: string;
+  userId?: string | null;
+  returned?: unknown;
+  previousTwoFactorEnabled?: boolean | null;
+};
+
+const DIRECT_ACTIONS: Record<string, AuthAuditAction> = {
+  '/two-factor/enable': 'auth.mfa_enrolment_started',
+  '/two-factor/disable': 'auth.mfa_disabled',
+  '/two-factor/generate-backup-codes': 'auth.backup_codes_regenerated',
+  '/passkey/verify-registration': 'auth.passkey_added',
+  '/passkey/delete-passkey': 'auth.passkey_removed',
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+}
+
+function safeMethod(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^[a-z0-9_-]{1,20}$/i.test(value) ? value : fallback;
+}
+
+function succeeded(returned: unknown): boolean {
+  return returned !== undefined && returned !== null && !(returned instanceof Error);
+}
+
+/**
+ * Maps a completed Better Auth request to a local audit entry.
+ *
+ * Only successful, authenticated requests produce an entry. The mapper stays
+ * pure so path gating and metadata can be tested without a database.
+ */
+export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
+  if (!input.path || !input.userId || !succeeded(input.returned)) {
+    return null;
+  }
+
+  const returned = asRecord(input.returned);
+
+  if (input.path === '/two-factor/verify-totp') {
+    const enabled = asRecord(returned?.user)?.twoFactorEnabled === true;
+    if (enabled && input.previousTwoFactorEnabled === false) {
+      return {
+        userId: input.userId,
+        action: 'auth.mfa_enabled',
+        metadata: { method: 'totp' },
+      };
+    }
+    return null;
+  }
+
+  const action = DIRECT_ACTIONS[input.path];
+  if (!action) {
+    return null;
+  }
+
+  if (input.path === '/two-factor/enable') {
+    return {
+      userId: input.userId,
+      action,
+      metadata: { method: safeMethod(returned?.method, 'totp') },
+    };
+  }
+
+  if (input.path === '/two-factor/generate-backup-codes') {
+    const count = Array.isArray(returned?.backupCodes) ? returned.backupCodes.length : null;
+    return {
+      userId: input.userId,
+      action,
+      metadata: count === null ? { method: 'totp' } : { method: 'totp', count },
+    };
+  }
+
+  if (input.path === '/passkey/verify-registration' || input.path === '/passkey/delete-passkey') {
+    return {
+      userId: input.userId,
+      action,
+      metadata: { method: 'passkey' },
+    };
+  }
+
+  return {
+    userId: input.userId,
+    action,
+    metadata: { method: 'totp' },
+  };
+}
+
+/**
+ * Writes an authentication factor change into the append-only audit table.
+ *
+ * The web process has no request-scoped RLS context, so the actor is set for
+ * this transaction only. The hash-chain trigger is SECURITY DEFINER and does
+ * not require access to `audit_chain_state` from the runtime role.
+ */
+export async function recordAuthAudit(
+  entry: AuthAuditEntry,
+  database: Pick<Pool, 'connect'>,
+): Promise<void> {
+  const client = await database.connect();
+
+  try {
+    await client.query('begin');
+    await client.query("select set_config('app.user_id', $1, true)", [entry.userId]);
+    await client.query(
+      `insert into audit_events
+         (actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted)
+       values ($1::uuid, null, $2, 'user', $1::text, null, $3::jsonb)`,
+      [entry.userId, entry.action, JSON.stringify(entry.metadata)],
+    );
+    await client.query('commit');
+  } catch (error) {
+    try {
+      await client.query('rollback');
+    } catch {
+      // The original database error is more useful than a rollback failure.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Best-effort audit wrapper for a Better Auth after-hook.
+ *
+ * A completed authentication change must not be turned into a failed request
+ * because the audit insert is unavailable. The failure is logged without any
+ * credential material.
+ */
+export async function auditAuthRequest(
+  input: AuthAuditInput,
+  write: (entry: AuthAuditEntry) => Promise<void>,
+): Promise<void> {
+  const entry = resolveAuthAudit(input);
+  if (!entry) {
+    return;
+  }
+
+  try {
+    await write(entry);
+  } catch (error) {
+    console.error('Authentication audit write failed.', {
+      action: entry.action,
+      path: input.path,
+      message: error instanceof Error ? error.message : 'unknown error',
+    });
+  }
+}
