@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { Badge, buttonVariants, Container } from '@kuroha/ui';
 
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
+import { getPublicFeatures } from '@/lib/platform-api';
 import { getPublicPage, getPublicWiki } from '@/lib/wiki-api';
 
 export const dynamic = 'force-dynamic';
@@ -32,9 +33,10 @@ function formatDate(value: string): string {
 
 export default async function WikiArticlePage({ params }: PageProps) {
   const { slug, pageSlug } = await params;
-  const [wiki, article] = await Promise.all([
+  const [wiki, article, features] = await Promise.all([
     getPublicWiki(slug).catch(() => null),
     getPublicPage(slug, pageSlug).catch(() => null),
+    getPublicFeatures(slug).catch(() => null),
   ]);
 
   if (!wiki || !article) {
@@ -95,13 +97,15 @@ export default async function WikiArticlePage({ params }: PageProps) {
             />
 
             <p className="mt-8 flex flex-wrap items-center gap-3 text-sm">
-              <Link
-                href={`/w/${slug}/talk/${pageSlug}`}
-                className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 font-medium text-text hover:border-[var(--wiki-accent)] hover:text-[var(--wiki-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                <MessageSquare className="size-4" aria-hidden="true" />
-                Discuss this article
-              </Link>
+              {features?.features['community.talk_pages'] !== false ? (
+                <Link
+                  href={`/w/${slug}/talk/${pageSlug}`}
+                  className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 font-medium text-text hover:border-[var(--wiki-accent)] hover:text-[var(--wiki-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <MessageSquare className="size-4" aria-hidden="true" />
+                  Discuss this article
+                </Link>
+              ) : null}
             </p>
 
             {article.tags.length > 0 ? (

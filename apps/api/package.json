@@ -9,6 +9,7 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:reset-test": "node scripts/reset-test-db.mjs",
     "search:reindex": "node scripts/reindex-search.mjs",
+    "platform:grant": "node scripts/grant-platform-role.mjs",
     "test": "jest --runInBand",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

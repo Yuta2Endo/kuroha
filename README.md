@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 08 community and moderation complete locally: page talk threads, reason-coded reports, moderation queues, audit records, in-app notifications, and per-Wiki community settings; awaiting owner review. Not deployed.
+**Status:** Stage 09 platform administration complete locally: tenant operations, time-boxed support access with break-glass controls, an append-only hash-chained audit explorer, access reviews, and feature flags; awaiting owner review. Not deployed.
 
 ## Current implementation status
 
@@ -28,15 +28,18 @@ PostgreSQL full-text indexing, global and Wiki-scoped search, reindex tooling,
 and editor image upload. Stage 08 added community and moderation: page talk
 threads, sanitized replies, reason-coded reports, moderation queues with audited
 hide/restore/lock/resolve actions, in-app notifications with preferences, and
-per-Wiki discussion/report switches.
+per-Wiki discussion/report switches. Stage 09 added platform administration:
+tenant lifecycle operations, time-boxed support access with break-glass alerts,
+a hash-chained audit explorer with verification, privileged access reviews, and
+feature flags with deterministic rollouts and tenant overrides.
 
-Platform administration, email notifications, and production deployment are not
-implemented. Stage 09 platform administration has not started.
+Email notifications, MFA, and production deployment are not implemented. The
+Stage 09 gate is waiting for owner review.
 
 | Area | Current state |
 |---|---|
 | Web | Next.js 16 App Router portal, `/w/[slug]` Wiki home/settings/search, public article reader, page editor, and revision history |
-| API | NestJS 11 service with health, session-aware `/users/me`, Wiki lifecycle, members, domains, audit, tenant context, themes, public Wiki identity, pages, revisions, taxonomy, media, and search |
+| API | NestJS 11 service with health, session-aware `/users/me`, Wiki lifecycle, members, domains, audit, tenant context, themes, public Wiki identity, pages, revisions, taxonomy, media, search, community, and platform administration |
 | Worker | Node.js process with a typed heartbeat and graceful shutdown |
 | Identity | Better Auth 1.7.29 on PostgreSQL 18: Argon2id credentials, signed opaque sessions, verification, recovery, rate limits, profiles, and session revocation |
 | Tenancy | Host-derived tenant context, Wiki lifecycle, membership and role matrix, custom-domain challenge verification, append-only audit |
@@ -47,6 +50,10 @@ implemented. Stage 09 platform administration has not started.
 | Community | Page talk threads, sanitized replies, per-Wiki discussion/report switches, member posting |
 | Moderation | Reason-coded reports, moderator queue, hide/restore/lock/resolve/dismiss/escalate actions, append-only moderation audit |
 | Notifications | Recipient-scoped in-app notifications for replies and moderation actions, user preference, no email delivery |
+| Platform admin | Tenant lifecycle operations, staff role matrix, access review findings and records, audit explorer, feature flags |
+| Support access | Reason-coded, time-boxed standard and break-glass grants, read-only support view, break-glass notifications |
+| Audit integrity | SHA-256 hash chain with sequence, previous hash, event hash, and a verification endpoint |
+| Feature flags | Global flags, deterministic percentage rollouts, public flag projection, and per-tenant overrides |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
@@ -55,7 +62,7 @@ implemented. Stage 09 platform administration has not started.
 | CI | GitHub Actions workflow with a PostgreSQL service for format, lint, typecheck, unit tests, API tests, build, and E2E |
 | Deployment | None. No DNS, hosting, production database, or production change has been made |
 
-The Stage 08 gate is waiting for owner review. Stage 09 has not started.
+The Stage 09 gate is waiting for owner review.
 
 ## Product statement
 
@@ -109,6 +116,7 @@ Architecture decisions are recorded in:
 - `docs/adr/0007-content-model-and-safe-rendering.md` - pages, immutable revisions, Markdown sanitization, and lifecycle
 - `docs/adr/0008-media-and-search.md` - media storage, upload lifecycle, tenant-checked delivery, and search projection
 - `docs/adr/0009-community-and-moderation.md` - discussions, reports, moderation actions, notifications, and abuse limits
+- `docs/adr/0010-platform-administration.md` - platform roles, support access, audit chain, access reviews, and feature flags
 
 ## Local development
 
@@ -154,7 +162,9 @@ and append-only audit events. `005_wiki_themes.sql` adds constrained Wiki themes
 `007_media_search.sql` adds media assets and the full-text search projection.
 `008_community.sql` adds discussions, reports, moderation actions, notifications,
 and per-Wiki community settings. `009_notification_preferences.sql` adds the
-in-app notification toggle. No production data exists, so no user migration was
+in-app notification toggle. `010_platform_admin.sql` adds platform staff,
+support access grants, access reviews, feature flags, notification types, and
+the audit hash chain. No production data exists, so no user migration was
 required.
 
 Services:
@@ -202,21 +212,24 @@ Verified locally on 2026-12-04:
 - `pnpm lint` — clean.
 - `pnpm typecheck` — all 7 workspace projects pass.
 - `pnpm test` — 5 test files, 16 tests pass.
-- `pnpm test:api` - 5 API test suites, 23 tests pass, including cross-tenant
+- `pnpm test:api` - 6 API test suites, 28 tests pass, including cross-tenant
   negative cases, theme isolation, host-resolution fail-closed checks, the full
   page lifecycle, revision immutability, sanitization, publish/restore,
   taxonomy, media access control, upload rejection, search leakage checks,
-  discussion/report/moderation flows, notification ownership, and rate limits.
-- `pnpm build` - Next.js production build succeeds with 36 routes; API and
+  discussion/report/moderation flows, notification ownership, rate limits,
+  platform role boundaries, tenant lifecycle audit, support access expiry and
+  revocation, audit-chain verification and tamper detection, access review
+  findings, and feature-flag kill switches.
+- `pnpm build` - Next.js production build succeeds with 43 routes; API and
   worker compile.
-- `pnpm test:e2e` - 31 passed, 1 intentionally skipped (desktop run of the
+- `pnpm test:e2e` - 33 passed, 1 intentionally skipped (desktop run of the
   mobile-menu test). The flows cover registration, verification, login, profile
   update, session listing, API session introspection, Wiki creation and
   read-back, two independent Wiki themes, theme settings, local subdomain
   routing, private-Wiki 404, sign-out, recovery, password reset, page creation,
   publishing, public reading, editing, republishing, revision comparison,
   global and Wiki search, image upload, media rendering, talk threads, replies,
-  moderation queue loading, notification centre, and axe checks.
+  moderation queue loading, notification centre, platform denial and axe checks.
 - Production smoke — `/`, `/discover`, and `/search?q=anime` return 200 without
   sample records when demo mode is disabled.
 
@@ -225,7 +238,7 @@ not been pushed. The local commands match the workflow steps.
 
 ## Security and accessibility baseline
 
-Stages 01-07 include:
+Stages 01-09 include:
 
 - Security headers on web responses, including a report-only Content Security
   Policy and production-only HSTS.
@@ -296,6 +309,19 @@ Stages 01-07 include:
 - Notifications are scoped to the recipient, another user receives 404, and the
   in-app preference suppresses new notifications.
 - Community thread, post, and report creation use fixed-window per-user limits.
+- Platform routes require an active staff role and a specific permission; the
+  role matrix is deny-by-default and the last active platform administrator
+  cannot be removed through the API.
+- Every audit event is append-only and hash-chained; the verification endpoint
+  recomputes the chain and reports the first broken sequence.
+- Support access is reason-coded, time-boxed, tenant-scoped, and read-only.
+  Standard grants last up to 480 minutes; break-glass grants last up to 60
+  minutes, notify other platform administrators, and are audited.
+- Feature flags support deterministic percentage rollouts and per-tenant
+  overrides; the community talk-page kill switch is enforced by both the public
+  forum and discussion write APIs.
+- Platform administration, support, audit, access review, and flag mutations
+  are recorded in the same append-only audit trail.
 - Local `{slug}.localhost` routing rewrites only the Wiki home path in
   non-production; settings remain on the canonical portal origin.
 - No PostgreSQL row-level security yet. Isolation currently relies on
@@ -308,13 +334,14 @@ Stages 01-07 include:
 - Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on key portal and
   auth routes. This is a baseline, not a complete manual accessibility audit.
 
-Not implemented yet: PostgreSQL RLS, MFA, passkeys, a live provider-tested OIDC
-deployment, a verified production Resend sender, automated TLS issuance,
-Wiki invitations, Wiki deletion/retention, object storage/CDN media delivery,
-production antivirus, outbox/worker search indexing, email or push community
-notifications, moderation appeals/SLAs/bulk actions, thread editing or deletion,
-account deletion/export, audit retention, production secret management, and
-backups. These are mandatory before any multi-tenant production surface.
+Not implemented yet: PostgreSQL RLS, MFA or platform-admin MFA, passkeys, a live
+provider-tested OIDC deployment, a verified production Resend sender, automated
+TLS issuance, Wiki invitations, Wiki deletion/retention, object storage/CDN
+media delivery, production antivirus, outbox/worker search indexing, email or
+push community notifications, moderation appeals/SLAs/bulk actions, thread
+editing or deletion, audit retention/export, account deletion/export, production
+secret management, and backups. These are mandatory before any multi-tenant
+production surface.
 
 ## Approved decisions
 
@@ -334,6 +361,7 @@ backups. These are mandatory before any multi-tenant production surface.
 - Content: controlled Markdown, immutable revisions, a separate published revision pointer, server-side sanitization, and tenant-scoped page permissions (Stage 06; see ADR 0007)
 - Media and search: scoped upload intents, WebP normalization, tenant-checked delivery, PostgreSQL FTS with authoritative joins, and reindex tooling (Stage 07; see ADR 0008)
 - Community and moderation: page talk threads, sanitized Markdown, reason-coded reports, audited moderation actions, in-app notifications, and per-Wiki policy (Stage 08; see ADR 0009)
+- Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
 
 ## Documentation map
 
@@ -375,8 +403,9 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 05:** Wiki workspace, theming, and subdomain routing - complete locally.
 - **Stage 06:** content engine - complete locally.
 - **Stage 07:** media and search - complete locally.
-- **Stage 08:** community and moderation - complete locally, awaiting owner review.
-- **Stage 09:** platform administration - not started.
+- **Stage 08:** community and moderation - complete locally.
+- **Stage 09:** platform administration - complete locally, awaiting owner review.
+- **Stage 10:** not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

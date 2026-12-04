@@ -15,6 +15,11 @@ await client.connect();
 try {
   await client.query(`
     TRUNCATE TABLE
+      platform_access_reviews,
+      support_access_grants,
+      platform_staff,
+      feature_flag_overrides,
+      feature_flags,
       notifications,
       notification_preferences,
       moderation_actions,
@@ -48,6 +53,23 @@ try {
       password_reset_tokens,
       users
     RESTART IDENTITY CASCADE
+  `);
+  await client.query(`
+    INSERT INTO feature_flags (key, name, description, enabled, rollout_percentage, is_public)
+    VALUES (
+      'community.talk_pages',
+      'Community talk pages',
+      'Kill switch for public talk pages and discussion write APIs.',
+      true,
+      100,
+      true
+    )
+    ON CONFLICT (key) DO NOTHING
+  `);
+  await client.query(`
+    UPDATE audit_chain_state
+       SET last_sequence = 0, last_hash = repeat('0', 64), updated_at = now()
+     WHERE id = true
   `);
   console.log('Reset KUROHA test database rows.');
 } finally {

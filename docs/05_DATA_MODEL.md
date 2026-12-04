@@ -95,3 +95,7 @@ Migration `apps/api/db/migrations/007_media_search.sql` implements the Stage 07 
 ## 7. Stage 08 implementation note
 
 Migration `008_community.sql` implements `discussion_threads`, `discussion_posts`, `content_reports`, `moderation_actions`, `notifications`, and `wiki_community_settings`. `009_notification_preferences.sql` adds the in-app notification toggle. Threads/posts carry explicit `wiki_id` and sanitized rendered bodies; page-scoped threads use a composite page/Wiki FK. Reports and moderation actions are tenant-scoped, reason-coded, and audited. See `docs/adr/0009-community-and-moderation.md`.
+
+## 8. Stage 09 implementation note
+
+Migration `010_platform_admin.sql` implements `platform_staff`, `support_access_grants`, `platform_access_reviews`, `feature_flags`, and `feature_flag_overrides`. It expands notification types for platform events and upgrades `audit_events` with `chain_sequence`, `prev_hash`, and `event_hash`, backed by `audit_chain_state` and the `audit_verify_chain()` function. Platform staff are separate from Wiki roles; support access is tenant-scoped and time-boxed. See `docs/adr/0010-platform-administration.md`.

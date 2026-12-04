@@ -17,6 +17,7 @@ export function configureApp(app: INestApplication, env: ApiEnv): void {
   app.use('/api/v1/notifications', noStoreMiddleware);
   app.use('/api/v1/reports', noStoreMiddleware);
   app.use('/api/v1/wikis', noStoreMiddleware);
+  app.use('/api/v1/platform', noStoreMiddleware);
   app.useGlobalFilters(new AllExceptionsFilter());
 
   app.enableCors({

@@ -71,6 +71,9 @@ describe('Tenancy (e2e)', () => {
       `truncate table wiki_themes, audit_events, wiki_role_assignments, wiki_memberships,
        wiki_domains, wikis, "user" restart identity cascade`,
     );
+    await database.query(
+      `update audit_chain_state set last_sequence = 0, last_hash = repeat('0', 64) where id = true`,
+    );
   });
 
   afterAll(async () => {

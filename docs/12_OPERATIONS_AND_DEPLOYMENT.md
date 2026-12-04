@@ -70,3 +70,18 @@ Required runbooks:
 - queue poison message;
 - incident communication;
 - rollback and forward-fix.
+
+## 8. Stage 09 platform operations note
+
+Bootstrap the first platform administrator with
+`pnpm --filter @kuroha/api platform:grant <email> platform_admin`. The CLI writes
+`platform.staff_granted` to the audit chain and refuses to remove the last active
+administrator unless `--force` is explicit.
+
+Verify the audit chain after privileged changes with
+`GET /api/v1/platform/audit/verification` or the platform audit page. A broken
+chain is an incident: stop privileged changes, preserve the database, and
+investigate before continuing. Support access is time-boxed and read-only;
+break-glass requires a reason, is capped at 60 minutes, and notifies other
+platform administrators. MFA for platform staff is still required before
+production use.

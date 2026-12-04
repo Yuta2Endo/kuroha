@@ -5,7 +5,9 @@ import { CommunityModule } from './community/community.module';
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
+import { FeaturesModule } from './features/features.module';
 import { MediaModule } from './media/media.module';
+import { PlatformModule } from './platform/platform.module';
 import { SearchModule } from './search/search.module';
 import { HealthController } from './health/health.controller';
 import { TenancyModule } from './tenancy/tenancy.module';
@@ -20,6 +22,8 @@ import { TenancyModule } from './tenancy/tenancy.module';
     MediaModule,
     SearchModule,
     CommunityModule,
+    FeaturesModule,
+    PlatformModule,
   ],
   controllers: [HealthController],
 })

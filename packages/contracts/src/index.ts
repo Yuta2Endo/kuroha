@@ -429,7 +429,13 @@ export type ModerationQueue = z.infer<typeof moderationQueueSchema>;
 
 export const notificationSchema = z.object({
   id: z.uuid(),
-  type: z.enum(['discussion.reply', 'moderation.action', 'report.created']),
+  type: z.enum([
+    'discussion.reply',
+    'moderation.action',
+    'report.created',
+    'platform.break_glass',
+    'platform.support_access',
+  ]),
   wikiSlug: z.string().nullable(),
   title: z.string().min(1),
   message: z.string(),
@@ -449,6 +455,293 @@ export const notificationPreferencesSchema = z.object({
   inAppEnabled: z.boolean(),
 });
 export type NotificationPreferences = z.infer<typeof notificationPreferencesSchema>;
+
+export const PLATFORM_ROLES = ['platform_admin', 'support', 'auditor'] as const;
+export type PlatformRole = (typeof PLATFORM_ROLES)[number];
+
+export const PLATFORM_PERMISSIONS = [
+  'platform:tenants_read',
+  'platform:tenants_manage',
+  'platform:support_access',
+  'platform:audit_read',
+  'platform:flags_manage',
+  'platform:staff_manage',
+  'platform:access_review',
+] as const;
+export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
+
+export const SUPPORT_ACCESS_KINDS = ['standard', 'break_glass'] as const;
+export type SupportAccessKind = (typeof SUPPORT_ACCESS_KINDS)[number];
+
+export const SUPPORT_ACCESS_REASON_CODES = [
+  'incident',
+  'security',
+  'data_request',
+  'migration',
+  'billing',
+  'other',
+] as const;
+export type SupportAccessReasonCode = (typeof SUPPORT_ACCESS_REASON_CODES)[number];
+
+export const TENANT_LIFECYCLE_ACTIONS = ['activate', 'suspend', 'archive'] as const;
+export type TenantLifecycleAction = (typeof TENANT_LIFECYCLE_ACTIONS)[number];
+
+export const TENANT_LIFECYCLE_REASONS = [
+  'abuse',
+  'security',
+  'billing',
+  'request',
+  'policy',
+  'other',
+] as const;
+export type TenantLifecycleReason = (typeof TENANT_LIFECYCLE_REASONS)[number];
+
+export const platformAccessSchema = z.object({
+  userId: z.uuid(),
+  role: z.enum(PLATFORM_ROLES),
+  permissions: z.array(z.enum(PLATFORM_PERMISSIONS)),
+});
+export type PlatformAccess = z.infer<typeof platformAccessSchema>;
+
+export const platformSessionSchema = z.object({
+  access: platformAccessSchema.nullable(),
+});
+export type PlatformSession = z.infer<typeof platformSessionSchema>;
+
+export const platformStaffSchema = z.object({
+  userId: z.uuid(),
+  email: z.email(),
+  displayName: z.string().min(1),
+  role: z.enum(PLATFORM_ROLES),
+  status: z.enum(['active', 'suspended', 'revoked']),
+  grantedAt: isoDateSchema,
+  revokedAt: isoDateSchema.nullable(),
+  lastAuditAt: isoDateSchema.nullable(),
+});
+export type PlatformStaff = z.infer<typeof platformStaffSchema>;
+
+export const platformTenantSchema = z.object({
+  id: z.uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  visibility: z.enum(['public', 'unlisted', 'private']),
+  status: z.enum(['draft', 'active', 'suspended', 'archived', 'deletion_pending', 'deleted']),
+  ownerUserId: z.uuid(),
+  ownerEmail: z.email(),
+  ownerName: z.string().min(1),
+  defaultLocale: z.string().min(2),
+  memberCount: z.number().int().nonnegative(),
+  pageCount: z.number().int().nonnegative(),
+  openReportCount: z.number().int().nonnegative(),
+  lastAuditAt: isoDateSchema.nullable(),
+  createdAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+});
+export type PlatformTenant = z.infer<typeof platformTenantSchema>;
+
+export const platformAuditEventSchema = z.object({
+  id: z.uuid(),
+  sequence: z.number().int().nonnegative().nullable(),
+  actorUserId: z.uuid().nullable(),
+  actorEmail: z.email().nullable(),
+  actorName: z.string().nullable(),
+  wikiId: z.uuid().nullable(),
+  wikiSlug: z.string().nullable(),
+  action: z.string().min(1),
+  targetType: z.string().min(1),
+  targetId: z.string().nullable(),
+  reason: z.string().nullable(),
+  metadataRedacted: z.record(z.string(), z.unknown()),
+  prevHash: z.string().nullable(),
+  eventHash: z.string().nullable(),
+  createdAt: isoDateSchema,
+});
+export type PlatformAuditEvent = z.infer<typeof platformAuditEventSchema>;
+
+export const platformAuditListSchema = z.object({
+  events: z.array(platformAuditEventSchema),
+  nextCursor: z.string().nullable(),
+});
+export type PlatformAuditList = z.infer<typeof platformAuditListSchema>;
+
+export const platformAuditActionSchema = z.object({
+  action: z.string().min(1),
+  count: z.number().int().nonnegative(),
+});
+export type PlatformAuditAction = z.infer<typeof platformAuditActionSchema>;
+
+export const platformAuditActionsSchema = z.object({
+  actions: z.array(platformAuditActionSchema),
+});
+export type PlatformAuditActions = z.infer<typeof platformAuditActionsSchema>;
+
+export const platformAuditVerificationSchema = z.object({
+  valid: z.boolean(),
+  events: z.number().int().nonnegative(),
+  brokenAtSequence: z.number().int().nonnegative().nullable(),
+  lastHash: z.string(),
+  verifiedAt: isoDateSchema,
+});
+export type PlatformAuditVerification = z.infer<typeof platformAuditVerificationSchema>;
+
+export const platformTenantDomainSchema = z.object({
+  id: z.uuid(),
+  hostname: z.string().min(1),
+  verificationStatus: z.enum(['pending', 'verified', 'failed']),
+  tlsStatus: z.enum(['pending', 'active', 'failed']),
+  isPrimary: z.boolean(),
+});
+export type PlatformTenantDomain = z.infer<typeof platformTenantDomainSchema>;
+
+export const supportAccessGrantSchema = z.object({
+  id: z.uuid(),
+  wikiId: z.uuid(),
+  wikiSlug: z.string().min(1),
+  wikiName: z.string().min(1),
+  grantedToUserId: z.uuid(),
+  grantedToEmail: z.email(),
+  grantedToName: z.string().min(1),
+  grantedByUserId: z.uuid(),
+  grantedByEmail: z.email(),
+  kind: z.enum(SUPPORT_ACCESS_KINDS),
+  reasonCode: z.enum(SUPPORT_ACCESS_REASON_CODES),
+  reasonText: z.string(),
+  expiresAt: isoDateSchema,
+  revokedAt: isoDateSchema.nullable(),
+  active: z.boolean(),
+  createdAt: isoDateSchema,
+});
+export type SupportAccessGrant = z.infer<typeof supportAccessGrantSchema>;
+
+export const supportAccessListSchema = z.object({
+  grants: z.array(supportAccessGrantSchema),
+});
+export type SupportAccessList = z.infer<typeof supportAccessListSchema>;
+
+export const supportViewMemberSchema = z.object({
+  userId: z.uuid(),
+  email: z.email(),
+  displayName: z.string().min(1),
+  status: z.enum(['invited', 'active', 'suspended']),
+  roles: z.array(z.enum(['owner', 'admin', 'editor', 'moderator', 'member'])),
+});
+export type SupportViewMember = z.infer<typeof supportViewMemberSchema>;
+
+export const supportViewPageSchema = z.object({
+  id: z.uuid(),
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  status: z.string().min(1),
+  updatedAt: isoDateSchema,
+});
+export type SupportViewPage = z.infer<typeof supportViewPageSchema>;
+
+export const supportViewSchema = z.object({
+  tenant: platformTenantSchema,
+  grant: supportAccessGrantSchema,
+  members: z.array(supportViewMemberSchema),
+  pages: z.array(supportViewPageSchema),
+  domains: z.array(platformTenantDomainSchema),
+  communitySettings: z.object({
+    discussionsEnabled: z.boolean(),
+    reportsEnabled: z.boolean(),
+  }),
+  recentAudit: z.array(platformAuditEventSchema),
+});
+export type SupportView = z.infer<typeof supportViewSchema>;
+
+export const platformTenantDetailSchema = z.object({
+  tenant: platformTenantSchema,
+  domains: z.array(platformTenantDomainSchema),
+  supportGrants: z.array(supportAccessGrantSchema),
+  recentAudit: z.array(platformAuditEventSchema),
+  flagOverrides: z.array(
+    z.object({
+      key: z.string().min(1),
+      enabled: z.boolean(),
+      updatedAt: isoDateSchema,
+    }),
+  ),
+});
+export type PlatformTenantDetail = z.infer<typeof platformTenantDetailSchema>;
+
+export const accessReviewFindingSchema = z.object({
+  code: z.string().min(1),
+  severity: z.enum(['info', 'warning', 'critical']),
+  message: z.string().min(1),
+  wikiSlug: z.string().nullable(),
+  userEmail: z.string().nullable(),
+});
+export type AccessReviewFinding = z.infer<typeof accessReviewFindingSchema>;
+
+export const platformAccessReviewSchema = z.object({
+  id: z.uuid(),
+  reviewerUserId: z.uuid(),
+  reviewerName: z.string().min(1),
+  notes: z.string(),
+  findings: z.array(accessReviewFindingSchema),
+  createdAt: isoDateSchema,
+});
+export type PlatformAccessReview = z.infer<typeof platformAccessReviewSchema>;
+
+export const platformReviewSchema = z.object({
+  staff: z.array(platformStaffSchema),
+  tenants: z.array(platformTenantSchema),
+  activeGrants: z.array(supportAccessGrantSchema),
+  recentReviews: z.array(platformAccessReviewSchema),
+  findings: z.array(accessReviewFindingSchema),
+  auditVerification: platformAuditVerificationSchema,
+  generatedAt: isoDateSchema,
+});
+export type PlatformReview = z.infer<typeof platformReviewSchema>;
+
+export const platformOverviewSchema = z.object({
+  tenants: z.object({
+    total: z.number().int().nonnegative(),
+    active: z.number().int().nonnegative(),
+    suspended: z.number().int().nonnegative(),
+    archived: z.number().int().nonnegative(),
+    draft: z.number().int().nonnegative(),
+  }),
+  staffCount: z.number().int().nonnegative(),
+  activeSupportGrants: z.number().int().nonnegative(),
+  lastReviewAt: isoDateSchema.nullable(),
+  auditVerification: platformAuditVerificationSchema,
+  generatedAt: isoDateSchema,
+});
+export type PlatformOverview = z.infer<typeof platformOverviewSchema>;
+
+export const featureFlagOverrideSchema = z.object({
+  wikiId: z.uuid(),
+  wikiSlug: z.string().min(1),
+  wikiName: z.string().min(1),
+  enabled: z.boolean(),
+  updatedAt: isoDateSchema,
+});
+export type FeatureFlagOverride = z.infer<typeof featureFlagOverrideSchema>;
+
+export const featureFlagSchema = z.object({
+  key: z.string().min(2),
+  name: z.string().min(1),
+  description: z.string(),
+  enabled: z.boolean(),
+  rolloutPercentage: z.number().int().min(0).max(100),
+  isPublic: z.boolean(),
+  overrides: z.array(featureFlagOverrideSchema),
+  createdAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+});
+export type FeatureFlag = z.infer<typeof featureFlagSchema>;
+
+export const featureFlagListSchema = z.object({
+  flags: z.array(featureFlagSchema),
+});
+export type FeatureFlagList = z.infer<typeof featureFlagListSchema>;
+
+export const publicFeaturesSchema = z.object({
+  features: z.record(z.string(), z.boolean()),
+});
+export type PublicFeatures = z.infer<typeof publicFeaturesSchema>;
 
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

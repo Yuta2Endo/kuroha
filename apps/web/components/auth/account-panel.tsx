@@ -1,9 +1,10 @@
 'use client';
 
-import { Bell } from 'lucide-react';
+import { Bell, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import type { PlatformAccess } from '@kuroha/contracts';
 import {
   Alert,
   Badge,
@@ -27,6 +28,7 @@ import {
   type AuthSession,
   type AuthUser,
 } from '@/lib/auth-api';
+import { getPlatformSession } from '@/lib/platform-api';
 
 function formatTimestamp(value: string | Date): string {
   return new Date(value).toLocaleString(undefined, {
@@ -40,6 +42,7 @@ export function AccountPanel() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [currentSession, setCurrentSession] = useState<AuthSession | null>(null);
   const [sessions, setSessions] = useState<AuthSession[]>([]);
+  const [platformAccess, setPlatformAccess] = useState<PlatformAccess | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -56,8 +59,12 @@ export function AccountPanel() {
   useEffect(() => {
     let active = true;
 
-    Promise.all([getCurrentSession(), listSessions()])
-      .then(([current, sessionList]) => {
+    Promise.all([
+      getCurrentSession(),
+      listSessions(),
+      getPlatformSession().catch(() => ({ access: null })),
+    ])
+      .then(([current, sessionList, platform]) => {
         if (!active) {
           return;
         }
@@ -68,6 +75,7 @@ export function AccountPanel() {
         setUser(current.user);
         setCurrentSession(current.session);
         setSessions(sessionList);
+        setPlatformAccess(platform.access);
         setDisplayName(current.user.name);
         setLocale(current.user.locale ?? 'en');
         setTheme(current.user.theme ?? 'dark');
@@ -271,6 +279,28 @@ export function AccountPanel() {
           </a>
         </CardContent>
       </Card>
+
+      {platformAccess ? (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <div>
+              <p className="flex items-center gap-2 font-medium text-text">
+                <ShieldCheck className="size-4 text-accent-text" aria-hidden="true" />
+                Platform administration
+              </p>
+              <p className="mt-1 text-sm text-text-muted">
+                Signed in as {platformAccess.role.replaceAll('_', ' ')}.
+              </p>
+            </div>
+            <a
+              href="/platform"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 text-sm font-medium text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              Open platform
+            </a>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

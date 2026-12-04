@@ -18,6 +18,7 @@ import type {
 } from '@kuroha/contracts';
 
 import { DatabaseService } from '../database/database.service';
+import { FeatureFlagsService } from '../features/feature-flags.service';
 import { MarkdownService } from '../content/markdown.service';
 import { AuditService } from '../tenancy/audit.service';
 import { WikiAccessService } from '../tenancy/wiki-access.service';
@@ -81,6 +82,7 @@ export class CommunityService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WikiAccessService) private readonly access: WikiAccessService,
     @Inject(NotificationService) private readonly notifications: NotificationService,
+    @Inject(FeatureFlagsService) private readonly flags: FeatureFlagsService,
   ) {}
 
   async getSettings(wikiId: string): Promise<CommunitySettings> {
@@ -134,6 +136,12 @@ export class CommunityService {
     const wiki = await this.findPublicWiki(wikiSlug);
     if (!wiki) {
       throw new NotFoundException({ code: 'WIKI_NOT_FOUND', message: 'Wiki not found.' });
+    }
+    if (!(await this.flags.isEnabled('community.talk_pages', wiki.id, true))) {
+      throw new NotFoundException({
+        code: 'DISCUSSIONS_UNAVAILABLE',
+        message: 'Discussions are unavailable.',
+      });
     }
 
     let pageId: string | null = null;
@@ -240,6 +248,12 @@ export class CommunityService {
         message: 'Discussions are disabled for this Wiki.',
       });
     }
+    if (!(await this.flags.isEnabled('community.talk_pages', wikiId, true))) {
+      throw new ConflictException({
+        code: 'DISCUSSIONS_DISABLED',
+        message: 'Discussions are disabled for this Wiki.',
+      });
+    }
     if (input.pageId) {
       const page = await this.database.query(
         `select 1 from pages
@@ -278,6 +292,7 @@ export class CommunityService {
   async createPost(wikiId: string, threadId: string, userId: string, input: CreatePostDto) {
     const thread = await this.database.query<{
       id: string;
+      wiki_id: string;
       created_by: string;
       status: string;
       title: string;
@@ -285,7 +300,7 @@ export class CommunityService {
       wiki_slug: string;
       discussions_enabled: boolean;
     }>(
-      `select t.id, t.created_by, t.status, t.title, p.slug as page_slug, w.slug as wiki_slug,
+      `select t.id, t.wiki_id, t.created_by, t.status, t.title, p.slug as page_slug, w.slug as wiki_slug,
               coalesce(s.discussions_enabled, true) as discussions_enabled
          from discussion_threads t
          join wikis w on w.id = t.wiki_id
@@ -299,6 +314,12 @@ export class CommunityService {
       throw new NotFoundException({ code: 'THREAD_NOT_FOUND', message: 'Thread not found.' });
     }
     if (!row.discussions_enabled) {
+      throw new ConflictException({
+        code: 'DISCUSSIONS_DISABLED',
+        message: 'Discussions are disabled for this Wiki.',
+      });
+    }
+    if (!(await this.flags.isEnabled('community.talk_pages', row.wiki_id, true))) {
       throw new ConflictException({
         code: 'DISCUSSIONS_DISABLED',
         message: 'Discussions are disabled for this Wiki.',
