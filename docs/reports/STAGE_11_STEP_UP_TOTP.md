@@ -127,8 +127,9 @@ is attached to the request for step-up but is not retained in the session cache.
   every privileged mutation for its TTL.
 - Passkey step-up was added on 2026-12-05; a passkey-only account can now
   confirm with its passkey. The grant is still session-wide, not action-bound.
-- TOTP availability is discovered lazily on the first code attempt; the status
-  endpoint does not advertise whether the account has TOTP.
+- TOTP availability is advertised by `GET /api/v1/auth/step-up/methods`, and the
+  account UI renders only the methods the account can use. The list is a
+  point-in-time snapshot and does not prove that a credential is still usable.
 - Grant revocation was added on 2026-12-05 for the current session; other
   sessions keep their own grants.
 - The TTL remains a local default, not an owner-approved production policy.

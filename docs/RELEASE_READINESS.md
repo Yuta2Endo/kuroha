@@ -47,7 +47,8 @@ before a production release. A checked local item is not a production guarantee.
 - [x] A separate step-up challenge re-confirms the account with its password, a
       fresh authenticator (TOTP) code, or a passkey assertion before privileged
       platform and Wiki mutations; an active grant can be revoked for the current
-      session from account settings.
+      session from account settings, and the settings advertise only the methods
+      configured for the account.
 - [x] API session validation is cached in memory per process for 30 seconds and
       checks the shared session table for revocation before reuse; a validated
       session may serve for up to 300 seconds while the web auth service is

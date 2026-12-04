@@ -6,12 +6,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
+import { AUTH_CHANGED_EVENT } from '@/lib/auth-api';
 import {
   confirmPasskeyStepUp,
   confirmStepUp,
   getPasskeyStepUpOptions,
+  getStepUpMethods,
   getStepUpStatus,
   revokeStepUp,
+  type StepUpMethod,
   type StepUpStatus,
 } from '@/lib/step-up-api';
 import { WikiApiError } from '@/lib/wiki-api';
@@ -19,6 +22,10 @@ import { WikiApiError } from '@/lib/wiki-api';
 type Method = 'password' | 'code' | 'passkey';
 
 const CODE_PATTERN = /^\d{6,8}$/;
+
+function toUiMethod(method: StepUpMethod): Method {
+  return method === 'totp' ? 'code' : method;
+}
 
 function formatTime(value: string | null): string {
   if (!value) {
@@ -30,6 +37,7 @@ function formatTime(value: string | null): string {
 
 export function StepUpSettings() {
   const [status, setStatus] = useState<StepUpStatus | null>(null);
+  const [methods, setMethods] = useState<Method[] | null>(null);
   const [method, setMethod] = useState<Method>('password');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -40,11 +48,23 @@ export function StepUpSettings() {
   async function load() {
     setBusy('load');
     try {
-      setStatus(await getStepUpStatus());
-      setError(null);
-    } catch (caught) {
+      const [nextStatus, nextMethods] = await Promise.all([getStepUpStatus(), getStepUpMethods()]);
+      const available = nextMethods.methods.map(toUiMethod);
+
+      setStatus(nextStatus);
+      setMethods(available);
+      setMethod((current) =>
+        available.includes(current) ? current : (available[0] ?? 'password'),
+      );
       setError(
-        caught instanceof WikiApiError ? caught.message : 'The step-up status could not be loaded.',
+        available.length === 0 ? 'No confirmation method is available for this account.' : null,
+      );
+    } catch (caught) {
+      setMethods([]);
+      setError(
+        caught instanceof WikiApiError
+          ? caught.message
+          : 'The step-up settings could not be loaded.',
       );
     } finally {
       setBusy(null);
@@ -54,6 +74,13 @@ export function StepUpSettings() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+
+    function handleAuthChanged() {
+      void load();
+    }
+
+    window.addEventListener(AUTH_CHANGED_EVENT, handleAuthChanged);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChanged);
   }, []);
 
   async function handleConfirm(event: FormEvent<HTMLFormElement>) {
@@ -141,9 +168,9 @@ export function StepUpSettings() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-text-muted">
-          Platform administration and destructive Wiki changes ask for a fresh confirmation. Use
-          your password, a six-digit code from your authenticator app, or a registered passkey. A
-          confirmation lasts ten minutes by default.
+          Platform administration and destructive Wiki changes ask for a fresh confirmation. Use one
+          of the methods available to this account: password, authenticator code, or a registered
+          passkey. A confirmation lasts ten minutes by default.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -172,86 +199,96 @@ export function StepUpSettings() {
         {notice ? <Alert variant="success">{notice}</Alert> : null}
         {error ? <Alert variant="danger">{error}</Alert> : null}
 
-        <form className="space-y-4" onSubmit={handleConfirm}>
-          <div className="space-y-2">
-            <p id="step-up-method-label" className="text-sm font-medium text-text">
-              Confirmation method
-            </p>
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-labelledby="step-up-method-label"
-            >
-              <Button
-                type="button"
-                size="sm"
-                variant={method === 'password' ? 'primary' : 'secondary'}
-                aria-pressed={method === 'password'}
-                onClick={() => selectMethod('password')}
-              >
-                Password
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={method === 'code' ? 'primary' : 'secondary'}
-                aria-pressed={method === 'code'}
-                onClick={() => selectMethod('code')}
-              >
-                Authenticator code
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={method === 'passkey' ? 'primary' : 'secondary'}
-                aria-pressed={method === 'passkey'}
-                onClick={() => selectMethod('passkey')}
-              >
-                Passkey
-              </Button>
-            </div>
-          </div>
-
-          {method === 'password' ? (
-            <Input
-              label="Password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              hint="Confirms that you are still the person using this session."
-            />
-          ) : method === 'code' ? (
-            <Input
-              label="Authenticator code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]*"
-              maxLength={8}
-              required
-              value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
-              hint="Six-digit code from the authenticator app you enrolled for this account."
-            />
-          ) : (
-            <div className="rounded-md border border-border bg-surface-2 p-4">
-              <p className="text-sm text-text-muted">
-                Your browser will ask for the passkey registered to this account. Passkey
-                confirmation checks that the credential belongs to you and this site.
+        {methods === null ? (
+          <p className="text-sm text-text-muted">Loading confirmation methods…</p>
+        ) : methods.length === 0 ? null : (
+          <form className="space-y-4" onSubmit={handleConfirm}>
+            <div className="space-y-2">
+              <p id="step-up-method-label" className="text-sm font-medium text-text">
+                Confirmation method
               </p>
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-labelledby="step-up-method-label"
+              >
+                {methods.includes('password') ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={method === 'password' ? 'primary' : 'secondary'}
+                    aria-pressed={method === 'password'}
+                    onClick={() => selectMethod('password')}
+                  >
+                    Password
+                  </Button>
+                ) : null}
+                {methods.includes('code') ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={method === 'code' ? 'primary' : 'secondary'}
+                    aria-pressed={method === 'code'}
+                    onClick={() => selectMethod('code')}
+                  >
+                    Authenticator code
+                  </Button>
+                ) : null}
+                {methods.includes('passkey') ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={method === 'passkey' ? 'primary' : 'secondary'}
+                    aria-pressed={method === 'passkey'}
+                    onClick={() => selectMethod('passkey')}
+                  >
+                    Passkey
+                  </Button>
+                ) : null}
+              </div>
             </div>
-          )}
 
-          <Button type="submit" disabled={submitDisabled}>
-            {busy === 'confirm'
-              ? 'Confirming...'
-              : method === 'passkey'
-                ? 'Confirm with a passkey'
-                : 'Unlock sensitive actions'}
-          </Button>
-        </form>
+            {method === 'password' ? (
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                hint="Confirms that you are still the person using this session."
+              />
+            ) : method === 'code' ? (
+              <Input
+                label="Authenticator code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                maxLength={8}
+                required
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
+                hint="Six-digit code from the authenticator app you enrolled for this account."
+              />
+            ) : (
+              <div className="rounded-md border border-border bg-surface-2 p-4">
+                <p className="text-sm text-text-muted">
+                  Your browser will ask for the passkey registered to this account. Passkey
+                  confirmation checks that the credential belongs to you and this site.
+                </p>
+              </div>
+            )}
+
+            <Button type="submit" disabled={submitDisabled}>
+              {busy === 'confirm'
+                ? 'Confirming...'
+                : method === 'passkey'
+                  ? 'Confirm with a passkey'
+                  : 'Unlock sensitive actions'}
+            </Button>
+          </form>
+        )}
       </CardContent>
     </Card>
   );

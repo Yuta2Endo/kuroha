@@ -26,13 +26,17 @@ export type StepUpStatus = {
   expiresAt: string | null;
 };
 
+export type StepUpMethod = 'password' | 'totp' | 'passkey';
+
+export type StepUpMethods = {
+  methods: StepUpMethod[];
+};
+
 export type StepUpConfirmation = {
   password?: string;
   code?: string;
   cookie?: string;
 };
-
-type StepUpMethod = 'password' | 'totp' | 'passkey';
 
 type PasskeyRow = {
   id: string;
@@ -79,6 +83,41 @@ export class StepUpService {
     }
 
     return { active: true, expiresAt: result.rows[0]!.expires_at.toISOString() };
+  }
+
+  async methods(userId: string): Promise<StepUpMethods> {
+    const result = await this.database.query<{
+      has_password: boolean;
+      has_totp: boolean;
+      has_passkey: boolean;
+    }>(
+      `select exists(
+                select 1
+                  from account
+                 where "userId" = $1 and "providerId" = 'credential' and password is not null
+              ) as has_password,
+              coalesce(
+                (select "twoFactorEnabled" from "user" where id = $1),
+                false
+              ) as has_totp,
+              exists(select 1 from "passkey" where "userId" = $1) as has_passkey`,
+      [userId],
+    );
+
+    const row = result.rows[0];
+    const methods: StepUpMethod[] = [];
+
+    if (row?.has_password) {
+      methods.push('password');
+    }
+    if (row?.has_totp) {
+      methods.push('totp');
+    }
+    if (row?.has_passkey) {
+      methods.push('passkey');
+    }
+
+    return { methods };
   }
 
   async revoke(userId: string, sessionId: string): Promise<StepUpStatus> {

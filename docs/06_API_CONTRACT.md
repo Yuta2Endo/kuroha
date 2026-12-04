@@ -193,6 +193,8 @@ checks the audit hash chain and exits non-zero when it is broken.
 
 A step-up challenge re-confirms the account before privileged mutations.
 `GET /api/v1/auth/step-up` returns `{active, expiresAt}` for the current session;
+`GET /api/v1/auth/step-up/methods` returns `{methods}` with only the methods that
+the account can use: `password`, `totp`, and/or `passkey`, in that order.
 `POST` accepts exactly one of `{password}` or `{code}`, where `code` is a six- to
 eight-digit authenticator (TOTP) code, and creates a grant for
 `STEP_UP_TTL_SECONDS` (60–3600, default 600). `DELETE` revokes only the current

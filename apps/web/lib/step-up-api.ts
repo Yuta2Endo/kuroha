@@ -10,6 +10,12 @@ export type StepUpStatus = {
   expiresAt: string | null;
 };
 
+export type StepUpMethod = 'password' | 'totp' | 'passkey';
+
+export type StepUpMethods = {
+  methods: StepUpMethod[];
+};
+
 export type StepUpConfirmation = {
   password?: string;
   code?: string;
@@ -42,6 +48,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export function getStepUpStatus(): Promise<StepUpStatus> {
   return request('/auth/step-up');
+}
+
+export function getStepUpMethods(): Promise<StepUpMethods> {
+  return request('/auth/step-up/methods');
 }
 
 export function revokeStepUp(): Promise<StepUpStatus> {

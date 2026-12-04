@@ -190,6 +190,60 @@ describe('Step-up confirmation (e2e)', () => {
     return result.rows[0]?.metadata_redacted;
   }
 
+  it('reports the confirmation methods available to the account', async () => {
+    const passwordUser = await createUser();
+    await createPassword(passwordUser);
+
+    const passwordOnly = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up/methods')
+      .set(as(passwordUser))
+      .expect(200);
+    expect(passwordOnly.body).toEqual({ methods: ['password'] });
+
+    const totpUser = await createUser();
+    await createPassword(totpUser);
+    await database.query(`update "user" set "twoFactorEnabled" = true where id = $1`, [
+      totpUser.id,
+    ]);
+
+    const withTotp = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up/methods')
+      .set(as(totpUser))
+      .expect(200);
+    expect(withTotp.body).toEqual({ methods: ['password', 'totp'] });
+
+    const passkeyUser = await createUser();
+    await createPassword(passkeyUser);
+    await createPasskey(passkeyUser, 'methods-passkey');
+
+    const withPasskey = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up/methods')
+      .set(as(passkeyUser))
+      .expect(200);
+    expect(withPasskey.body).toEqual({ methods: ['password', 'passkey'] });
+
+    const passkeyOnlyUser = await createUser();
+    await createPasskey(passkeyOnlyUser, 'methods-passkey-only');
+
+    const passkeyOnly = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up/methods')
+      .set(as(passkeyOnlyUser))
+      .expect(200);
+    expect(passkeyOnly.body).toEqual({ methods: ['passkey'] });
+
+    const noMethodsUser = await createUser();
+
+    const noMethods = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up/methods')
+      .set(as(noMethodsUser))
+      .expect(200);
+    expect(noMethods.body).toEqual({ methods: [] });
+  });
+
+  it('requires authentication to list confirmation methods', async () => {
+    await request(app.getHttpServer()).get('/api/v1/auth/step-up/methods').expect(401);
+  });
+
   it('requires a grant for platform mutations but not for reads', async () => {
     const admin = await createUser();
     await createPassword(admin);

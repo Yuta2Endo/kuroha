@@ -6,7 +6,7 @@ import { CurrentAuth } from '../auth/current-auth.decorator';
 import { SessionGuard } from '../auth/session.guard';
 import { StepUpPasskeyDto } from './step-up-passkey.dto';
 import { StepUpDto } from './step-up.dto';
-import { StepUpService, type StepUpStatus } from './step-up.service';
+import { StepUpService, type StepUpMethods, type StepUpStatus } from './step-up.service';
 
 const bodyPipe = (expectedType: new () => object) =>
   new ValidationPipe({
@@ -24,6 +24,11 @@ export class StepUpController {
   @Get()
   status(@CurrentAuth() auth: AuthContext): Promise<StepUpStatus> {
     return this.stepUp.status(auth.user.id, auth.sessionId);
+  }
+
+  @Get('methods')
+  methods(@CurrentAuth() auth: AuthContext): Promise<StepUpMethods> {
+    return this.stepUp.methods(auth.user.id);
   }
 
   @Delete()
