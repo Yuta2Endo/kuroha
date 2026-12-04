@@ -344,6 +344,58 @@ export const pageDiffSchema = z.object({
 
 export type PageDiff = z.infer<typeof pageDiffSchema>;
 
+export const wikiArchiveRevisionSchema = z.object({
+  number: z.number().int().positive(),
+  summary: z.string(),
+  contentSource: z.string(),
+  contentHtml: z.string(),
+  contentHash: z.string().min(1),
+  rendererVersion: z.string().min(1),
+  authorName: z.string().min(1),
+  createdAt: isoDateSchema,
+});
+
+export type WikiArchiveRevision = z.infer<typeof wikiArchiveRevisionSchema>;
+
+export const wikiArchivePageSchema = z.object({
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string(),
+  status: z.enum(PAGE_STATUSES),
+  language: z.string().min(2),
+  createdAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+  publishedAt: isoDateSchema.nullable(),
+  categories: z.array(z.string().min(1)),
+  tags: z.array(z.string().min(1)),
+  currentRevision: wikiArchiveRevisionSchema,
+  publishedRevision: wikiArchiveRevisionSchema.nullable(),
+});
+
+export type WikiArchivePage = z.infer<typeof wikiArchivePageSchema>;
+
+export const wikiArchiveSchema = z.object({
+  format: z.literal('kuroha.wiki-archive'),
+  formatVersion: z.literal(1),
+  exportedAt: isoDateSchema,
+  pageCount: z.number().int().min(0),
+  wiki: z.object({
+    slug: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string(),
+    visibility: z.enum(['public', 'unlisted', 'private']),
+    status: z.enum(['draft', 'active', 'suspended', 'archived', 'deletion_pending', 'deleted']),
+    defaultLocale: z.string().min(2),
+    createdAt: isoDateSchema,
+    updatedAt: isoDateSchema,
+  }),
+  categories: z.array(z.object({ slug: z.string().min(1), name: z.string().min(1) })),
+  tags: z.array(z.object({ slug: z.string().min(1), name: z.string().min(1) })),
+  pages: z.array(wikiArchivePageSchema),
+});
+
+export type WikiArchive = z.infer<typeof wikiArchiveSchema>;
+
 export const mediaIntentInputSchema = z.object({
   filename: z.string().min(1).max(255),
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),

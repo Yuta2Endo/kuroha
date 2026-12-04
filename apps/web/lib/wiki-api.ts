@@ -91,6 +91,31 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload as T;
 }
 
+export async function exportWiki(wikiId: string): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(`${API_BASE_URL}/wikis/${wikiId}/export`, {
+    credentials: 'include',
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as {
+      error?: { code?: string; message?: string };
+    } | null;
+    throw new WikiApiError(
+      payload?.error?.message ?? 'The Wiki archive could not be exported.',
+      response.status,
+      payload?.error?.code ?? 'REQUEST_FAILED',
+    );
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  return {
+    blob: await response.blob(),
+    filename: match?.[1] ?? 'wiki-export.json',
+  };
+}
+
 export async function getPublicWiki(slug: string): Promise<PublicWiki | null> {
   const response = await fetch(`${API_BASE_URL}/public/wikis/${encodeURIComponent(slug)}`, {
     cache: 'no-store',

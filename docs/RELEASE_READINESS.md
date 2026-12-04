@@ -116,6 +116,10 @@ before a production release. A checked local item is not a production guarantee.
 Infrastructure and third-party blockers are tracked with acceptance evidence in
 `docs/operations/EXTERNAL_BLOCKERS.md`.
 
+Stage 12 has started with a local, read-only Wiki JSON export. It is not part of
+the Stage 11 launch acceptance and has no production approval. Import is
+deferred to a separate decision.
+
 ## Sign-off
 
 | Role | Name | Decision | Date |

@@ -24,6 +24,7 @@ const STEP_UP_PERMISSIONS = new Set<WikiPermission>([
   'wiki:manage_members',
   'wiki:manage_domains',
   'wiki:manage_lifecycle',
+  'wiki:export',
   'page:review',
   'page:publish',
   'media:manage',

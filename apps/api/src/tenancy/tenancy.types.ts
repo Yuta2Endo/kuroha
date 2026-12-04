@@ -21,6 +21,7 @@ export const WIKI_PERMISSIONS = [
   'wiki:manage_domains',
   'wiki:manage_lifecycle',
   'wiki:audit_read',
+  'wiki:export',
   'page:read',
   'page:create',
   'page:update',

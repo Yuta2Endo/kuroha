@@ -1,6 +1,6 @@
 'use client';
 
-import { Save } from 'lucide-react';
+import { Download, Save } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -20,6 +20,7 @@ import type { CommunitySettings, WikiTheme } from '@kuroha/contracts';
 
 import { getCommunitySettings, updateCommunitySettings } from '@/lib/community-api';
 import {
+  exportWiki,
   getWikiTheme,
   listMyWikis,
   updateWiki,
@@ -53,6 +54,7 @@ export function WikiSettings({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -168,6 +170,34 @@ export function WikiSettings({ slug }: { slug: string }) {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleExport() {
+    if (!wiki) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setExporting(true);
+
+    try {
+      const { blob, filename } = await exportWiki(wiki.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setNotice('Wiki archive downloaded.');
+    } catch (caught) {
+      setError(
+        caught instanceof WikiApiError ? caught.message : 'The Wiki archive could not be exported.',
+      );
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -352,6 +382,29 @@ export function WikiSettings({ slug }: { slug: string }) {
               </Button>
             </form>
           ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Export</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-text-muted">
+            Owners and admins can download this Wiki as a versioned JSON archive. The archive
+            includes every non-deleted page, including drafts, with categories, tags, and the
+            current and published revision content. Media files are not included.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            isLoading={exporting}
+            onClick={handleExport}
+            disabled={exporting}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Export Wiki archive
+          </Button>
         </CardContent>
       </Card>
 

@@ -8,6 +8,7 @@ import { TenantContextController } from './tenant-context.controller';
 import { TenantContextService } from './tenant-context.service';
 import { WikiAccessService } from './wiki-access.service';
 import { WikiDomainsController } from './wiki-domains.controller';
+import { WikiExportService } from './wiki-export.service';
 import {
   DOMAIN_DNS_RESOLVER,
   WikiDomainsService,
@@ -35,6 +36,7 @@ import { WikisService } from './wikis.service';
     AuditService,
     WikisService,
     WikiAccessService,
+    WikiExportService,
     WikiMembersService,
     WikiDomainsService,
     WikiThemesService,

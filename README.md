@@ -545,7 +545,7 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 09:** platform administration - complete locally.
 - **Stage 10:** enterprise operations - complete locally.
 - **Stage 11:** beta and stabilization - complete locally; first production-blocker closure round applied. Public launch not approved; owner decision pending.
-- **Stage 12:** not started.
+- **Stage 12:** first capability (read-only Wiki export) in progress locally; import deferred. No production approval.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

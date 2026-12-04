@@ -70,6 +70,7 @@
 - `PATCH /wikis/{wikiId}/members/{userId}`
 - `POST /wikis/{wikiId}/domains`
 - `POST /wikis/{wikiId}/domains/{domainId}/verify`
+- `GET /wikis/{wikiId}/export`
 
 ### Content
 - `GET /wikis/{wikiId}/pages`
@@ -106,6 +107,23 @@ and `restore/{revisionId}`), categories, and tags. Public reads use
 revision of an active, non-private Wiki. All mutating routes require a session and
 a tenant-scoped page permission; non-members receive 404 and insufficient roles
 receive 403. See `docs/adr/0007-content-model-and-safe-rendering.md`.
+
+## 3b. Stage 12 Wiki export
+
+`GET /api/v1/wikis/{wikiId}/export` returns a versioned JSON archive for owners
+and admins with the `wiki:export` permission. The document has
+`format: "kuroha.wiki-archive"` and `formatVersion: 1`; it contains Wiki
+metadata, categories and tags, and every non-deleted page with its current
+revision and, when published, its published revision. Markdown source and
+sanitized HTML are included, as are author display names. Internal UUIDs and
+binary media are omitted.
+
+The response is bounded to 1,000 pages and returns 413 `WIKI_EXPORT_TOO_LARGE`
+above that limit. It sets an attachment filename based on the Wiki slug and
+export date plus `Cache-Control: private, no-store`. A successful export writes
+`wiki.exported` with the format version, page count, and `includesDrafts: true`.
+Non-members receive 404; members without the permission receive 403. Import is
+not implemented. See `docs/adr/0014-wiki-archive-format.md`.
 
 ## 4. Authorization
 
