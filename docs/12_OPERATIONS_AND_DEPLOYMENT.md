@@ -1,0 +1,72 @@
+# 12 — Operations, Environments, and Deployment
+
+## 1. Environments
+
+- Local development
+- CI/test
+- Preview/staging
+- Production
+
+Each environment has isolated credentials, databases, storage buckets, domains, and observability destinations. Production secrets must never be copied into local or preview environments.
+
+## 2. CI pipeline
+
+Minimum pipeline:
+1. install from lockfile;
+2. formatting/lint;
+3. typecheck;
+4. unit tests;
+5. API/integration tests with ephemeral dependencies;
+6. tenant-isolation/security tests;
+7. migration validation;
+8. production build;
+9. dependency and secret scanning;
+10. container scan;
+11. end-to-end smoke tests in preview/staging.
+
+A failed required check blocks release.
+
+## 3. Deployment
+
+- Build immutable artifacts tied to commit SHA.
+- Use reviewed deployment approvals for production.
+- Run additive migrations with expand/contract.
+- Verify health checks and critical user journeys.
+- Keep previous application artifact available for rollback.
+- Database rollback is not assumed to be safe; use restore/forward-fix plans.
+- Do not run destructive migrations automatically.
+
+## 4. Backups and recovery
+
+- Automated database backups and point-in-time recovery where supported.
+- Object storage versioning or equivalent recovery.
+- Encrypted backups with separate access controls.
+- Document RPO/RTO only after owner approves targets.
+- Perform scheduled restore drills and record evidence.
+- Backup success is not proven until restore is tested.
+
+## 5. Observability
+
+- Structured JSON logs with correlation IDs.
+- Metrics for API latency/errors, queue depth, DB pool, cache, search, uploads, tenant lifecycle.
+- Distributed traces across web/API/worker boundaries.
+- Alerts for availability, error spikes, queue backlog, failed backups, certificate/domain failures, suspicious authorization denials.
+- Redact credentials, tokens, article private content, and sensitive personal data.
+
+## 6. Capacity planning
+
+Load test realistic mixes: portal browse, Wiki reads, article search, edits, media uploads, indexing, moderation. Establish capacity thresholds from test results. Scale stateless app instances horizontally; scale DB/search/storage independently when measurements justify it.
+
+## 7. Operational runbooks
+
+Required runbooks:
+- database restore;
+- object restore;
+- compromised account;
+- leaked secret/key rotation;
+- tenant suspension;
+- domain verification/certificate failure;
+- search indexing backlog/rebuild;
+- queue poison message;
+- incident communication;
+- rollback and forward-fix.

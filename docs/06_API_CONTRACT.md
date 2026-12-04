@@ -1,0 +1,95 @@
+# 06 — API Contract
+
+## 1. Conventions
+
+- Base path: `/api/v1`.
+- JSON request/response bodies.
+- OpenAPI is the source of truth for generated clients and API docs.
+- Use consistent error envelopes and HTTP semantics.
+- Every response includes or propagates a correlation ID.
+- Authenticated responses containing personal or private tenant data use `Cache-Control: private, no-store`.
+- Pagination uses cursor pagination for feeds and large collections.
+- Mutating operations support idempotency where retries are possible.
+- Never expose internal stack traces, SQL, tokens, or secrets.
+
+## 2. Example error envelope
+
+```json
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "You do not have permission to perform this action.",
+    "requestId": "opaque-correlation-id"
+  }
+}
+```
+
+## 3. Endpoint groups
+
+### Identity
+- `POST /auth/register`
+- `POST /auth/login` or OIDC callback flow
+- `POST /auth/logout`
+- `POST /auth/recovery`
+- `GET /users/me`
+- `PATCH /users/me`
+- `GET /users/me/sessions`
+- `DELETE /users/me/sessions/{sessionId}`
+
+### Portal
+- `GET /portal/overview`
+- `GET /portal/wikis`
+- `GET /portal/categories`
+- `GET /portal/trending`
+- `GET /portal/recent`
+- `GET /search`
+
+### Wiki
+- `POST /wikis`
+- `GET /wikis/{wikiId}`
+- `PATCH /wikis/{wikiId}`
+- `POST /wikis/{wikiId}/members/invitations`
+- `GET /wikis/{wikiId}/members`
+- `PATCH /wikis/{wikiId}/members/{userId}`
+- `POST /wikis/{wikiId}/domains`
+- `POST /wikis/{wikiId}/domains/{domainId}/verify`
+
+### Content
+- `GET /wikis/{wikiId}/pages`
+- `POST /wikis/{wikiId}/pages`
+- `GET /wikis/{wikiId}/pages/{pageId}`
+- `PATCH /wikis/{wikiId}/pages/{pageId}`
+- `POST /wikis/{wikiId}/pages/{pageId}/publish`
+- `GET /wikis/{wikiId}/pages/{pageId}/revisions`
+- `GET /wikis/{wikiId}/pages/{pageId}/revisions/{revisionId}`
+- `POST /wikis/{wikiId}/pages/{pageId}/restore/{revisionId}`
+
+### Community and moderation
+- `POST /wikis/{wikiId}/discussions`
+- `POST /wikis/{wikiId}/discussions/{threadId}/posts`
+- `POST /reports`
+- `GET /wikis/{wikiId}/moderation/queue`
+- `POST /wikis/{wikiId}/moderation/actions`
+
+### Media
+- `POST /wikis/{wikiId}/media/upload-intent`
+- `POST /wikis/{wikiId}/media/{mediaId}/complete`
+- `DELETE /wikis/{wikiId}/media/{mediaId}`
+
+These are proposed resource groups, not permission to implement all endpoints immediately. Exact schemas and endpoint behavior are defined alongside each stage.
+
+## 4. Authorization
+
+Every endpoint must declare:
+- authentication requirement;
+- platform or tenant scope;
+- required permission;
+- resource ownership checks;
+- visibility rules;
+- rate-limit class;
+- audit requirement;
+- cache policy.
+
+## 5. API versioning
+
+Prefer additive compatible changes within v1. Breaking changes require a new version or a documented migration window. Deprecations must include telemetry and a removal date approved by the owner.

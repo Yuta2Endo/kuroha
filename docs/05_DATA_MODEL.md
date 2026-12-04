@@ -1,0 +1,72 @@
+# 05 — Core Data Model
+
+This is a logical model, not a finalized Prisma schema. Exact fields, indexes, constraints, and deletion policies must be validated during implementation design.
+
+## 1. Core entities
+
+### Platform identity
+- `User(id, email_normalized, display_name, avatar_media_id, locale, status, created_at)`
+- `ExternalIdentity(id, user_id, provider, subject, created_at)`
+- `Session(id, user_id, expires_at, revoked_at, metadata)`
+- `PlatformRole(user_id, role)`
+- `UserPreference(user_id, key, value)`
+
+### Tenant
+- `Wiki(id, slug, name, description, visibility, status, owner_user_id, default_locale, created_at, updated_at)`
+- `WikiDomain(id, wiki_id, hostname, verification_status, tls_status, is_primary)`
+- `WikiSetting(wiki_id, key, value)`
+- `WikiTheme(wiki_id, theme_config, logo_media_id, icon_media_id)`
+- `WikiMembership(id, wiki_id, user_id, status, joined_at)`
+- `WikiRoleAssignment(id, wiki_id, user_id, role)`
+- `WikiInvitation(id, wiki_id, email, role, token_hash, expires_at, accepted_at)`
+
+### Content
+- `Page(id, wiki_id, namespace_id, slug, title, status, current_revision_id, created_by, updated_at)`
+- `PageRevision(id, wiki_id, page_id, revision_number, content_source, rendered_content, summary, author_id, created_at, moderation_status)`
+- `Category(id, wiki_id, parent_id, slug, name)`
+- `PageCategory(page_id, category_id)`
+- `Tag(id, wiki_id, slug, name)`
+- `PageTag(page_id, tag_id)`
+- `Namespace(id, wiki_id, key, label, policy)`
+- `PageRedirect(id, wiki_id, source_slug, target_page_id)`
+
+### Community and moderation
+- `DiscussionThread(id, wiki_id, page_id, created_by, status, created_at)`
+- `DiscussionPost(id, wiki_id, thread_id, author_id, body, status, created_at)`
+- `ContentReport(id, wiki_id, reporter_id, target_type, target_id, reason, status)`
+- `ModerationAction(id, wiki_id, actor_id, target_type, target_id, action, reason, created_at)`
+- `Notification(id, recipient_user_id, type, payload, read_at, created_at)`
+
+### Media and audit
+- `MediaAsset(id, wiki_id, owner_user_id, object_key, mime_type, size_bytes, checksum, scan_status, visibility)`
+- `AuditEvent(id, actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted, created_at)`
+- `OutboxEvent(id, aggregate_type, aggregate_id, event_type, payload, created_at, processed_at)`
+
+## 2. Data invariants
+
+- Tenant-owned rows have non-null `wiki_id`.
+- Composite uniqueness should include `wiki_id`, e.g. `(wiki_id, slug)`.
+- Foreign keys must prevent cross-tenant references where possible.
+- `Page.current_revision_id` must reference a revision of the same page and Wiki.
+- Published revisions are immutable.
+- Revision numbers are unique per page.
+- Email uniqueness uses normalized form and verified-account policy.
+- Domain hostnames are normalized and globally unique.
+- Audit events are append-only for normal application roles.
+- Hard deletes are restricted to controlled retention jobs.
+
+## 3. Indexing guidance
+
+- B-tree: tenant + slug, tenant + status + updated_at, membership user + wiki.
+- Full-text/search: separate search index with tenant and visibility metadata.
+- Unique: normalized hostname; `(wiki_id, slug)`; `(page_id, revision_number)`.
+- Add indexes based on observed query plans; avoid speculative indexes.
+
+## 4. Migrations
+
+- Every migration reviewed and tested on a production-like dataset.
+- Prefer additive expand/contract migrations.
+- Large backfills run as resumable jobs, not long blocking migrations.
+- Take and verify backups before risky schema changes.
+- Define rollback or forward-fix strategy per migration.
+- Never edit production data manually without a recorded change plan.

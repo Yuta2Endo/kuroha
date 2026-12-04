@@ -1,0 +1,38 @@
+{
+  "project": "KUROHA",
+  "edition": "Enterprise",
+  "version": "1.0",
+  "approved": {
+    "visual_style": "noir",
+    "homepage": "portal",
+    "wiki_model": "independent",
+    "scope": "enterprise",
+    "domain": "kuroha.org",
+    "themes": ["dark", "light"],
+    "primary_font": "Exo 2",
+    "secondary_font": "Inter",
+    "icons": ["Lucide Outline", "Lucide Filled", "Custom SVG"]
+  },
+  "documents": [
+    "README.md",
+    "docs/01_PRODUCT_REQUIREMENTS.md",
+    "docs/02_INFORMATION_ARCHITECTURE.md",
+    "docs/03_SYSTEM_ARCHITECTURE.md",
+    "docs/04_MULTI_TENANCY_AND_DOMAINS.md",
+    "docs/05_DATA_MODEL.md",
+    "docs/06_API_CONTRACT.md",
+    "docs/07_SECURITY_AND_PRIVACY.md",
+    "docs/08_DESIGN_SYSTEM.md",
+    "docs/09_UI_UX_SPECIFICATION.md",
+    "docs/10_CONTENT_AND_EDITOR.md",
+    "docs/11_SEARCH_AND_DISCOVERY.md",
+    "docs/12_OPERATIONS_AND_DEPLOYMENT.md",
+    "docs/13_QA_AND_ACCEPTANCE.md",
+    "docs/14_ROADMAP.md",
+    "docs/BRAND_ASSET_GUIDELINES.md",
+    "docs/DECISIONS_AND_OPEN_QUESTIONS.md",
+    "docs/opencode/MASTER_PROMPT.md",
+    "docs/opencode/STAGE_00_AUDIT.md",
+    "docs/opencode/STAGE_PROMPT_TEMPLATE.md"
+  ]
+}
