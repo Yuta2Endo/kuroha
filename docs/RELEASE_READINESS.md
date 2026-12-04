@@ -40,8 +40,9 @@ before a production release. A checked local item is not a production guarantee.
       server-side for platform staff and privileged Wiki actions.
 - [x] Passkeys can be registered, removed, and used for passwordless sign-in;
       the WebAuthn RP ID and origin are configurable.
-- [x] A separate step-up challenge re-confirms the account password before
-      privileged platform and Wiki mutations.
+- [x] A separate step-up challenge re-confirms the account with its password or
+      a fresh authenticator (TOTP) code before privileged platform and Wiki
+      mutations.
 - [x] API session validation is cached in memory per process for 30 seconds and
       checks the shared session table for revocation before reuse; a validated
       session may serve for up to 300 seconds while the web auth service is
@@ -107,8 +108,8 @@ before a production release. A checked local item is not a production guarantee.
 6. Independent security review and manual accessibility audit.
 7. Owner-approved feedback retention schedule and a deployed prune job.
 8. Production secret manager and durable CSP report collection/triage. The
-   local intake validates and logs reports; a password step-up challenge is
-   implemented locally.
+   local intake validates and logs reports; a password/authenticator step-up
+   challenge is implemented locally.
 
 Infrastructure and third-party blockers are tracked with acceptance evidence in
 `docs/operations/EXTERNAL_BLOCKERS.md`.

@@ -172,14 +172,23 @@ Beta feedback retention defaults to 180 days. `FEEDBACK_RETENTION_DAYS` controls
 `docs/operations/EXTERNAL_BLOCKERS.md`. `pnpm --filter @kuroha/api audit:verify`
 checks the audit hash chain and exits non-zero when it is broken.
 
-A step-up challenge re-confirms the account password before privileged mutations.
+A step-up challenge re-confirms the account before privileged mutations.
 `GET /api/v1/auth/step-up` returns `{active, expiresAt}` for the current session;
-`POST` with `{password}` creates a grant for `STEP_UP_TTL_SECONDS` (60–3600,
-default 600). When `REQUIRE_PLATFORM_STEP_UP=true`, non-GET platform routes
-return 403 `STEP_UP_REQUIRED` without an active grant. When
-`REQUIRE_WIKI_STEP_UP=true`, the same applies to privileged Wiki mutations
+`POST` accepts exactly one of `{password}` or `{code}`, where `code` is a six- to
+eight-digit authenticator (TOTP) code, and creates a grant for
+`STEP_UP_TTL_SECONDS` (60–3600, default 600). The code path forwards the raw
+session cookie to Better Auth `POST /api/auth/two-factor/verify-totp`; the API
+never decrypts or stores the TOTP secret. When `REQUIRE_PLATFORM_STEP_UP=true`,
+non-GET platform routes return 403 `STEP_UP_REQUIRED` without an active grant.
+When `REQUIRE_WIKI_STEP_UP=true`, the same applies to privileged Wiki mutations
 (settings, membership, domains, lifecycle, page review/publish, media,
 search reindex, community moderation and settings). Errors: 400
-`STEP_UP_UNAVAILABLE` for a passwordless account, 401
-`STEP_UP_INVALID_CREDENTIALS`, and 429 `STEP_UP_RATE_LIMITED`. Production requires
-both flags. See `docs/reports/STAGE_11_STEP_UP.md`.
+`STEP_UP_METHOD_REQUIRED` when both credentials are supplied (supplying neither
+fails DTO validation with `VALIDATION_ERROR`), 400 `STEP_UP_UNAVAILABLE` when no
+password is set or the session cookie is missing, 503 `STEP_UP_UNAVAILABLE` when
+the auth service is unreachable, 400 `STEP_UP_TOTP_UNAVAILABLE` when the account
+has not enabled TOTP, 401 `STEP_UP_INVALID_CREDENTIALS` or `STEP_UP_INVALID_CODE`,
+and 429 `STEP_UP_RATE_LIMITED` or `STEP_UP_TOTP_LOCKED`. Production requires both
+flags.
+See `docs/reports/STAGE_11_STEP_UP.md` and
+`docs/reports/STAGE_11_STEP_UP_TOTP.md`.

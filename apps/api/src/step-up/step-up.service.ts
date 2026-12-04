@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   HttpException,
   Inject,
@@ -17,12 +18,20 @@ export type StepUpStatus = {
   expiresAt: string | null;
 };
 
+export type StepUpConfirmation = {
+  password?: string;
+  code?: string;
+  cookie?: string;
+};
+
 const ARGON_OPTIONS = {
   memoryCost: 19_456,
   timeCost: 2,
   outputLen: 32,
   parallelism: 1,
 };
+
+const TOTP_TIMEOUT_MS = 10_000;
 
 @Injectable()
 export class StepUpService {
@@ -58,14 +67,40 @@ export class StepUpService {
     if (!status.active) {
       throw new ForbiddenException({
         code: 'STEP_UP_REQUIRED',
-        message: 'Confirm your password before performing this action.',
+        message: 'Confirm your password or authenticator code before performing this action.',
       });
     }
   }
 
-  async confirm(userId: string, sessionId: string, password: string): Promise<StepUpStatus> {
+  async confirm(
+    userId: string,
+    sessionId: string,
+    input: StepUpConfirmation,
+  ): Promise<StepUpStatus> {
     await this.enforceRateLimit(userId);
 
+    const hasPassword = typeof input.password === 'string' && input.password.length > 0;
+    const hasCode = typeof input.code === 'string' && input.code.length > 0;
+
+    if (hasPassword === hasCode) {
+      throw new BadRequestException({
+        code: 'STEP_UP_METHOD_REQUIRED',
+        message: 'Provide either your password or a six-digit authenticator code.',
+      });
+    }
+
+    if (hasCode) {
+      return this.confirmTotp(userId, sessionId, input.code!, input.cookie);
+    }
+
+    return this.confirmPassword(userId, sessionId, input.password!);
+  }
+
+  private async confirmPassword(
+    userId: string,
+    sessionId: string,
+    password: string,
+  ): Promise<StepUpStatus> {
     const account = await this.database.query<{ password: string }>(
       `select password
          from account
@@ -81,7 +116,7 @@ export class StepUpService {
       throw new HttpException(
         {
           code: 'STEP_UP_UNAVAILABLE',
-          message: 'This account has no password to confirm. Use a passkey to sign in again.',
+          message: 'This account has no password to confirm. Use an authenticator code instead.',
         },
         400,
       );
@@ -96,6 +131,96 @@ export class StepUpService {
       });
     }
 
+    return this.grant(userId, sessionId, 'password');
+  }
+
+  private async confirmTotp(
+    userId: string,
+    sessionId: string,
+    code: string,
+    cookie: string | undefined,
+  ): Promise<StepUpStatus> {
+    if (!cookie) {
+      throw new HttpException(
+        {
+          code: 'STEP_UP_UNAVAILABLE',
+          message: 'Sign in again before confirming an authenticator code.',
+        },
+        400,
+      );
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${this.env.AUTH_INTERNAL_URL}/two-factor/verify-totp`, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+          cookie,
+        },
+        body: JSON.stringify({ code }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(TOTP_TIMEOUT_MS),
+      });
+    } catch {
+      throw new HttpException(
+        {
+          code: 'STEP_UP_UNAVAILABLE',
+          message: 'Authenticator verification is temporarily unavailable. Try again.',
+        },
+        503,
+      );
+    }
+
+    const payload = (await response.json().catch(() => null)) as { code?: string } | null;
+    const errorCode = payload?.code ?? '';
+
+    if (!response.ok) {
+      if (errorCode === 'TOTP_NOT_ENABLED' || errorCode === 'TWO_FACTOR_NOT_ENABLED') {
+        throw new HttpException(
+          {
+            code: 'STEP_UP_TOTP_UNAVAILABLE',
+            message: 'Authenticator confirmation is not enabled for this account.',
+          },
+          400,
+        );
+      }
+
+      if (errorCode === 'INVALID_CODE' || response.status === 401) {
+        throw new UnauthorizedException({
+          code: 'STEP_UP_INVALID_CODE',
+          message: 'The authenticator code is not correct.',
+        });
+      }
+
+      if (errorCode === 'ACCOUNT_TEMPORARILY_LOCKED') {
+        throw new HttpException(
+          {
+            code: 'STEP_UP_TOTP_LOCKED',
+            message: 'Too many failed codes. Authenticator confirmation is temporarily locked.',
+          },
+          429,
+        );
+      }
+
+      throw new HttpException(
+        {
+          code: 'STEP_UP_UNAVAILABLE',
+          message: 'Authenticator verification is temporarily unavailable. Try again.',
+        },
+        503,
+      );
+    }
+
+    return this.grant(userId, sessionId, 'totp');
+  }
+
+  private async grant(
+    userId: string,
+    sessionId: string,
+    method: 'password' | 'totp',
+  ): Promise<StepUpStatus> {
     const ttlSeconds = this.env.STEP_UP_TTL_SECONDS;
     const granted = await this.database.query<{ expires_at: Date }>(
       `insert into step_up_grants (user_id, session_id, expires_at)
@@ -111,8 +236,8 @@ export class StepUpService {
     await this.database.query(
       `insert into audit_events
          (actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted)
-       values ($1::uuid, null, 'auth.step_up', 'user', $1::text, null, '{}'::jsonb)`,
-      [userId],
+       values ($1::uuid, null, 'auth.step_up', 'user', $1::text, null, $2::jsonb)`,
+      [userId, JSON.stringify({ method })],
     );
 
     return { active: true, expiresAt: granted.rows[0]!.expires_at.toISOString() };

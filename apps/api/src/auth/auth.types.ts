@@ -4,6 +4,7 @@ export type AuthContext = {
   user: PublicUser;
   sessionId: string;
   sessionToken: string;
+  cookie?: string;
 };
 
 export type AuthRequest = {

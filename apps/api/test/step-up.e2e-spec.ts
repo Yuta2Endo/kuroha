@@ -60,6 +60,7 @@ describe('Step-up confirmation (e2e)', () => {
             },
             sessionId: `test-session-${userId}`,
             sessionToken: 'test-session-token',
+            cookie: req.headers['x-test-cookie'] === 'omit' ? undefined : 'test-cookie',
           };
           return true;
         },
@@ -89,6 +90,10 @@ describe('Step-up confirmation (e2e)', () => {
     await database.query(
       `update audit_chain_state set last_sequence = 0, last_hash = repeat('0', 64) where id = true`,
     );
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -122,6 +127,30 @@ describe('Step-up confirmation (e2e)', () => {
 
   function as(user: TestUser) {
     return { 'x-test-user': user.id };
+  }
+
+  function asWithoutCookie(user: TestUser) {
+    return { 'x-test-user': user.id, 'x-test-cookie': 'omit' };
+  }
+
+  function mockTotpResponse(status: number, body: unknown, ok = status < 400): void {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok,
+      status,
+      json: async () => body,
+    } as unknown as Response);
+  }
+
+  async function lastAuditMethod(userId: string): Promise<unknown> {
+    const result = await database.query<{ metadata_redacted: unknown }>(
+      `select metadata_redacted
+         from audit_events
+        where actor_user_id = $1 and action = 'auth.step_up'
+        order by created_at desc
+        limit 1`,
+      [userId],
+    );
+    return result.rows[0]?.metadata_redacted;
   }
 
   it('requires a grant for platform mutations but not for reads', async () => {
@@ -160,6 +189,7 @@ describe('Step-up confirmation (e2e)', () => {
       .send({ password: PASSWORD })
       .expect(201);
     expect(confirmed.body.active).toBe(true);
+    expect(await lastAuditMethod(admin.id)).toEqual({ method: 'password' });
 
     await request(app.getHttpServer())
       .patch('/api/v1/platform/feature-flags/stepup.test')
@@ -218,5 +248,130 @@ describe('Step-up confirmation (e2e)', () => {
       .send({ password: PASSWORD })
       .expect(400);
     expect(response.body.error.code).toBe('STEP_UP_UNAVAILABLE');
+  });
+
+  it('confirms with an authenticator code and records the method', async () => {
+    const user = await createUser();
+    await database.query(
+      `insert into platform_staff (user_id, role, status) values ($1, 'platform_admin', 'active')`,
+      [user.id],
+    );
+    mockTotpResponse(200, { token: 'test-session-token' });
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ code: '123456' })
+      .expect(201);
+
+    expect(response.body.active).toBe(true);
+    expect(await lastAuditMethod(user.id)).toEqual({ method: 'totp' });
+
+    const fetchMock = globalThis.fetch as unknown as jest.Mock;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/two-factor\/verify-totp$/);
+    expect(options.method).toBe('POST');
+    expect(options.headers).toEqual(
+      expect.objectContaining({
+        accept: 'application/json',
+        'content-type': 'application/json',
+        cookie: 'test-cookie',
+      }),
+    );
+    expect(options.body).toBe(JSON.stringify({ code: '123456' }));
+  });
+
+  it('rejects an incorrect authenticator code', async () => {
+    const user = await createUser();
+    mockTotpResponse(401, { code: 'INVALID_CODE' }, false);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ code: '654321' })
+      .expect(401);
+    expect(response.body.error.code).toBe('STEP_UP_INVALID_CODE');
+  });
+
+  it('reports accounts that have not enabled authenticator confirmation', async () => {
+    const user = await createUser();
+    mockTotpResponse(400, { code: 'TOTP_NOT_ENABLED' }, false);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ code: '123456' })
+      .expect(400);
+    expect(response.body.error.code).toBe('STEP_UP_TOTP_UNAVAILABLE');
+  });
+
+  it('maps authenticator lockout to a rate-limit response', async () => {
+    const user = await createUser();
+    mockTotpResponse(429, { code: 'ACCOUNT_TEMPORARILY_LOCKED' }, false);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ code: '123456' })
+      .expect(429);
+    expect(response.body.error.code).toBe('STEP_UP_TOTP_LOCKED');
+  });
+
+  it('reports authenticator verification outages without granting access', async () => {
+    const user = await createUser();
+    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('connect ECONNREFUSED'));
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ code: '123456' })
+      .expect(503);
+    expect(response.body.error.code).toBe('STEP_UP_UNAVAILABLE');
+
+    const status = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up')
+      .set(as(user))
+      .expect(200);
+    expect(status.body.active).toBe(false);
+  });
+
+  it('requires a session cookie to confirm an authenticator code', async () => {
+    const user = await createUser();
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(asWithoutCookie(user))
+      .send({ code: '123456' })
+      .expect(400);
+    expect(response.body.error.code).toBe('STEP_UP_UNAVAILABLE');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('requires exactly one confirmation method', async () => {
+    const user = await createUser();
+    await createPassword(user);
+
+    const both = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ password: PASSWORD, code: '123456' })
+      .expect(400);
+    expect(both.body.error.code).toBe('STEP_UP_METHOD_REQUIRED');
+
+    const neither = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({})
+      .expect(400);
+    expect(neither.body.error.code).toBe('VALIDATION_ERROR');
+
+    const malformed = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ code: '12ab' })
+      .expect(400);
+    expect(malformed.body.error.code).toBe('VALIDATION_ERROR');
   });
 });

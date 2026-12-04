@@ -97,6 +97,18 @@ describe('SessionGuard cache and revocation', () => {
     expect(revocation.isActive).toHaveBeenCalledWith(SESSION_ID);
   });
 
+  it('forwards the session cookie to the request without caching it', async () => {
+    fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(sessionResponse());
+    const request = requestWithCookie();
+
+    await guard.canActivate(contextFor(request));
+
+    expect(request).toMatchObject({
+      auth: { sessionId: SESSION_ID, cookie: COOKIE },
+    });
+    expect(cache.get(cache.keyFor(COOKIE), Date.now())?.auth.cookie).toBeUndefined();
+  });
+
   it('revalidates after the cache TTL', async () => {
     const now = 1_000_000;
     const clock = jest.spyOn(Date, 'now').mockReturnValue(now);

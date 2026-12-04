@@ -120,8 +120,8 @@ server-side:
 - production configuration refuses to start unless both flags are `true`.
 
 Covered by `apps/api/test/mfa.e2e-spec.ts`. Passkeys are implemented as a second
-authentication method, and a password step-up challenge now gates privileged
-mutations (see F12).
+authentication method, and a step-up challenge using the password or a fresh
+TOTP code now gates privileged mutations (see F12).
 
 ### F11. Passkeys were unavailable - implemented
 
@@ -140,19 +140,23 @@ hardware-authenticator test.
 
 ### F12. Privileged mutations trusted a long-lived session - fixed locally
 
-Platform and Wiki mutations now require a recent password confirmation when
+Platform and Wiki mutations now require a recent confirmation when
 `REQUIRE_PLATFORM_STEP_UP` or `REQUIRE_WIKI_STEP_UP` is enabled. The grant is
 stored in `step_up_grants`, scoped to one session, expires after
 `STEP_UP_TTL_SECONDS` (default 600 seconds), and is recorded as `auth.step_up` in
-the audit trail.
+the audit trail, including which method was used.
 
-Confirmation verifies the account password against the argon2id hash with the
-same parameters as sign-in, rate limits attempts to 10 per 15 minutes, and never
-logs the password. Covered by `apps/api/test/step-up.e2e-spec.ts`.
+Confirmation accepts exactly one of the account password or a fresh TOTP code.
+The password path verifies the argon2id hash with the same parameters as
+sign-in. The TOTP path forwards the raw session cookie to Better Auth's
+`/two-factor/verify-totp` endpoint, so the API does not decrypt or store a second
+copy of the TOTP secret. Both paths rate limit attempts to 10 per 15 minutes and
+never log the password or code. Covered by `apps/api/test/step-up.e2e-spec.ts`.
 
-Residual: this is password re-authentication, not a fresh TOTP or passkey
-assertion; grants cannot be revoked from the UI; the TTL is a local default, not
-an approved policy.
+Residual: TOTP is a fresh second factor but not a phishing-resistant assertion
+and is not bound to the specific mutation; passkey step-up is not implemented;
+grants cannot be revoked from the UI; the TTL is a local default, not an
+approved policy.
 
 ### F9. Feedback had no retention path - implemented, schedule pending
 
@@ -194,7 +198,7 @@ managed database and real data remains an owner action.
 
 | Risk | Status | Required before production |
 |---|---|---|
-| No MFA for platform staff and Wiki owners | fixed locally | TOTP, passkeys, and a password step-up challenge implemented; production must enable both step-up flags |
+| No MFA for platform staff and Wiki owners | fixed locally | TOTP, passkeys, and a password-or-TOTP step-up challenge implemented; production must enable both step-up flags |
 | No enforced PostgreSQL row-level security | fixed locally | Forced RLS, non-owner runtime, and app-role suites pass; review policies against the managed database before launch |
 | No media antivirus or object storage | open | Scan uploads; move media to versioned object storage |
 | CSP inline styles; enforcement unverified in staging | accepted for beta | Verify nonce CSP in a staging browser and collect reports |

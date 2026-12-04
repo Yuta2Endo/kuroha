@@ -4,6 +4,10 @@
 - Scope: re-authentication before privileged mutations
 - Status: implemented locally; not deployed
 
+> Update 2026-12-05: confirmation now also accepts a fresh authenticator (TOTP)
+> code. The password design below is the original baseline; see
+> `docs/reports/STAGE_11_STEP_UP_TOTP.md` for the TOTP increment.
+
 This report describes the step-up challenge added after passkeys. It is a
 **fresh password confirmation**, not a second factor. The account already had to
 complete MFA (TOTP or passkey) at sign-in when it is enrolled. Step-up limits the
@@ -63,8 +67,8 @@ API suite: 11 suites / 51 tests pass.
 
 ## Limitations
 
-- This is password re-authentication, not a fresh TOTP or passkey assertion.
-  A future step-up should accept a passkey or TOTP challenge as well.
+- Password confirmation is re-authentication, not a fresh second factor. TOTP
+  confirmation was added on 2026-12-05; a passkey assertion is still future.
 - A grant is bound to one session but cannot be revoked from the UI; it expires.
 - The TTL is a trade-off between convenience and exposure. Ten minutes is a
   local default, not an approved production policy.

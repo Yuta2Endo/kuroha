@@ -46,7 +46,7 @@
 | `METRICS_TOKEN` | production | unset | At least 16 characters; required when `NODE_ENV=production` |
 | `REQUIRE_PLATFORM_MFA` | production | `false` | Must be `true` in production |
 | `REQUIRE_WIKI_OWNER_MFA` | production | `false` | Must be `true` in production |
-| `REQUIRE_PLATFORM_STEP_UP` | production | `false` | Require a recent password step-up for platform mutations; must be `true` in production |
+| `REQUIRE_PLATFORM_STEP_UP` | production | `false` | Require a recent password-or-TOTP step-up for platform mutations; must be `true` in production |
 | `REQUIRE_WIKI_STEP_UP` | production | `false` | Require a recent step-up for privileged Wiki mutations; must be `true` in production |
 | `STEP_UP_TTL_SECONDS` | no | `600` | Step-up lifetime in seconds, 60–3600 |
 | `FEEDBACK_RETENTION_DAYS` | no | `180` | Used by `db:prune-feedback`; must be a positive integer |

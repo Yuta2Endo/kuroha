@@ -18,7 +18,7 @@ verbal assurance. Record links, command output, screenshots, or report paths.
 | 5 | Staging, alerting, paging, on-call | Alert rules and runbook only | Staging environment with synthetic data; alerts routed to a real destination; named on-call owner and escalation path; rollback rehearsed |
 | 6 | Independent security review and manual accessibility audit | Internal review + automated axe | Pentest report with critical/high findings resolved; manual NVDA/VoiceOver and keyboard audit of primary journeys; fixes verified |
 | 7 | Feedback retention schedule and deployed prune job | Script and 180-day default | Owner-approved retention period; scheduled job with failure alerting; documented deletion evidence |
-| 8 | Step-up, secret manager, CSP reports | Password step-up, passkeys, and CSP report collection are implemented locally; production secret manager and phishing-resistant step-up are not | Production secret manager with rotation; TOTP/passkey step-up assertion; CSP report triage and staging verification |
+| 8 | Step-up, secret manager, CSP reports | Password-or-TOTP step-up, passkeys, and CSP report collection are implemented locally; production secret manager and phishing-resistant passkey step-up are not | Production secret manager with rotation; passkey step-up assertion; CSP report triage and staging verification |
 
 ## 2. Staging acceptance
 

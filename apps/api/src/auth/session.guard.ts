@@ -95,21 +95,21 @@ export class SessionGuard implements CanActivate {
       }
 
       if (this.cache.isFresh(cached, now)) {
-        request.auth = cached.auth;
+        request.auth = { ...cached.auth, cookie };
         return true;
       }
 
       try {
         const validated = await this.validateWithWeb(cookie);
         this.cache.set(key, validated.auth, validated.sessionExpiresAt, Date.now());
-        request.auth = validated.auth;
+        request.auth = { ...validated.auth, cookie };
         return true;
       } catch (error) {
         // A short web outage must not sign everyone out immediately. Serve the
         // last validated session only while it is inside the documented grace
         // window and the shared session row is still active.
         if (isAuthUnavailable(error) && this.cache.isWithinGrace(cached, now)) {
-          request.auth = cached.auth;
+          request.auth = { ...cached.auth, cookie };
           return true;
         }
         throw error;
@@ -118,7 +118,7 @@ export class SessionGuard implements CanActivate {
 
     const validated = await this.validateWithWeb(cookie);
     this.cache.set(key, validated.auth, validated.sessionExpiresAt, Date.now());
-    request.auth = validated.auth;
+    request.auth = { ...validated.auth, cookie };
     return true;
   }
 

@@ -30,6 +30,10 @@ export class StepUpController {
     @CurrentAuth() auth: AuthContext,
     @Body(bodyPipe(StepUpDto)) body: StepUpDto,
   ): Promise<StepUpStatus> {
-    return this.stepUp.confirm(auth.user.id, auth.sessionId, body.password);
+    return this.stepUp.confirm(auth.user.id, auth.sessionId, {
+      password: body.password,
+      code: body.code,
+      cookie: auth.cookie,
+    });
   }
 }

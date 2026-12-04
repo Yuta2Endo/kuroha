@@ -5,6 +5,11 @@ export type StepUpStatus = {
   expiresAt: string | null;
 };
 
+export type StepUpConfirmation = {
+  password?: string;
+  code?: string;
+};
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body !== undefined) {
@@ -34,9 +39,9 @@ export function getStepUpStatus(): Promise<StepUpStatus> {
   return request('/auth/step-up');
 }
 
-export function confirmStepUp(password: string): Promise<StepUpStatus> {
+export function confirmStepUp(input: StepUpConfirmation): Promise<StepUpStatus> {
   return request('/auth/step-up', {
     method: 'POST',
-    body: JSON.stringify({ password }),
+    body: JSON.stringify(input),
   });
 }

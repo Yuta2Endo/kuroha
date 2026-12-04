@@ -35,8 +35,8 @@ The check runs after authorization so it cannot be used to probe role existence.
 Editor and member work is not blocked; the requirement targets the roles that can
 change a Wiki's security posture.
 
-Residual: recovery-code regeneration UI and a standalone step-up challenge for
-platform sessions shorter than the session lifetime are not implemented.
+Residual: recovery-code regeneration UI and a shortened platform session
+lifetime are not implemented.
 
 ### Passkeys through Better Auth
 
@@ -50,18 +50,25 @@ Passkeys complement TOTP; they do not replace the server-side MFA enforcement
 for platform and Wiki administration. A passkey-only account still needs a
 step-up design before it can be treated as equivalent to a fresh TOTP check.
 
-## Password step-up for privileged mutations
+### Step-up for privileged mutations
 
-A session can last 30 days, so a recent password confirmation is required before
+A session can last 30 days, so a recent confirmation is required before
 privileged writes when `REQUIRE_PLATFORM_STEP_UP` or `REQUIRE_WIKI_STEP_UP` is
-enabled. `POST /api/v1/auth/step-up` verifies the argon2id password hash and
-writes a grant to `step_up_grants`, unique per session and expiring after
-`STEP_UP_TTL_SECONDS` (default 600). The guards reject unsafe requests with 403
-`STEP_UP_REQUIRED` until a grant exists. Confirmations are rate limited and
-audited as `auth.step_up`; the password is never logged.
+enabled. `POST /api/v1/auth/step-up` accepts exactly one of the account password
+or a fresh authenticator (TOTP) code, then writes a grant to `step_up_grants`,
+unique per session and expiring after `STEP_UP_TTL_SECONDS` (default 600). The
+guards reject unsafe requests with 403 `STEP_UP_REQUIRED` until a grant exists.
+Confirmations are rate limited and audited as `auth.step_up`, including which
+method was used; neither the password nor the code is logged.
 
-This is re-authentication, not a fresh second factor. A future version should
-also accept a TOTP or passkey assertion.
+The password path verifies the argon2id hash with the same parameters as
+sign-in. The TOTP path forwards the raw session cookie to Better Auth's
+`/two-factor/verify-totp` endpoint, so the API does not decrypt or duplicate
+storage of the TOTP secret. Both paths share the existing per-user rate limit.
+
+TOTP confirmation proves possession of a second factor, but it is not a
+phishing-resistant assertion and does not bind the confirmation to the specific
+mutation. A future version should accept a passkey assertion.
 
 ### Nonce-based Content Security Policy
 
@@ -112,7 +119,7 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 ## Consequences
 
 - Privileged actions fail closed in production without MFA and a recent
-  password step-up.
+  password-or-TOTP step-up.
 - CSP enforcement is real in production builds and testable in development
   without breaking the dev overlay.
 - Feedback no longer grows without bound once the prune job is scheduled.
@@ -123,8 +130,8 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Extend step-up to accept a TOTP or passkey assertion instead of only a
-  password.
+- Extend step-up to accept a passkey assertion and consider binding the
+  confirmation to the specific privileged action.
 - Verify CSP enforcement in a staging browser and review collected reports.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.
