@@ -1,10 +1,11 @@
 # Row-Level Security Design
 
-- Status: Stage B installed locally; RLS is **not enforced** and remains a
+- Status: Stages A/C installed locally; RLS is **not enforced** and remains a
   production blocker
 - Date: 2026-12-04
 - Related: ADR 0013, `docs/07_SECURITY_AND_PRIVACY.md`,
-  `apps/api/db/migrations/016_rls.sql`
+  `apps/api/db/migrations/016_rls.sql`,
+  `apps/api/db/migrations/017_rls_content.sql`
 
 Tenant isolation currently relies on server-side authorization, explicit
 `wiki_id` predicates, foreign keys, and negative cross-tenant tests. This
@@ -13,26 +14,41 @@ what is installed today, and why it is not switched on in one pass.
 
 ## Implementation status
 
-Stage B of the plan below is installed in migration `016_rls.sql`:
+**Stage B** (`016_rls.sql`) added context helpers
+`app_tenant_user_id()`, `app_tenant_wiki_id()`, `app_tenant_is_platform()`, and
+`app_tenant_is_system()`, plus policies for `beta_feedback`, `notifications`,
+`notification_preferences`, and append-only `audit_events`.
 
-- context helpers `app_tenant_user_id()`, `app_tenant_wiki_id()`,
-  `app_tenant_is_platform()`, and `app_tenant_is_system()`;
-- RLS enabled with select/insert/update/delete policies on `beta_feedback`,
-  `notifications`, and `notification_preferences`;
-- select/insert policies on append-only `audit_events`;
+**Stage A/C** added:
+
+- `RequestContextService` (AsyncLocalStorage) and a global
+  `RequestContextInterceptor` that reads the authenticated user and the UUID
+  `:wikiId` or `WikiPermissionGuard` result;
+- `DatabaseService.query()` and `withTransaction()` apply `app.user_id` and
+  `app.wiki_id` with `set_config(..., true)` inside the transaction;
+- `017_rls_content.sql` policies for `wikis`, `wiki_memberships`,
+  `wiki_role_assignments`, `wiki_domains`, `wiki_themes`, `pages`,
+  `page_revisions`, `wiki_categories`, `page_categories`, `wiki_tags`,
+  `page_tags`, `media_assets`, `search_documents`, `wiki_community_settings`,
+  `discussion_threads`, `discussion_posts`, `content_reports`,
+  `moderation_actions`, `support_access_grants`, `feature_flag_overrides`,
+  `feature_flags`, `platform_staff`, `platform_access_reviews`, and
+  `step_up_grants`;
 - an `rls_status` view for verification;
 - `db:provision-rls`, which creates `kuroha_app` and `kuroha_migrator` without
   switching the API to them;
 - `db:verify-rls`, which creates a temporary non-owner role and proves
-  cross-tenant isolation inside a rolled-back transaction.
+  cross-tenant isolation for isolated and content tables inside a rolled-back
+  transaction.
 
 Deliberately not done:
 
 - `FORCE ROW LEVEL SECURITY` is off and the API still connects as the table
   owner (`kuroha`), so the policies do not affect runtime queries.
-- No request-scoped context is set by the API yet. The context variables are
-  only set by the verification harness.
-- Tables outside Stage B have no policies.
+- The interceptor does not set `app.platform` or `app.system`. A platform-wide
+  bypass and a worker context need a scoped Stage D design.
+- Public slug/hostname reads and upload-token lookups do not set a public
+  context yet. Under a non-owner role they would fail closed.
 - Audit-chain triggers currently run with invoker rights; a runtime cut-over
   needs `SECURITY DEFINER` trigger functions or a reviewed grant.
 - Identity tables used by better-auth (`user`, `session`, `account`, `passkey`,
@@ -80,7 +96,8 @@ A staged rollout with tests is required.
 
 1. **Stage A - observability.** Add a request-context helper and log when a
    tenant query runs without context. No policy yet. Fix every gap.
-   *Not started.*
+   *Request context and transaction-local settings are wired; missing-context
+   logging and the full gap sweep are not done.*
 2. **Stage B - isolated tables.** Enable RLS with permissive policies for
    `beta_feedback`, `notifications`, and `audit_events` in a branch, and run the
    full API suite as `kuroha_app`.
@@ -90,7 +107,8 @@ A staged rollout with tests is required.
    `wiki_memberships`, `wiki_role_assignments`, `pages`, `page_revisions`,
    `media_assets`, `discussion_threads`, `discussion_posts`,
    `content_reports`, `moderation_actions`, `search_documents`.
-   *Not started.*
+   *Policies installed locally for content, community, media, search, tenant
+   flags, and platform bookkeeping. Public read and platform contexts remain.*
 4. **Stage D - platform and background.** Explicit platform context, worker role,
    and restore/migration bypass. Add negative tests that attempt cross-tenant
    reads and writes as the runtime role and expect zero rows or an error.

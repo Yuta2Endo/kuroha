@@ -111,10 +111,10 @@ retention period is recorded, and CSP violations from staging are reviewed.
 `docs/security/RLS_DESIGN.md`, including a non-owner runtime role, request
 context, policies on all tenant tables, and a restore drill.
 
-**Why local code is not enough:** Stage B policies exist for four isolated
-tables, but they are installed without `FORCE`, the API still connects as the
-owner, and no request sets tenant context. Tenant isolation still depends on
-application authorization.
+**Why local code is not enough:** request context and Stage C policies exist,
+but they are installed without `FORCE`, the API still connects as the owner,
+and public/slug and platform routes do not set a reviewed context. Tenant
+isolation still depends on application authorization.
 
 **Closes when:** the staged plan completes, cross-tenant negative tests pass as
 the runtime role, and `FORCE ROW LEVEL SECURITY` is enabled.

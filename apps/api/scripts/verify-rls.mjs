@@ -41,12 +41,21 @@ try {
         and relkind = 'r'
         and relname = any($1::text[])
         and relrowsecurity`,
-    [['beta_feedback', 'notifications', 'notification_preferences', 'audit_events']],
+    [
+      [
+        'beta_feedback',
+        'notifications',
+        'notification_preferences',
+        'audit_events',
+        'pages',
+        'wikis',
+      ],
+    ],
   );
 
-  if (enabled.rowCount !== 4) {
+  if (enabled.rowCount !== 6) {
     throw new Error(
-      `RLS is not enabled on every isolated table (found ${enabled.rowCount}/4). Run db:migrate first.`,
+      `RLS is not enabled on every checked table (found ${enabled.rowCount}/6). Run db:migrate first.`,
     );
   }
 
@@ -55,9 +64,9 @@ try {
   await client.query(`grant usage on schema public to ${role}`);
   await client.query(
     `grant select, insert, update, delete
-        on beta_feedback, notifications, notification_preferences to ${role}`,
+        on beta_feedback, notifications, notification_preferences, pages to ${role}`,
   );
-  await client.query(`grant select on audit_events to ${role}`);
+  await client.query(`grant select on audit_events, wikis, wiki_memberships to ${role}`);
 
   await client.query('begin');
   transactionOpen = true;
@@ -106,6 +115,15 @@ try {
     [auditA, userA, wikiA, auditB, userB, wikiB],
   );
 
+  const pageA = randomUUID();
+  const pageB = randomUUID();
+  await client.query(
+    `insert into pages (id, wiki_id, slug, title, created_by, updated_by)
+     values ($1, $2, 'rls-page', 'RLS Page A', $3, $3),
+            ($4, $5, 'rls-page', 'RLS Page B', $6, $6)`,
+    [pageA, wikiA, userA, pageB, wikiB, userB],
+  );
+
   await client.query(`set local role ${role}`);
 
   // 1. A signed-in user with no Wiki context sees only their own rows.
@@ -139,6 +157,20 @@ try {
     0,
     'user A has no preferences',
   );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from pages where wiki_id in ($1, $2)`,
+    [wikiA, wikiB],
+    0,
+    'user A without Wiki context has no pages',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from wikis where id in ($1, $2)`,
+    [wikiA, wikiB],
+    1,
+    'user A sees only the Wiki they own',
+  );
 
   const updated = await client.query(`update beta_feedback set status = 'resolved' where id = $1`, [
     feedbackB,
@@ -148,7 +180,12 @@ try {
   const deleted = await client.query(`delete from notifications where id = $1`, [notificationB]);
   assertEqual(deleted.rowCount, 0, 'user A cannot delete user B notifications');
 
-  // 2. A cross-tenant insert must be rejected by the WITH CHECK policy.
+  const pageUpdated = await client.query(`update pages set title = 'hijacked' where id = $1`, [
+    pageB,
+  ]);
+  assertEqual(pageUpdated.rowCount, 0, 'user A cannot update user B page');
+
+  // 2. Cross-tenant inserts must be rejected by the WITH CHECK policies.
   await client.query('savepoint rls_insert');
   const crossTenant = await client
     .query(
@@ -167,6 +204,28 @@ try {
   assertEqual(crossTenant.code, '42501', 'cross-tenant insert fails with insufficient privilege');
   await client.query('rollback to savepoint rls_insert');
 
+  await client.query('savepoint rls_page_insert');
+  const crossTenantPage = await client
+    .query(
+      `insert into pages (wiki_id, slug, title, created_by, updated_by)
+       values ($1, 'rls-intruder', 'RLS Intruder', $2, $2)`,
+      [wikiB, userA],
+    )
+    .then(
+      () => null,
+      (error) => error,
+    );
+
+  if (!crossTenantPage) {
+    throw new Error('RLS allowed a cross-tenant page insert');
+  }
+  assertEqual(
+    crossTenantPage.code,
+    '42501',
+    'cross-tenant page insert fails with insufficient privilege',
+  );
+  await client.query('rollback to savepoint rls_page_insert');
+
   // 3. Wiki context widens audit visibility to that Wiki; other tenants stay hidden.
   await setContext(client, { userId: userA, wikiId: wikiB });
   await expectCount(
@@ -183,6 +242,20 @@ try {
     [userA, userB],
     1,
     'wiki context does not widen feedback',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from pages where wiki_id in ($1, $2)`,
+    [wikiA, wikiB],
+    1,
+    'wiki B context sees only wiki B pages',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from wikis where id in ($1, $2)`,
+    [wikiA, wikiB],
+    2,
+    'wiki B context plus owned wiki A',
   );
 
   // 4. Missing context fails closed.
@@ -234,6 +307,20 @@ try {
     2,
     'platform audit events',
   );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from pages where wiki_id in ($1, $2)`,
+    [wikiA, wikiB],
+    2,
+    'platform pages',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from wikis where id in ($1, $2)`,
+    [wikiA, wikiB],
+    2,
+    'platform wikis',
+  );
 
   // 6. System context behaves the same for background work.
   await setContext(client, { system: true });
@@ -247,8 +334,9 @@ try {
 
   console.log('RLS verification passed:');
   console.log('  - cross-tenant select/update/delete returned no rows');
-  console.log('  - cross-tenant insert was rejected with 42501');
+  console.log('  - cross-tenant feedback and page inserts were rejected with 42501');
   console.log('  - missing context returned no rows');
+  console.log('  - Wiki context was scoped to one Wiki');
   console.log('  - platform and system contexts saw all fixtures');
 } catch (error) {
   console.error(`RLS verification failed: ${error instanceof Error ? error.message : error}`);
