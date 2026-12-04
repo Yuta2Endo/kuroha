@@ -466,6 +466,16 @@ These are mandatory before any multi-tenant production surface.
 | `docs/operations/BACKUP_POLICY.md` | Proposed RPO/RTO, retention, and restore policy |
 | `docs/operations/EXTERNAL_BLOCKERS.md` | Owner-action blockers with acceptance evidence |
 | `docs/reports/STAGE_11_BLOCKER_CLOSURE.md` | First production-blocker closure round and remaining gaps |
+| `docs/handover/README.md` | Production handover package index for an external team |
+| `docs/handover/ARCHITECTURE.md` | Runtime topology, request flows, and failure modes |
+| `docs/handover/ENVIRONMENTS.md` | Proposed staging/production topology, DNS, TLS, and network rules |
+| `docs/handover/CONFIGURATION.md` | Environment matrix, secrets, validation, and production examples |
+| `docs/handover/DEPLOYMENT.md` | Artefact requirements, release order, smoke tests, and rollback |
+| `docs/handover/BACKUP_RESTORE.md` | Backup design, restore procedure, and RPO/RTO proposal |
+| `docs/handover/OBSERVABILITY.md` | Logs, metrics, alerts, dashboards, and audit verification |
+| `docs/handover/SECURITY.md` | Implemented controls, known gaps, and pentest scope |
+| `docs/handover/ACCEPTANCE_CHECKLIST.md` | Staging/production acceptance evidence and sign-off |
+| `docs/handover/OWNER_DECISIONS.md` | Decisions the owner must make before infrastructure work |
 | `docs/runbooks/README.md` | Incident and recovery runbook index |
 | `docs/13_QA_AND_ACCEPTANCE.md` | Test strategy and acceptance criteria |
 | `docs/14_ROADMAP.md` | Staged delivery plan |
