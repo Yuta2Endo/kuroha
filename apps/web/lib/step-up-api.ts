@@ -39,6 +39,10 @@ export function getStepUpStatus(): Promise<StepUpStatus> {
   return request('/auth/step-up');
 }
 
+export function revokeStepUp(): Promise<StepUpStatus> {
+  return request('/auth/step-up', { method: 'DELETE' });
+}
+
 export function confirmStepUp(input: StepUpConfirmation): Promise<StepUpStatus> {
   return request('/auth/step-up', {
     method: 'POST',

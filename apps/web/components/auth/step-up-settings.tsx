@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
-import { confirmStepUp, getStepUpStatus, type StepUpStatus } from '@/lib/step-up-api';
+import { confirmStepUp, getStepUpStatus, revokeStepUp, type StepUpStatus } from '@/lib/step-up-api';
 import { WikiApiError } from '@/lib/wiki-api';
 
 type Method = 'password' | 'code';
@@ -25,7 +25,7 @@ export function StepUpSettings() {
   const [method, setMethod] = useState<Method>('password');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'load' | 'confirm' | null>('load');
+  const [busy, setBusy] = useState<'load' | 'confirm' | 'lock' | null>('load');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -71,6 +71,24 @@ export function StepUpSettings() {
     }
   }
 
+  async function handleLock() {
+    setBusy('lock');
+    setError(null);
+    setNotice(null);
+    try {
+      setStatus(await revokeStepUp());
+      setPassword('');
+      setCode('');
+      setNotice('Sensitive actions are locked for this session.');
+    } catch (caught) {
+      setError(
+        caught instanceof WikiApiError ? caught.message : 'Sensitive actions could not be locked.',
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
   function selectMethod(next: Method) {
     setMethod(next);
     setError(null);
@@ -95,14 +113,28 @@ export function StepUpSettings() {
           minutes by default.
         </p>
 
-        <p className="text-sm">
-          Status:{' '}
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm">
+            Status:{' '}
+            {status?.active ? (
+              <Badge variant="success">Unlocked until {formatTime(status.expiresAt)}</Badge>
+            ) : (
+              <Badge variant="neutral">Locked</Badge>
+            )}
+          </p>
           {status?.active ? (
-            <Badge variant="success">Unlocked until {formatTime(status.expiresAt)}</Badge>
-          ) : (
-            <Badge variant="neutral">Locked</Badge>
-          )}
-        </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              isLoading={busy === 'lock'}
+              disabled={busy !== null}
+              onClick={handleLock}
+            >
+              Lock now
+            </Button>
+          ) : null}
+        </div>
 
         {notice ? <Alert variant="success">{notice}</Alert> : null}
         {error ? <Alert variant="danger">{error}</Alert> : null}

@@ -61,6 +61,26 @@ export class StepUpService {
     return { active: true, expiresAt: result.rows[0]!.expires_at.toISOString() };
   }
 
+  async revoke(userId: string, sessionId: string): Promise<StepUpStatus> {
+    return this.database.withTransaction(async (client) => {
+      const removed = await client.query<{ session_id: string }>(
+        'delete from step_up_grants where user_id = $1 and session_id = $2 returning session_id',
+        [userId, sessionId],
+      );
+
+      if (removed.rows.length > 0) {
+        await client.query(
+          `insert into audit_events
+             (actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted)
+           values ($1::uuid, null, 'auth.step_up_revoked', 'user', $1::text, null, '{}'::jsonb)`,
+          [userId],
+        );
+      }
+
+      return { active: false, expiresAt: null };
+    });
+  }
+
   async requireGrant(userId: string, sessionId: string): Promise<void> {
     const status = await this.status(userId, sessionId);
 

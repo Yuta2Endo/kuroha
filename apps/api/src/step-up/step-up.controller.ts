@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Post, UseGuards } from '@nestjs/common';
 import { ValidationPipe } from '@nestjs/common';
 
 import type { AuthContext } from '../auth/auth.types';
@@ -23,6 +23,11 @@ export class StepUpController {
   @Get()
   status(@CurrentAuth() auth: AuthContext): Promise<StepUpStatus> {
     return this.stepUp.status(auth.user.id, auth.sessionId);
+  }
+
+  @Delete()
+  revoke(@CurrentAuth() auth: AuthContext): Promise<StepUpStatus> {
+    return this.stepUp.revoke(auth.user.id, auth.sessionId);
   }
 
   @Post()

@@ -44,7 +44,8 @@ before a production release. A checked local item is not a production guarantee.
       the WebAuthn RP ID and origin are configurable.
 - [x] A separate step-up challenge re-confirms the account with its password or
       a fresh authenticator (TOTP) code before privileged platform and Wiki
-      mutations.
+      mutations; an active grant can be revoked for the current session from
+      account settings.
 - [x] API session validation is cached in memory per process for 30 seconds and
       checks the shared session table for revocation before reuse; a validated
       session may serve for up to 300 seconds while the web auth service is

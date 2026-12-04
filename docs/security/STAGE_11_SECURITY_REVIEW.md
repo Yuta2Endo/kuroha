@@ -151,12 +151,14 @@ The password path verifies the argon2id hash with the same parameters as
 sign-in. The TOTP path forwards the raw session cookie to Better Auth's
 `/two-factor/verify-totp` endpoint, so the API does not decrypt or store a second
 copy of the TOTP secret. Both paths rate limit attempts to 10 per 15 minutes and
-never log the password or code. Covered by `apps/api/test/step-up.e2e-spec.ts`.
+never log the password or code. An active grant can be revoked for the current
+session; the revocation is audited as `auth.step_up_revoked`. Covered by
+`apps/api/test/step-up.e2e-spec.ts`.
 
 Residual: TOTP is a fresh second factor but not a phishing-resistant assertion
 and is not bound to the specific mutation; passkey step-up is not implemented;
-grants cannot be revoked from the UI; the TTL is a local default, not an
-approved policy.
+revocation is per session and does not lock other sessions; the TTL is a local
+default, not an approved policy.
 
 ### F9. Feedback had no retention path - implemented, schedule pending
 

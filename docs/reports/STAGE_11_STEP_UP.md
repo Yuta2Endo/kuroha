@@ -69,7 +69,8 @@ API suite: 11 suites / 51 tests pass.
 
 - Password confirmation is re-authentication, not a fresh second factor. TOTP
   confirmation was added on 2026-12-05; a passkey assertion is still future.
-- A grant is bound to one session but cannot be revoked from the UI; it expires.
+- A grant is bound to one session and can be revoked for that session from
+  account settings; otherwise it expires.
 - The TTL is a trade-off between convenience and exposure. Ten minutes is a
   local default, not an approved production policy.
 - Step-up is enforced by API guards. Any future privileged route must use

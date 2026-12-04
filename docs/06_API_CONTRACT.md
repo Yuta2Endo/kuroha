@@ -194,9 +194,11 @@ A step-up challenge re-confirms the account before privileged mutations.
 `GET /api/v1/auth/step-up` returns `{active, expiresAt}` for the current session;
 `POST` accepts exactly one of `{password}` or `{code}`, where `code` is a six- to
 eight-digit authenticator (TOTP) code, and creates a grant for
-`STEP_UP_TTL_SECONDS` (60–3600, default 600). The code path forwards the raw
-session cookie to Better Auth `POST /api/auth/two-factor/verify-totp`; the API
-never decrypts or stores the TOTP secret. When `REQUIRE_PLATFORM_STEP_UP=true`,
+`STEP_UP_TTL_SECONDS` (60–3600, default 600). `DELETE` revokes only the current
+session's grant, is idempotent, and writes `auth.step_up_revoked` when a grant
+existed. The code path forwards the raw session cookie to Better Auth
+`POST /api/auth/two-factor/verify-totp`; the API never decrypts or stores the
+TOTP secret. When `REQUIRE_PLATFORM_STEP_UP=true`,
 non-GET platform routes return 403 `STEP_UP_REQUIRED` without an active grant.
 When `REQUIRE_WIKI_STEP_UP=true`, the same applies to privileged Wiki mutations
 (settings, membership, domains, lifecycle, page review/publish, media,

@@ -58,7 +58,8 @@ describe('Step-up confirmation (e2e)', () => {
               emailVerified: true,
               createdAt: new Date().toISOString(),
             },
-            sessionId: `test-session-${userId}`,
+            sessionId:
+              (req.headers['x-test-session'] as string | undefined) ?? `test-session-${userId}`,
             sessionToken: 'test-session-token',
             cookie: req.headers['x-test-cookie'] === 'omit' ? undefined : 'test-cookie',
           };
@@ -133,6 +134,20 @@ describe('Step-up confirmation (e2e)', () => {
     return { 'x-test-user': user.id, 'x-test-cookie': 'omit' };
   }
 
+  function asSession(user: TestUser, sessionId: string) {
+    return { 'x-test-user': user.id, 'x-test-session': sessionId };
+  }
+
+  async function stepUpAuditCount(userId: string, action: string): Promise<number> {
+    const result = await database.query<{ count: string }>(
+      `select count(*)::text as count
+         from audit_events
+        where actor_user_id = $1 and action = $2`,
+      [userId, action],
+    );
+    return Number(result.rows[0]?.count ?? 0);
+  }
+
   function mockTotpResponse(status: number, body: unknown, ok = status < 400): void {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok,
@@ -202,6 +217,81 @@ describe('Step-up confirmation (e2e)', () => {
       .set(as(admin))
       .expect(200);
     expect(active.body.active).toBe(true);
+  });
+
+  it('locks an active grant and audits the revocation', async () => {
+    const admin = await createUser();
+    await createPassword(admin);
+    await database.query(
+      `insert into platform_staff (user_id, role, status) values ($1, 'platform_admin', 'active')`,
+      [admin.id],
+    );
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(admin))
+      .send({ password: PASSWORD })
+      .expect(201);
+
+    const revoked = await request(app.getHttpServer())
+      .delete('/api/v1/auth/step-up')
+      .set(as(admin))
+      .expect(200);
+    expect(revoked.body).toEqual({ active: false, expiresAt: null });
+    expect(await stepUpAuditCount(admin.id, 'auth.step_up_revoked')).toBe(1);
+
+    const denied = await request(app.getHttpServer())
+      .patch('/api/v1/platform/feature-flags/stepup.test')
+      .set(as(admin))
+      .send({ enabled: false })
+      .expect(403);
+    expect(denied.body.error.code).toBe('STEP_UP_REQUIRED');
+  });
+
+  it('does not audit a revocation when no grant exists', async () => {
+    const user = await createUser();
+
+    const revoked = await request(app.getHttpServer())
+      .delete('/api/v1/auth/step-up')
+      .set(as(user))
+      .expect(200);
+    expect(revoked.body).toEqual({ active: false, expiresAt: null });
+    expect(await stepUpAuditCount(user.id, 'auth.step_up_revoked')).toBe(0);
+  });
+
+  it('revokes only the current session grant', async () => {
+    const user = await createUser();
+    await createPassword(user);
+    const sessionA = 'session-a';
+    const sessionB = 'session-b';
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(asSession(user, sessionA))
+      .send({ password: PASSWORD })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(asSession(user, sessionB))
+      .send({ password: PASSWORD })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .delete('/api/v1/auth/step-up')
+      .set(asSession(user, sessionA))
+      .expect(200);
+
+    const locked = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up')
+      .set(asSession(user, sessionA))
+      .expect(200);
+    expect(locked.body.active).toBe(false);
+
+    const stillActive = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up')
+      .set(asSession(user, sessionB))
+      .expect(200);
+    expect(stillActive.body.active).toBe(true);
   });
 
   it('requires a grant for privileged Wiki mutations', async () => {

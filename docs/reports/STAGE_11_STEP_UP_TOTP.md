@@ -129,7 +129,8 @@ is attached to the request for step-up but is not retained in the session cache.
   no TOTP cannot step up.
 - TOTP availability is discovered lazily on the first code attempt; the status
   endpoint does not advertise whether the account has TOTP.
-- Grants still cannot be revoked from the UI.
+- Grant revocation was added on 2026-12-05 for the current session; other
+  sessions keep their own grants.
 - The TTL remains a local default, not an owner-approved production policy.
 - Multi-instance behaviour is inherited from the existing session and grant
   design and has not been tested under real load.

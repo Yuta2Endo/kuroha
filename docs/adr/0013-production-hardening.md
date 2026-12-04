@@ -60,7 +60,9 @@ or a fresh authenticator (TOTP) code, then writes a grant to `step_up_grants`,
 unique per session and expiring after `STEP_UP_TTL_SECONDS` (default 600). The
 guards reject unsafe requests with 403 `STEP_UP_REQUIRED` until a grant exists.
 Confirmations are rate limited and audited as `auth.step_up`, including which
-method was used; neither the password nor the code is logged.
+method was used; neither the password nor the code is logged. An active grant can
+be revoked for its session from account settings; the revocation is audited as
+`auth.step_up_revoked`.
 
 The password path verifies the argon2id hash with the same parameters as
 sign-in. The TOTP path forwards the raw session cookie to Better Auth's
