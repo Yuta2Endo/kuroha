@@ -34,6 +34,7 @@
 | No production secret manager | Secret sprawl and slow rotation | Adopt the platform secret manager and rotation runbook |
 | No independent pentest | Unknown unknowns | Commission before launch |
 | CSP allows inline styles | Weaker style injection defence | Move to hashed/nonced styles if feasible |
+| CSP reports are logs only | Violations may go unnoticed | Ship the structured `csp.violation` logs to durable storage with alerts; review staging reports |
 | Feedback has no deployed retention job | Unbounded personal data | Schedule `db:prune-feedback` and approve the period |
 | No WAF/bot protection | Credential stuffing and scraping | Put the portal behind a WAF with rate limits |
 

@@ -93,17 +93,20 @@ axe checks cannot replace assistive-technology testing.
 accepted in writing, and the accessibility audit in `docs/ACCESSIBILITY_AUDIT.md`
 is completed on the target environment.
 
-## 8. Feedback retention approval and CSP report collection
+## 8. Feedback retention approval and CSP report triage
 
 **Needed:** the owner confirms the 180-day default (or sets another period) and a
-scheduler runs `db:prune-feedback`. CSP reports need an endpoint if enforcement
-is monitored.
+scheduler runs `db:prune-feedback`. The local `/api/csp-report` endpoint accepts
+legacy and Reporting API payloads, enforces a byte limit, redacts URLs,
+rate-limits clients, and writes structured JSON logs. Durable collection,
+aggregation, and alert routing still need a deployed log pipeline.
 
-**Why local code is not enough:** the script exists but nothing schedules it, and
-no CSP reports are collected.
+**Why local code is not enough:** the prune script exists but nothing schedules
+it. CSP reports reach stdout only; they are not stored, grouped, or alerted on.
 
 **Closes when:** the prune job runs on schedule with an alert on failure, the
-retention period is recorded, and CSP violations from staging are reviewed.
+retention period is recorded, CSP logs are retained in the production log
+pipeline with alerts, and violations from staging are reviewed.
 
 ## 9. PostgreSQL RLS
 

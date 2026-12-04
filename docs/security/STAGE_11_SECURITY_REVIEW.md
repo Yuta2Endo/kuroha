@@ -66,8 +66,10 @@ Fix in `apps/web/middleware.ts` and `apps/web/next.config.ts`:
   `upgrade-insecure-requests` in production.
 
 Residual: inline **styles** remain allowed, and enforced CSP has not been
-validated in a staging browser. CSP violation reports are collected at
-`/api/csp-report` and written to the JSON log.
+validated in a staging browser. `/api/csp-report` accepts legacy and Reporting
+API payloads, enforces an 8 KiB byte limit, redacts URL query strings, strips
+control characters, rate-limits clients in memory, and writes structured JSON
+logs. Durable storage, aggregation, and alerting remain deployment work.
 
 ### F3. Feedback could be submitted without a limit - fixed
 

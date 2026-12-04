@@ -30,6 +30,10 @@ before a production release. A checked local item is not a production guarantee.
 - [x] Unsafe API requests with a foreign `Origin` are rejected.
 - [x] Production builds send an enforcing nonce-based CSP with a derived API
       origin and no `unsafe-eval`; development keeps report-only.
+- [x] `/api/csp-report` accepts legacy and Reporting API payloads, enforces an
+      8 KiB byte limit, redacts URL query strings, strips control characters,
+      rate-limits clients, and logs structured events. Durable storage and
+      alerting remain deployment work.
 - [x] Beta feedback is rate-limited and readable only by platform staff with
       `platform:feedback_manage`.
 - [x] TOTP two-factor authentication is available to every account and enforced
@@ -97,8 +101,9 @@ before a production release. A checked local item is not a production guarantee.
 5. Staging deployment, paging, and on-call ownership.
 6. Independent security review and manual accessibility audit.
 7. Owner-approved feedback retention schedule and a deployed prune job.
-8. Production secret manager and CSP report collection. A password step-up
-   challenge is implemented locally.
+8. Production secret manager and durable CSP report collection/triage. The
+   local intake validates and logs reports; a password step-up challenge is
+   implemented locally.
 
 Infrastructure and third-party blockers are tracked with acceptance evidence in
 `docs/operations/EXTERNAL_BLOCKERS.md`.
