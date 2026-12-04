@@ -47,6 +47,7 @@ describe('Beta feedback (e2e)', () => {
             },
             sessionId: randomUUID(),
             sessionToken: 'test-session-token',
+            sessionCreatedAt: new Date().toISOString(),
           };
           return true;
         },

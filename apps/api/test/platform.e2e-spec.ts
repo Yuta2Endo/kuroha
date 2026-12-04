@@ -47,6 +47,9 @@ describe('Platform administration (e2e)', () => {
             },
             sessionId: randomUUID(),
             sessionToken: 'test-session-token',
+            sessionCreatedAt:
+              (req.headers['x-test-session-created-at'] as string | undefined) ??
+              new Date().toISOString(),
           };
           return true;
         },
@@ -103,6 +106,10 @@ describe('Platform administration (e2e)', () => {
     return { 'x-test-user': user.id };
   }
 
+  function asAt(user: TestUser, sessionCreatedAt: string) {
+    return { 'x-test-user': user.id, 'x-test-session-created-at': sessionCreatedAt };
+  }
+
   async function createPlatformStaff(user: TestUser, role: PlatformRole) {
     await database.query(
       `insert into platform_staff (user_id, role, status)
@@ -129,6 +136,21 @@ describe('Platform administration (e2e)', () => {
       .expect(201);
     return wiki;
   }
+
+  it('rejects platform access from a stale session', async () => {
+    const admin = await createUser();
+    await createPlatformStaff(admin, 'platform_admin');
+    const stale = new Date(Date.now() - 13 * 60 * 60 * 1000).toISOString();
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/platform/tenants')
+      .set(asAt(admin, stale))
+      .expect(401);
+
+    expect(response.body.error.code).toBe('PLATFORM_SESSION_EXPIRED');
+
+    await request(app.getHttpServer()).get('/api/v1/platform/tenants').set(as(admin)).expect(200);
+  });
 
   it('enforces the platform role matrix and protects the last administrator', async () => {
     const admin = await createUser();

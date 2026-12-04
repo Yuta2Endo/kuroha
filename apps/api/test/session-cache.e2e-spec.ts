@@ -53,6 +53,7 @@ function sessionResponse(expiresAt = Date.now() + 60 * 60 * 1000): Response {
         token: 'test-session-token',
         userId: '22222222-2222-4222-8222-222222222222',
         expiresAt: new Date(expiresAt).toISOString(),
+        createdAt: new Date(0).toISOString(),
       },
     }),
     { status: 200, headers: { 'content-type': 'application/json' } },
@@ -104,7 +105,11 @@ describe('SessionGuard cache and revocation', () => {
     await guard.canActivate(contextFor(request));
 
     expect(request).toMatchObject({
-      auth: { sessionId: SESSION_ID, cookie: COOKIE },
+      auth: {
+        sessionId: SESSION_ID,
+        sessionCreatedAt: new Date(0).toISOString(),
+        cookie: COOKIE,
+      },
     });
     expect(cache.get(cache.keyFor(COOKIE), Date.now())?.auth.cookie).toBeUndefined();
   });

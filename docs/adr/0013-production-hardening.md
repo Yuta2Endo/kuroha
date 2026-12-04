@@ -35,9 +35,14 @@ The check runs after authorization so it cannot be used to probe role existence.
 Editor and member work is not blocked; the requirement targets the roles that can
 change a Wiki's security posture.
 
-Residual: a shortened platform session lifetime is not implemented.
-Backup-code regeneration asks for the account password, so an account without a
-password cannot replace its codes.
+Platform administration also rejects a session older than
+`PLATFORM_SESSION_MAX_AGE_SECONDS` (default 43,200, i.e. 12 hours). The session
+creation time comes from Better Auth and is carried in the API auth context; the
+check runs after staff authorization but before step-up. A stale session gets 401
+`PLATFORM_SESSION_EXPIRED` and must sign in again.
+
+Residual: backup-code regeneration asks for the account password, so an account
+without a password cannot replace its codes.
 
 ### Passkeys through Better Auth
 

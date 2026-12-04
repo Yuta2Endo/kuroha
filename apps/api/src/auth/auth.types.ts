@@ -5,6 +5,7 @@ export type AuthContext = {
   sessionId: string;
   sessionToken: string;
   cookie?: string;
+  sessionCreatedAt?: string;
 };
 
 export type AuthRequest = {

@@ -50,7 +50,8 @@
 | `REQUIRE_WIKI_OWNER_MFA` | production | `false` | Must be `true` in production |
 | `REQUIRE_PLATFORM_STEP_UP` | production | `false` | Require a recent password, TOTP, or passkey step-up for platform mutations; must be `true` in production |
 | `REQUIRE_WIKI_STEP_UP` | production | `false` | Require a recent step-up for privileged Wiki mutations; must be `true` in production |
-| `STEP_UP_TTL_SECONDS` | no | `600` | Step-up lifetime in seconds, 60–3600 |
+| `STEP_UP_TTL_SECONDS` | no | `600` | Step-up lifetime in seconds, 60-3600 |
+| `PLATFORM_SESSION_MAX_AGE_SECONDS` | no | `43200` | Maximum session age for platform administration, 300-2592000 |
 | `FEEDBACK_RETENTION_DAYS` | no | `180` | Used by `db:prune-feedback`; must be a positive integer |
 | `BACKUP_RETENTION_DAYS` | no | `30` | Used by `db:backup`; `0` disables pruning of old dumps |
 | `TRUSTED_ORIGINS` | no | unset | Comma-separated additional allowed origins |
@@ -118,6 +119,7 @@ REQUIRE_WIKI_OWNER_MFA=true
 REQUIRE_PLATFORM_STEP_UP=true
 REQUIRE_WIKI_STEP_UP=true
 STEP_UP_TTL_SECONDS=600
+PLATFORM_SESSION_MAX_AGE_SECONDS=43200
 FEEDBACK_RETENTION_DAYS=180
 TRUSTED_ORIGINS=https://www.kuroha.org
 ```

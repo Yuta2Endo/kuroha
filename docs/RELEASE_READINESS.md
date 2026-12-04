@@ -56,6 +56,8 @@ before a production release. A checked local item is not a production guarantee.
       session may serve for up to 300 seconds while the web auth service is
       unavailable. Multi-instance cache coherence and revocation timing still
       need staged-environment tests.
+- [x] Platform administration rejects sessions older than 12 hours by default,
+      configurable with `PLATFORM_SESSION_MAX_AGE_SECONDS`.
 - [x] PostgreSQL row-level security as defense in depth. Forced policies, request,
       public, and scoped platform contexts, and a non-owner runtime role are
       enforced locally and exercised by the full app-role suites. The production

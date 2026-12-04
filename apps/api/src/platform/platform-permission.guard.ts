@@ -51,6 +51,7 @@ export class PlatformPermissionGuard implements CanActivate {
       }
       request.platformAccess = await this.requestContext.run({ system: true }, async () => {
         const access = await this.access.assertStaffAccess(auth.user.id);
+        this.assertSessionAge(auth);
         await this.enforceStepUp(request, auth);
         return access;
       });
@@ -68,10 +69,29 @@ export class PlatformPermissionGuard implements CanActivate {
 
     request.platformAccess = await this.requestContext.run({ system: true }, async () => {
       const access = await this.access.assertPermission(auth.user.id, permission);
+      this.assertSessionAge(auth);
       await this.enforceStepUp(request, auth);
       return access;
     });
     return true;
+  }
+
+  private assertSessionAge(auth: AuthContext): void {
+    const createdAt = auth.sessionCreatedAt ? Date.parse(auth.sessionCreatedAt) : Number.NaN;
+
+    if (!Number.isFinite(createdAt)) {
+      throw new UnauthorizedException({
+        code: 'PLATFORM_SESSION_INVALID',
+        message: 'Sign in again before using platform administration.',
+      });
+    }
+
+    if (Date.now() - createdAt > this.env.PLATFORM_SESSION_MAX_AGE_SECONDS * 1000) {
+      throw new UnauthorizedException({
+        code: 'PLATFORM_SESSION_EXPIRED',
+        message: 'This platform session is too old. Sign in again.',
+      });
+    }
   }
 
   private async enforceStepUp(request: PlatformGuardRequest, auth: AuthContext): Promise<void> {

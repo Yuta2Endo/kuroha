@@ -61,6 +61,7 @@ describe('Step-up confirmation (e2e)', () => {
             sessionId:
               (req.headers['x-test-session'] as string | undefined) ?? `test-session-${userId}`,
             sessionToken: 'test-session-token',
+            sessionCreatedAt: new Date().toISOString(),
             cookie: req.headers['x-test-cookie'] === 'omit' ? undefined : 'test-cookie',
           };
           return true;

@@ -178,7 +178,10 @@ the MFA-required checks below.
 
 When `REQUIRE_PLATFORM_MFA=true`, platform routes return 403
 `PLATFORM_MFA_REQUIRED` for an active platform staff member whose account has not
-enabled two-factor authentication. When `REQUIRE_WIKI_OWNER_MFA=true`, privileged
+enabled two-factor authentication. Platform routes also reject a session older than
+`PLATFORM_SESSION_MAX_AGE_SECONDS` (default 43,200) with 401
+`PLATFORM_SESSION_EXPIRED`; a session without a usable creation time returns 401
+`PLATFORM_SESSION_INVALID`. When `REQUIRE_WIKI_OWNER_MFA=true`, privileged
 Wiki actions by an owner or admin (Wiki settings, membership, domains, lifecycle,
 page review/publish, media management, search reindex, community moderation and
 settings) return 403 `WIKI_MFA_REQUIRED` until the account enables it. Creating a

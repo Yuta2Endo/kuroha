@@ -9,7 +9,7 @@
 | Area | Control |
 |---|---|
 | Passwords | Argon2id, minimum 12 characters |
-| Sessions | Database-backed, HTTP-only, SameSite=Lax, Secure in production, 30-day expiry with 24-hour update |
+| Sessions | Database-backed, HTTP-only, SameSite=Lax, Secure in production, 30-day expiry with 24-hour update; platform administration rejects sessions older than 12 hours by default |
 | MFA | TOTP with backup codes; enforced server-side for platform staff and privileged Wiki actions when the production flags are on |
 | Email verification | Required before sign-in |
 | Recovery | Single-use tokens with expiry; no account enumeration in responses |

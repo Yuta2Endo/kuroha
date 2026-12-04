@@ -30,6 +30,7 @@ type BetterAuthSession = {
   token: string;
   userId: string;
   expiresAt: string;
+  createdAt: string;
 };
 
 type BetterAuthSessionResponse = {
@@ -172,6 +173,7 @@ export class SessionGuard implements CanActivate {
         user: toPublicUser(payload.user),
         sessionId: payload.session.id,
         sessionToken: payload.session.token,
+        sessionCreatedAt: payload.session.createdAt,
       },
       sessionExpiresAt,
     };

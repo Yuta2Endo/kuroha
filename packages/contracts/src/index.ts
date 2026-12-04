@@ -51,6 +51,12 @@ export const apiEnvSchema = z
     AUTH_SESSION_STALE_GRACE_SECONDS: z.coerce.number().int().min(0).max(900).default(300),
     AUTH_SESSION_CACHE_MAX_ENTRIES: z.coerce.number().int().min(100).max(10_000).default(2000),
     STEP_UP_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+    PLATFORM_SESSION_MAX_AGE_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(300)
+      .max(2_592_000)
+      .default(43_200),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === 'production' && !env.METRICS_TOKEN) {
