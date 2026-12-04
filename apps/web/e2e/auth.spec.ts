@@ -26,7 +26,7 @@ test.describe('identity flows', () => {
 
     const apiResponse = await page.request.get('http://localhost:3001/api/v1/users/me');
     expect(apiResponse.status()).toBe(200);
-    const apiUser = (await apiResponse.json()) as { email: string };
+    const apiUser = (await apiResponse.json()) as { id: string; email: string };
     expect(apiUser.email).toBe(email);
 
     await page.getByLabel('Display name').fill('E2E Updated');
@@ -41,6 +41,99 @@ test.describe('identity flows', () => {
       await page.getByRole('button', { name: 'Open menu' }).click();
     }
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
+
+    const databaseUrl =
+      process.env.TEST_APP_DATABASE_URL ??
+      'postgresql://kuroha_app:kuroha_app_local_dev@localhost:5432/kuroha_test';
+    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+    const client = await pool.connect();
+
+    try {
+      await client.query('begin');
+      await client.query("select set_config('app.user_id', $1, true)", [apiUser.id]);
+      await expect
+        .poll(async () => {
+          const result = await client.query<{ count: string }>(
+            `select count(*)::text as count
+               from audit_events
+              where actor_user_id = $1 and action = 'auth.session_ended'`,
+            [apiUser.id],
+          );
+          return Number(result.rows[0]?.count ?? 0);
+        })
+        .toBe(1);
+      const audit = await client.query<{ metadata_redacted: Record<string, unknown> }>(
+        `select metadata_redacted
+           from audit_events
+          where actor_user_id = $1 and action = 'auth.session_ended'
+          order by created_at desc
+          limit 1`,
+        [apiUser.id],
+      );
+      expect(audit.rows[0]?.metadata_redacted).toEqual({});
+    } finally {
+      await client.query('rollback').catch(() => undefined);
+      client.release();
+      await pool.end();
+    }
+  });
+
+  test('audits revocation of another session', async ({ page, request }) => {
+    const email = uniqueEmail('e2e-session-revoke');
+
+    await registerAndVerify(page, email, 'Revoke Tester');
+    await signIn(page, email, PASSWORD);
+
+    const apiResponse = await page.request.get('http://localhost:3001/api/v1/users/me');
+    expect(apiResponse.status()).toBe(200);
+    const apiUser = (await apiResponse.json()) as { id: string };
+
+    const secondSignIn = await request.post('http://localhost:3000/api/auth/sign-in/email', {
+      headers: { origin: 'http://localhost:3000' },
+      data: { email, password: PASSWORD },
+    });
+    expect(secondSignIn.status()).toBe(200);
+
+    await page.reload();
+    const revoke = page.getByRole('button', { name: 'Revoke' });
+    await expect(revoke).toHaveCount(1);
+    await revoke.click();
+    await expect(page.getByText('Session revoked.')).toBeVisible();
+
+    const databaseUrl =
+      process.env.TEST_APP_DATABASE_URL ??
+      'postgresql://kuroha_app:kuroha_app_local_dev@localhost:5432/kuroha_test';
+    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+    const client = await pool.connect();
+
+    try {
+      await client.query('begin');
+      await client.query("select set_config('app.user_id', $1, true)", [apiUser.id]);
+      await expect
+        .poll(async () => {
+          const result = await client.query<{ count: string }>(
+            `select count(*)::text as count
+               from audit_events
+              where actor_user_id = $1 and action = 'auth.session_ended'`,
+            [apiUser.id],
+          );
+          return Number(result.rows[0]?.count ?? 0);
+        })
+        .toBe(1);
+      const audit = await client.query<{ metadata_redacted: Record<string, unknown> }>(
+        `select metadata_redacted
+           from audit_events
+          where actor_user_id = $1 and action = 'auth.session_ended'
+          order by created_at desc
+          limit 1`,
+        [apiUser.id],
+      );
+      expect(audit.rows[0]?.metadata_redacted).toEqual({});
+    } finally {
+      await client.query('rollback').catch(() => undefined);
+      client.release();
+      await pool.end();
+    }
   });
 
   test('requests and completes password recovery', async ({ page }) => {

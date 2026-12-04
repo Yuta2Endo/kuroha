@@ -11,6 +11,7 @@ import { WikiApiError } from '@/lib/wiki-api';
 
 const ACTION_LABELS: Record<string, string> = {
   'auth.signed_in': 'Signed in',
+  'auth.session_ended': 'Session ended',
   'auth.password_changed': 'Password changed',
   'auth.mfa_enrolment_started': 'Two-factor enrolment started',
   'auth.mfa_enabled': 'Two-factor authentication enabled',

@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 export type AuthAuditAction =
   | 'auth.signed_in'
+  | 'auth.session_ended'
   | 'auth.password_changed'
   | 'auth.mfa_enrolment_started'
   | 'auth.mfa_enabled'
@@ -181,6 +182,52 @@ export async function recordAuthAudit(
     throw error;
   } finally {
     client.release();
+  }
+}
+
+/**
+ * Maps a deleted session to a coarse local audit entry.
+ *
+ * Better Auth deletes session rows from sign-out, explicit revocation, password
+ * reset, and expiry cleanup without passing the endpoint context to the database
+ * hook. The event therefore records that a session ended, not which action caused
+ * it, and never records the session token.
+ */
+export function resolveSessionEndedAudit(userId: string | null | undefined): AuthAuditEntry | null {
+  if (!userId) {
+    return null;
+  }
+
+  return {
+    userId,
+    action: 'auth.session_ended',
+    metadata: {},
+  };
+}
+
+/**
+ * Writes a session-ended event best-effort.
+ *
+ * The session row is already deleted by the time this runs. An audit failure must
+ * not turn a completed sign-out or revocation into a failed request.
+ */
+export async function auditSessionEnded(
+  userId: string | null | undefined,
+  write: (entry: AuthAuditEntry) => Promise<void>,
+): Promise<void> {
+  const entry = resolveSessionEndedAudit(userId);
+  if (!entry) {
+    return;
+  }
+
+  try {
+    await write(entry);
+  } catch (error) {
+    console.error('Authentication audit write failed.', {
+      action: entry.action,
+      path: '/session-deleted',
+      message: error instanceof Error ? error.message : 'unknown error',
+    });
   }
 }
 

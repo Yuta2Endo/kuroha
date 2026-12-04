@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { auditAuthRequest, recordAuthAudit, resolveAuthAudit } from './auth-audit';
+import {
+  auditAuthRequest,
+  auditSessionEnded,
+  recordAuthAudit,
+  resolveAuthAudit,
+  resolveSessionEndedAudit,
+} from './auth-audit';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -228,6 +234,49 @@ describe('recordAuthAudit', () => {
 
     expect(query.mock.calls.map(([text]) => text)).toContain('rollback');
     expect(release).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('resolveSessionEndedAudit', () => {
+  it('records that a session ended without any token or cause', () => {
+    expect(resolveSessionEndedAudit(USER_ID)).toEqual({
+      userId: USER_ID,
+      action: 'auth.session_ended',
+      metadata: {},
+    });
+  });
+
+  it('skips a session without a user', () => {
+    expect(resolveSessionEndedAudit(null)).toBeNull();
+    expect(resolveSessionEndedAudit(undefined)).toBeNull();
+  });
+});
+
+describe('auditSessionEnded', () => {
+  it('writes a best-effort event and swallows a writer failure', async () => {
+    const write = vi.fn(async () => undefined);
+    await auditSessionEnded(USER_ID, write);
+    expect(write).toHaveBeenCalledWith({
+      userId: USER_ID,
+      action: 'auth.session_ended',
+      metadata: {},
+    });
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(
+        auditSessionEnded(USER_ID, async () => {
+          throw new Error('audit warehouse offline');
+        }),
+      ).resolves.toBeUndefined();
+      expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
+        action: 'auth.session_ended',
+        path: '/session-deleted',
+        message: 'audit warehouse offline',
+      });
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

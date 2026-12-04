@@ -6,7 +6,7 @@ import { betterAuth } from 'better-auth';
 import { createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { genericOAuth, twoFactor } from 'better-auth/plugins';
 
-import { auditAuthRequest, recordAuthAudit } from './auth-audit';
+import { auditAuthRequest, auditSessionEnded, recordAuthAudit } from './auth-audit';
 import { pool } from './database';
 import { sendAuthEmail } from './email';
 
@@ -182,6 +182,15 @@ export const auth = betterAuth({
         (entry) => recordAuthAudit(entry, pool),
       );
     }),
+  },
+  databaseHooks: {
+    session: {
+      delete: {
+        after: async (session) => {
+          await auditSessionEnded(session.userId, (entry) => recordAuthAudit(entry, pool));
+        },
+      },
+    },
   },
   advanced: {
     database: {

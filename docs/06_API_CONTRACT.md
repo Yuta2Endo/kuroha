@@ -227,7 +227,9 @@ See `docs/reports/STAGE_11_STEP_UP.md` and
 `GET /api/v1/auth/security-events` returns the current account's authentication
 history as `{events:[{id,action,metadataRedacted,createdAt}]}`, newest first. It
 requires a session, reads only rows where `actor_user_id` is the caller, and
-includes only `auth.*` actions (sign-ins, password changes, factor changes, and
-step-up events). The default limit is 25 and the service never returns more than
-100; the endpoint does not expose other users' events or Wiki activity. See
-`docs/reports/STAGE_11_SECURITY_HISTORY.md`.
+includes only `auth.*` actions (sign-ins, session ends, password changes, factor
+changes, and step-up events). `auth.session_ended` is deliberately generic: it
+records that a session row was deleted, not whether that came from sign-out,
+revocation, password-reset cleanup, or expiry. The default limit is 25 and the
+service never returns more than 100; the endpoint does not expose other users'
+events or Wiki activity. See `docs/reports/STAGE_11_SECURITY_HISTORY.md`.

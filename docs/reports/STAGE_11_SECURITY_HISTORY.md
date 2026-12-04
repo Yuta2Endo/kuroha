@@ -46,6 +46,7 @@ mount, shows a refresh action, maps known actions to readable labels, and append
 the method when present:
 
 - Signed in
+- Session ended
 - Password changed
 - Two-factor enrolment started
 - Two-factor authentication enabled / disabled
@@ -78,11 +79,12 @@ was required.
 the audit row through the actor-scoped RLS context, it opens `/account` and
 asserts the `Security activity` card shows `Two-factor enrolment started`. The
 identity flow test also asserts that a password sign-in appears as
-`Signed in (password)`, and `apps/web/e2e/passkey.spec.ts` asserts
-`Signed in (passkey)` after a virtual-authenticator sign-in. These tests run on
-desktop and mobile Chromium.
+`Signed in (password)`, that sign-out writes one `auth.session_ended` event, and
+that revoking another session writes the same event. `apps/web/e2e/passkey.spec.ts`
+asserts `Signed in (passkey)` after a virtual-authenticator sign-in. These tests
+run on desktop and mobile Chromium.
 
-`apps/web/lib/auth-audit.test.ts` has 12 tests covering event mapping and the
+`apps/web/lib/auth-audit.test.ts` has 15 tests covering event mapping and the
 best-effort writer.
 
 ## Gates
@@ -108,8 +110,8 @@ best-effort writer.
 - Events are read-only in the UI. The card does not verify the hash chain; that
   remains the `audit:verify` script and platform tooling.
 - No independent security review has validated the scoping or presentation.
-- The E2E tests cover password and passkey sign-ins plus MFA enrolment; other
-  event types rely on API and unit coverage.
+- The E2E tests cover password and passkey sign-ins, MFA enrolment, sign-out, and
+  one revocation path; other event types rely on API and unit coverage.
 
 ## Reproduce
 

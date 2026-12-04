@@ -79,8 +79,9 @@ authenticator signs in. These tests run on desktop and mobile Chromium.
 
 ## Residual gaps
 
-- Sign-out is not audited. Better Auth's `/sign-out` endpoint reads the session
-  cookie directly and does not expose a session user to the after-hook.
+- Sign-out and session revocation are covered by a generic
+  `auth.session_ended` event, which does not distinguish the cause. See
+  `docs/reports/STAGE_11_SESSION_AUDIT.md`.
 - Failed sign-in attempts are not audited. Recording them would require a
   separate, privacy-reviewed intake path and their own retention decision.
 - OIDC sign-in is not mapped. It uses provider-specific callback paths.
