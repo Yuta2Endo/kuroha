@@ -1,0 +1,133 @@
+# External Launch Blockers (owner actions)
+
+- Date: 2026-12-04
+- Status: open
+- Purpose: list what cannot be completed in the local repository and what
+  evidence will close each item
+
+These items need infrastructure, accounts, money, or a third party. They must not
+be marked done based on local code. Each has an explicit acceptance test.
+
+## 1. Managed backups, RPO/RTO, and a production restore drill
+
+**Needed:** a managed PostgreSQL provider or a scheduled backup job, encrypted
+off-site storage with retention lock, and an owner-approved RPO/RTO.
+
+**Why local code is not enough:** `db:backup` proves the dump format works, not
+that a schedule runs, that artifacts survive credential theft, or that a
+production-sized restore meets a target.
+
+**Closes when:**
+
+- the schedule runs and alerts on failure;
+- the owner signs the RPO/RTO in `docs/operations/BACKUP_POLICY.md`;
+- a restore into a disposable production-sized database meets the RTO and passes
+  count and audit-chain checks.
+
+## 2. Object storage, CDN, and media antivirus
+
+**Needed:** versioned object storage, signed or controlled delivery, lifecycle
+rules, and malware scanning on upload.
+
+**Why local code is not enough:** media is on the local filesystem and is not
+included in database backups. The current scanner is a signature heuristic, not
+an antivirus engine.
+
+**Closes when:**
+
+- uploads go to object storage with versioning and lifecycle rules;
+- a real scanner (for example ClamAV) rejects test malware and records a
+  quarantine path;
+- restore and deletion procedures for media are tested.
+
+## 3. Verified email sender
+
+**Needed:** a verified Resend domain, SPF/DKIM/DMARC, bounce handling, and a
+tested production sender.
+
+**Why local code is not enough:** local delivery uses a development outbox; no
+live sender has been verified.
+
+**Closes when:** a verification and recovery email arrives at an external inbox,
+headers pass DMARC alignment, and bounces are observed and handled.
+
+## 4. TLS automation and DNS ownership
+
+**Needed:** automated certificate issuance and renewal, DNS records for the
+portal and custom domains, and monitoring for expiry.
+
+**Closes when:** a staging host serves valid TLS, renewal is exercised without
+downtime, and an expiry alert fires in a drill.
+
+## 5. Staging environment and production-like data
+
+**Needed:** a staging deployment with production-like database size and traffic,
+separate credentials, and no production data copied without controls.
+
+**Why local code is not enough:** loopback load tests and an empty test database
+do not exercise network latency, TLS, multiple instances, or realistic data.
+
+**Closes when:** the full quality suite and a realistic load test run against
+staging, and results are recorded with approved thresholds.
+
+## 6. Alerting, paging, and on-call ownership
+
+**Needed:** a Prometheus-compatible scrape target, a paging provider, named
+responders, and a status communication channel.
+
+**Why local code is not enough:** `deploy/observability/alerts.yml` defines rules
+but nothing evaluates or routes them.
+
+**Closes when:** a synthetic failure pages the primary responder, the runbook is
+followed, and the incident review is recorded.
+
+## 7. Independent security review and manual accessibility audit
+
+**Needed:** an external penetration test and a manual audit with keyboard, screen
+reader, zoom, and forced-colour testing.
+
+**Why local code is not enough:** the Stage 11 review is internal, and automated
+axe checks cannot replace assistive-technology testing.
+
+**Closes when:** reports are received, critical/high findings are fixed or
+accepted in writing, and the accessibility audit in `docs/ACCESSIBILITY_AUDIT.md`
+is completed on the target environment.
+
+## 8. Feedback retention approval and CSP report collection
+
+**Needed:** the owner confirms the 180-day default (or sets another period) and a
+scheduler runs `db:prune-feedback`. CSP reports need an endpoint if enforcement
+is monitored.
+
+**Why local code is not enough:** the script exists but nothing schedules it, and
+no CSP reports are collected.
+
+**Closes when:** the prune job runs on schedule with an alert on failure, the
+retention period is recorded, and CSP violations from staging are reviewed.
+
+## 9. PostgreSQL RLS
+
+**Needed:** execution of the staged plan in `docs/security/RLS_DESIGN.md`,
+including a non-owner runtime role and a restore drill.
+
+**Why local code is not enough:** policies are not written or enabled; tenant
+isolation still depends on application authorization.
+
+**Closes when:** the staged plan completes, cross-tenant negative tests pass as
+the runtime role, and `FORCE ROW LEVEL SECURITY` is enabled.
+
+## Owner decision sheet
+
+| Item | Decision | Owner | Date |
+|---|---|---|---|
+| RPO / RTO | pending | | |
+| Backup provider | pending | | |
+| Object storage provider | pending | | |
+| Antivirus engine | pending | | |
+| Email domain and sender | pending | | |
+| Staging host and DNS | pending | | |
+| Paging provider and on-call names | pending | | |
+| Security review vendor | pending | | |
+| Accessibility auditor | pending | | |
+| Feedback retention period | pending | | |
+| RLS rollout approval | pending | | |

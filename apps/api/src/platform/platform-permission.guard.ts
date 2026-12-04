@@ -1,5 +1,4 @@
 import {
-  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -43,14 +42,7 @@ export class PlatformPermissionGuard implements CanActivate {
           message: 'Sign in to continue.',
         });
       }
-      const access = await this.access.getAccess(auth.user.id);
-      if (!access) {
-        throw new ForbiddenException({
-          code: 'PLATFORM_ACCESS_DENIED',
-          message: 'Platform staff access is required.',
-        });
-      }
-      request.platformAccess = access;
+      request.platformAccess = await this.access.assertStaffAccess(auth.user.id);
       return true;
     }
 
@@ -63,21 +55,7 @@ export class PlatformPermissionGuard implements CanActivate {
       });
     }
 
-    const access = await this.access.getAccess(auth.user.id);
-    if (!access) {
-      throw new ForbiddenException({
-        code: 'PLATFORM_ACCESS_DENIED',
-        message: 'Platform staff access is required.',
-      });
-    }
-    if (!access.permissions.includes(permission)) {
-      throw new ForbiddenException({
-        code: 'PLATFORM_PERMISSION_DENIED',
-        message: 'You do not have permission to perform this action.',
-      });
-    }
-
-    request.platformAccess = access;
+    request.platformAccess = await this.access.assertPermission(auth.user.id, permission);
     return true;
   }
 }

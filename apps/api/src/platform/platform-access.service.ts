@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 
 import type {
+  ApiEnv,
   PlatformAccess,
   PlatformPermission,
   PlatformRole,
@@ -15,6 +16,7 @@ import type {
 
 import { DatabaseService } from '../database/database.service';
 import { AuditService } from '../tenancy/audit.service';
+import { API_ENV } from '../config/config.module';
 import type { CreateStaffDto, UpdateStaffDto } from './platform.dto';
 import { PLATFORM_ROLE_PERMISSIONS } from './platform.types';
 
@@ -34,6 +36,7 @@ export class PlatformAccessService {
   constructor(
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   async getAccess(userId: string): Promise<PlatformAccess | null> {
@@ -53,6 +56,18 @@ export class PlatformAccessService {
     };
   }
 
+  async assertStaffAccess(userId: string): Promise<PlatformAccess> {
+    const access = await this.getAccess(userId);
+    if (!access) {
+      throw new ForbiddenException({
+        code: 'PLATFORM_ACCESS_DENIED',
+        message: 'Platform staff access is required.',
+      });
+    }
+    await this.assertMfa(userId);
+    return access;
+  }
+
   async assertPermission(userId: string, permission: PlatformPermission): Promise<PlatformAccess> {
     const access = await this.getAccess(userId);
     if (!access) {
@@ -67,7 +82,26 @@ export class PlatformAccessService {
         message: 'You do not have permission to perform this action.',
       });
     }
+    await this.assertMfa(userId);
     return access;
+  }
+
+  private async assertMfa(userId: string): Promise<void> {
+    if (this.env.REQUIRE_PLATFORM_MFA && !(await this.isMfaEnabled(userId))) {
+      throw new ForbiddenException({
+        code: 'PLATFORM_MFA_REQUIRED',
+        message: 'Enable two-factor authentication before using platform administration.',
+      });
+    }
+  }
+
+  private async isMfaEnabled(userId: string): Promise<boolean> {
+    const result = await this.database.query<{ two_factor_enabled: boolean }>(
+      `select coalesce("twoFactorEnabled", false) as two_factor_enabled
+         from "user" where id = $1`,
+      [userId],
+    );
+    return result.rows[0]?.two_factor_enabled === true;
   }
 
   async listStaff(): Promise<PlatformStaff[]> {

@@ -1,0 +1,82 @@
+# Prometheus alert rules for KUROHA
+#
+# These rules assume the API is scraped at `/api/v1/metrics` and that a black-box
+# prober checks `/api/v1/health/ready`. They are definitions, not a deployed
+# monitoring stack. No alerting backend, pager, or on-call rotation exists yet.
+#
+# Metrics:
+#   kuroha_http_requests_total{method,route,status}
+#   kuroha_http_request_duration_seconds_bucket{method,route,status,le}
+#   kuroha_process_uptime_seconds
+#   kuroha_process_resident_memory_bytes
+#   kuroha_process_heap_used_bytes
+
+groups:
+  - name: kuroha-api
+    rules:
+      - alert: KurohaApiDown
+        expr: up{job="kuroha-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: KUROHA API is not being scraped
+          description: The API metrics target has been down for 2 minutes. Confirm the process and its port before restarting.
+
+      - alert: KurohaReadinessFailing
+        expr: probe_success{job="kuroha-readiness"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: KUROHA readiness probe is failing
+          description: The /api/v1/health/ready endpoint has failed for 2 minutes, which usually means the database is unreachable. Follow the database restore runbook if the database is down.
+
+      - alert: KurohaServerErrorRate
+        expr: |
+          (
+            sum(rate(kuroha_http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(kuroha_http_requests_total[5m])), 0.001)
+          ) > 0.02
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: KUROHA API 5xx rate above 2%
+          description: More than 2% of API responses have been 5xx for 10 minutes. Check structured logs by route and the last deploy or migration.
+
+      - alert: KurohaLatencyP95High
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(kuroha_http_request_duration_seconds_bucket[5m]))
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: KUROHA API p95 latency above 500 ms
+          description: p95 latency has exceeded 500 ms for 10 minutes. Check database load, slow routes, and upstream auth calls.
+
+      - alert: KurohaMemoryHigh
+        expr: kuroha_process_resident_memory_bytes > 1073741824
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: KUROHA API resident memory above 1 GiB
+          description: Memory has stayed above 1 GiB for 15 minutes. Capture a heap snapshot before restarting if the trend continues.
+
+      - alert: KurohaMetricsMissing
+        expr: absent(kuroha_http_requests_total)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: KUROHA request metrics are missing
+          description: The API may be running an old build or the metrics route may be failing. Check `/api/v1/metrics` and the deployment.
+
+  # Audit-chain verification is a scheduled script, not a metric. Run
+  # `pnpm --filter @kuroha/api audit:verify` from cron or CI and alert on a
+  # non-zero exit. A broken chain is a critical incident.

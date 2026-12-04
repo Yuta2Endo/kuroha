@@ -29,6 +29,14 @@ export const apiEnvSchema = z
     MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
     METRICS_TOKEN: z.string().min(16).optional(),
     TRUSTED_ORIGINS: z.string().optional(),
+    REQUIRE_PLATFORM_MFA: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    REQUIRE_WIKI_OWNER_MFA: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === 'production' && !env.METRICS_TOKEN) {
@@ -36,6 +44,20 @@ export const apiEnvSchema = z
         code: 'custom',
         path: ['METRICS_TOKEN'],
         message: 'METRICS_TOKEN is required in production.',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.REQUIRE_PLATFORM_MFA) {
+      context.addIssue({
+        code: 'custom',
+        path: ['REQUIRE_PLATFORM_MFA'],
+        message: 'REQUIRE_PLATFORM_MFA must be true in production.',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.REQUIRE_WIKI_OWNER_MFA) {
+      context.addIssue({
+        code: 'custom',
+        path: ['REQUIRE_WIKI_OWNER_MFA'],
+        message: 'REQUIRE_WIKI_OWNER_MFA must be true in production.',
       });
     }
   });

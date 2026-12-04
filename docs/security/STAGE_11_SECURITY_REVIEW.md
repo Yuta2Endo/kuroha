@@ -21,7 +21,8 @@ certify the platform for production.
 - media upload and delivery in `apps/api/src/media` and
   `apps/web/app/api/media`;
 - feedback intake and triage in `apps/api/src/feedback`;
-- security headers and CSP in `apps/web/next.config.ts`;
+- security headers and CSP in `apps/web/middleware.ts` and
+  `apps/web/next.config.ts`;
 - dependency and secret exposure.
 
 ## 2. Findings and disposition
@@ -50,8 +51,10 @@ cookie remains `SameSite=Lax` and `HttpOnly`.
 The Content Security Policy was report-only, always allowed `unsafe-eval`, and
 hardcoded `https://api.kuroha.org` in `connect-src`.
 
-Fix in `apps/web/next.config.ts`:
+Fix in `apps/web/middleware.ts` and `apps/web/next.config.ts`:
 
+- middleware generates a per-request nonce and returns a policy with
+  `script-src 'self' 'nonce-...' 'strict-dynamic'`;
 - production sends an enforcing `Content-Security-Policy`; development keeps
   `Content-Security-Policy-Report-Only` so the dev overlay and HMR are not
   broken;
@@ -62,9 +65,8 @@ Fix in `apps/web/next.config.ts`:
   `worker-src 'self' blob:`, `media-src 'self' blob:`, and
   `upgrade-insecure-requests` in production.
 
-Residual: `script-src` still allows `'unsafe-inline'` because Next.js injects
-inline bootstrap scripts without a nonce. Moving to a nonce-based CSP requires
-staging verification.
+Residual: inline **styles** remain allowed, and enforced CSP has not been
+validated in a staging browser. CSP violation reports are not collected yet.
 
 ### F3. Feedback could be submitted without a limit - fixed
 
@@ -99,8 +101,35 @@ anonymous posts with 401. This is intentional and tested.
 Feedback is stored as plain text, rendered as text, never interpreted as
 Markdown or HTML, and visible only to platform staff with the dedicated
 permission. It is excluded from request logs. Input is length-limited and
-trimmed. There is no retention policy yet; this is a launch blocker tracked in
-`docs/RELEASE_READINESS.md`.
+trimmed. Resolved and dismissed feedback is pruned after
+`FEEDBACK_RETENTION_DAYS` (default 180) by `db:prune-feedback`; the schedule and
+the final period still require an owner decision.
+
+### F8. Privileged roles could act without a second factor - fixed locally
+
+TOTP two-factor authentication is implemented through Better Auth and enforced
+server-side:
+
+- platform requests from accounts without MFA return 403 `PLATFORM_MFA_REQUIRED`
+  when `REQUIRE_PLATFORM_MFA=true`;
+- Wiki owner/admin step-up actions return 403 `WIKI_MFA_REQUIRED` when
+  `REQUIRE_WIKI_OWNER_MFA=true`;
+- production configuration refuses to start unless both flags are `true`.
+
+Covered by `apps/api/test/mfa.e2e-spec.ts`. Passkeys and a separate step-up
+challenge remain follow-ups.
+
+### F9. Feedback had no retention path - implemented, schedule pending
+
+`db:prune-feedback` deletes resolved or dismissed reports older than
+`FEEDBACK_RETENTION_DAYS` (default 180, below 30 refused without a force flag).
+The job is not scheduled and the period is not owner-approved.
+
+### F10. RLS is designed but not enabled - accepted as an open blocker
+
+`docs/security/RLS_DESIGN.md` defines a staged rollout. Enabling policies in one
+pass without a non-owner runtime role would give false assurance, so the blocker
+stays open.
 
 ## 3. Authorization matrix (feedback)
 
@@ -129,10 +158,10 @@ trimmed. There is no retention policy yet; this is a launch blocker tracked in
 
 | Risk | Status | Required before production |
 |---|---|---|
-| No MFA or step-up for platform staff and Wiki owners | open | Implement TOTP/WebAuthn and enforce for privileged roles |
-| No PostgreSQL row-level security | open | Add RLS as defense in depth |
+| No MFA for platform staff and Wiki owners | fixed locally | TOTP and server-side enforcement implemented; passkeys/step-up challenges remain |
+| No PostgreSQL row-level security | open | Execute the staged RLS plan in `docs/security/RLS_DESIGN.md` |
 | No media antivirus or object storage | open | Scan uploads; move media to versioned object storage |
-| CSP allows inline scripts | accepted for beta | Nonce-based CSP verified in staging |
+| CSP inline styles; enforcement unverified in staging | accepted for beta | Verify nonce CSP in a staging browser and collect reports |
 | Origin check is not a CSRF token | accepted for beta | Evaluate double-submit or signed token if cookie scope widens |
 | No independent penetration test | open | Commission a review before public launch |
 | No feedback retention policy | open | Define retention and deletion before public launch |

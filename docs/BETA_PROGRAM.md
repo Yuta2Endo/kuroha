@@ -94,7 +94,9 @@ The beta gate is a human decision. Before the owner approves public launch:
 - [ ] Registration, verification, sign-in, recovery, create, publish, read, and
       moderation complete on the target environment.
 - [ ] Restore drill passes against the target environment, with approved RPO/RTO.
-- [ ] MFA and step-up are available for platform staff and Wiki owners.
+- [x] MFA and step-up are available for platform staff and Wiki owners. TOTP is
+      implemented and enforced by production configuration; passkeys and
+      platform step-up challenges remain follow-ups.
 - [ ] PostgreSQL row-level security is enabled or the owner accepts the residual
       risk in writing.
 - [ ] Managed backups, object storage, and media scanning are operating.
@@ -107,7 +109,7 @@ The beta gate is a human decision. Before the owner approves public launch:
 
 ## Known limitations to disclose to participants
 
-- No MFA, passkeys, or step-up authentication.
+- MFA is TOTP only; passkeys and a separate step-up challenge are not available.
 - No PostgreSQL row-level security; isolation is application-enforced.
 - Media is stored on the local filesystem, without antivirus scanning.
 - Search indexing is synchronous with publish; a worker-based index is not built.
@@ -121,5 +123,7 @@ The beta gate is a human decision. Before the owner approves public launch:
 
 Feedback is operational data, not content. It is read by platform staff for
 triage, referenced in audit metadata by identifier and status only, and never
-included in request logs. Beta feedback currently has no automatic retention or
-deletion policy; the owner must define one before a public launch.
+included in request logs. Resolved and dismissed feedback is deleted after
+`FEEDBACK_RETENTION_DAYS` (default 180) by
+`pnpm --filter @kuroha/api db:prune-feedback`. The script is implemented but not
+yet scheduled; the owner must confirm the period before a public launch.

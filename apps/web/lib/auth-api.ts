@@ -23,6 +23,7 @@ export type AuthUser = {
   locale?: string | null;
   theme?: string | null;
   reduceMotion?: boolean | null;
+  twoFactorEnabled?: boolean | null;
   createdAt: string | Date;
   updatedAt: string | Date;
 };
@@ -79,6 +80,34 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
 export async function signIn(input: { email: string; password: string }) {
   const result = await authClient.signIn.email(input);
+  if (result.error) {
+    raise(result.error);
+  }
+  if (!(result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) {
+    notifyAuthChanged();
+  }
+  return result.data;
+}
+
+export async function enableTwoFactor(password: string) {
+  const result = await authClient.twoFactor.enable({ password });
+  if (result.error) {
+    raise(result.error);
+  }
+  return result.data;
+}
+
+export async function verifyTwoFactorCode(code: string) {
+  const result = await authClient.twoFactor.verifyTotp({ code });
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+  return result.data;
+}
+
+export async function disableTwoFactor(password: string) {
+  const result = await authClient.twoFactor.disable({ password });
   if (result.error) {
     raise(result.error);
   }

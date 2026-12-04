@@ -14,6 +14,7 @@ they are treated as commitments.
 | [search-index-rebuild.md](search-index-rebuild.md) | Search backlog, stale results, or unsafe projection |
 | [queue-poison.md](queue-poison.md) | A background job repeatedly fails or blocks a queue |
 | [incident-communication.md](incident-communication.md) | Any incident that needs status updates |
+| [alerting-and-on-call.md](alerting-and-on-call.md) | An alert fires, paging is missing, or on-call ownership must be defined |
 | [rollback-forward-fix.md](rollback-forward-fix.md) | A release must be rolled back or repaired forward |
 
 General rules:

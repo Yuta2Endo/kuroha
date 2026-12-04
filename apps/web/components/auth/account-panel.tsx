@@ -29,6 +29,7 @@ import {
   type AuthUser,
 } from '@/lib/auth-api';
 import { getPlatformSession } from '@/lib/platform-api';
+import { TwoFactorSettings } from './two-factor-settings';
 
 function formatTimestamp(value: string | Date): string {
   return new Date(value).toLocaleString(undefined, {
@@ -261,6 +262,8 @@ export function AccountPanel() {
           </form>
         </CardContent>
       </Card>
+
+      <TwoFactorSettings enabled={user.twoFactorEnabled === true} />
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">

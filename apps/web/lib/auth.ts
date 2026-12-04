@@ -2,7 +2,7 @@ import 'server-only';
 
 import { hash, verify } from '@node-rs/argon2';
 import { betterAuth } from 'better-auth';
-import { genericOAuth } from 'better-auth/plugins';
+import { genericOAuth, twoFactor } from 'better-auth/plugins';
 import { Pool } from 'pg';
 
 import { sendAuthEmail } from './email';
@@ -44,8 +44,9 @@ const signInLimit = positiveLimit(process.env.AUTH_SIGNIN_RATE_LIMIT_MAX, 10);
 const resetLimit = positiveLimit(process.env.AUTH_RESET_RATE_LIMIT_MAX, 5);
 const generalLimit = positiveLimit(process.env.AUTH_GENERAL_RATE_LIMIT_MAX, 100);
 
-const plugins =
-  oidcClientId && oidcClientSecret && oidcDiscoveryUrl
+const plugins = [
+  twoFactor({ issuer: 'KUROHA' }),
+  ...(oidcClientId && oidcClientSecret && oidcDiscoveryUrl
     ? [
         genericOAuth({
           config: [
@@ -60,7 +61,8 @@ const plugins =
           ],
         }),
       ]
-    : [];
+    : []),
+];
 
 const pool = new Pool({ connectionString: databaseUrl, max: 10 });
 

@@ -144,3 +144,24 @@ Operations endpoints: `GET /api/v1/health` is liveness; `GET /api/v1/health/read
 Beta feedback: `POST /api/v1/feedback` accepts `{category, message, pagePath?}` from a signed-in user and is limited to five reports per rolling hour. Categories are `bug`, `usability`, `accessibility`, `performance`, `content`, and `other`; messages are plain text of 10-4000 characters. Platform triage: `GET /api/v1/platform/feedback?status=` and `PATCH /api/v1/platform/feedback/{feedbackId}` with `{status, triageNotes?}` require `platform:feedback_manage`. Triage writes `platform.feedback_triaged` without copying the message. See `docs/adr/0012-beta-operations.md`.
 
 Request origin rule: `POST`, `PUT`, `PATCH`, and `DELETE` requests whose `Origin` header is present must match `WEB_ORIGIN` or one of `TRUSTED_ORIGINS`; otherwise the API returns 403 `CSRF_ORIGIN_REJECTED`. Requests without an `Origin` still require a valid session. Local `*.localhost` origins are accepted only outside production. Production web responses send an enforcing Content Security Policy; development sends it report-only.
+
+## 3g. Stage 11 hardening note
+
+Two-factor authentication is TOTP with backup codes. Enrolment, verification, and
+disablement use the Better Auth endpoints under `/api/auth/two-factor/*`; the web
+account page wraps them. The API does not expose its own MFA enrolment routes.
+
+When `REQUIRE_PLATFORM_MFA=true`, platform routes return 403
+`PLATFORM_MFA_REQUIRED` for an active platform staff member whose account has not
+enabled two-factor authentication. When `REQUIRE_WIKI_OWNER_MFA=true`, privileged
+Wiki actions by an owner or admin (Wiki settings, membership, domains, lifecycle,
+page review/publish, media management, search reindex, community moderation and
+settings) return 403 `WIKI_MFA_REQUIRED` until the account enables it. Creating a
+Wiki stays available so a new owner can reach the account settings that enable
+MFA. Production configuration rejects a missing or false flag.
+
+Beta feedback retention defaults to 180 days. `FEEDBACK_RETENTION_DAYS` controls
+`pnpm --filter @kuroha/api db:prune-feedback`, which deletes only `resolved` and
+`dismissed` reports older than the cutoff. The job is not scheduled yet; see
+`docs/operations/EXTERNAL_BLOCKERS.md`. `pnpm --filter @kuroha/api audit:verify`
+checks the audit hash chain and exits non-zero when it is broken.

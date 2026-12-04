@@ -28,12 +28,15 @@ before a production release. A checked local item is not a production guarantee.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.
 - [x] Metrics can be protected with `METRICS_TOKEN`.
 - [x] Unsafe API requests with a foreign `Origin` are rejected.
-- [x] Production builds send an enforcing CSP with a derived API origin and no
-      `unsafe-eval`; development keeps report-only.
+- [x] Production builds send an enforcing nonce-based CSP with a derived API
+      origin and no `unsafe-eval`; development keeps report-only.
 - [x] Beta feedback is rate-limited and readable only by platform staff with
       `platform:feedback_manage`.
-- [ ] MFA and step-up authentication for platform staff.
-- [ ] PostgreSQL row-level security as defense in depth.
+- [x] TOTP two-factor authentication is available to every account and enforced
+      server-side for platform staff and privileged Wiki actions.
+- [ ] Passkeys and a separate step-up challenge for sensitive actions.
+- [ ] PostgreSQL row-level security as defense in depth (design only, see
+      `docs/security/RLS_DESIGN.md`).
 - [ ] Production secret manager and rotation procedure.
 - [ ] Production antivirus for uploaded media.
 - [ ] Independent security review and penetration test.
@@ -54,7 +57,9 @@ before a production release. A checked local item is not a production guarantee.
 - [x] Prometheus metrics for request counts, latency histogram, uptime, and
       memory.
 - [x] Liveness and database readiness endpoints.
-- [ ] Dashboards, alert rules, paging, and on-call ownership.
+- [x] Prometheus alert rule definitions for API down, readiness, 5xx rate,
+      latency, memory, and missing metrics.
+- [ ] Dashboards, paging, and on-call ownership.
 - [ ] Distributed tracing across web, API, and worker.
 - [ ] Queue and worker job metrics (no production queue exists yet).
 
@@ -66,6 +71,11 @@ before a production release. A checked local item is not a production guarantee.
 - [x] Capacity report with reproducible local load-test evidence.
 - [x] Beta feedback intake and a permissioned triage queue with audit records.
 - [x] Beta program document with scope, triage priorities, and exit criteria.
+- [x] Feedback pruning script with a 180-day default retention for resolved and
+      dismissed reports.
+- [x] Alerting and on-call runbook, backup policy proposal, and external blocker
+      register.
+- [ ] Owner-approved retention schedule and a deployed prune job.
 - [ ] Staging environment with production-like data and traffic.
 - [ ] On-call rotation and escalation contacts.
 - [ ] TLS automation, DNS runbook ownership, and certificate monitoring.
@@ -73,14 +83,17 @@ before a production release. A checked local item is not a production guarantee.
 
 ## Known production blockers
 
-1. MFA/step-up for platform staff and Wiki owners.
-2. PostgreSQL RLS.
-3. Managed backups with approved RPO/RTO and a production restore drill.
-4. Object storage/CDN and production media antivirus.
-5. Verified production email sender and TLS automation.
-6. Staging deployment, alerting, and on-call ownership.
-7. Independent security review and manual accessibility audit.
-8. Feedback retention/deletion policy and a nonce-based CSP.
+1. PostgreSQL RLS (designed, not enabled).
+2. Managed backups with approved RPO/RTO and a production restore drill.
+3. Object storage/CDN and production media antivirus.
+4. Verified production email sender and TLS automation.
+5. Staging deployment, paging, and on-call ownership.
+6. Independent security review and manual accessibility audit.
+7. Owner-approved feedback retention schedule and a deployed prune job.
+8. Passkeys/step-up, production secret manager, and CSP report collection.
+
+Infrastructure and third-party blockers are tracked with acceptance evidence in
+`docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Sign-off
 

@@ -1,5 +1,8 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 
+import type { ApiEnv } from '@kuroha/contracts';
+
+import { API_ENV } from '../config/config.module';
 import { DatabaseService } from '../database/database.service';
 import { WikisService } from './wikis.service';
 import {
@@ -81,11 +84,25 @@ const ROLE_PERMISSIONS: Record<WikiRole, WikiPermission[]> = {
   member: ['wiki:read', 'page:read', 'community:read', 'community:post'],
 };
 
+const STEP_UP_PERMISSIONS = new Set<WikiPermission>([
+  'wiki:update',
+  'wiki:manage_members',
+  'wiki:manage_domains',
+  'wiki:manage_lifecycle',
+  'page:review',
+  'page:publish',
+  'media:manage',
+  'search:reindex',
+  'community:moderate',
+  'community:settings',
+]);
+
 @Injectable()
 export class WikiAccessService {
   constructor(
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(WikisService) private readonly wikis: WikisService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   async resolve(wikiId: string, userId: string): Promise<WikiAccess | null> {
@@ -149,7 +166,27 @@ export class WikiAccessService {
         message: 'You do not have permission to perform this action.',
       });
     }
+    if (
+      this.env.REQUIRE_WIKI_OWNER_MFA &&
+      STEP_UP_PERMISSIONS.has(permission) &&
+      access.roles.some((role) => role === 'owner' || role === 'admin') &&
+      !(await this.isMfaEnabled(userId))
+    ) {
+      throw new ForbiddenException({
+        code: 'WIKI_MFA_REQUIRED',
+        message: 'Enable two-factor authentication before managing this Wiki.',
+      });
+    }
     return access;
+  }
+
+  private async isMfaEnabled(userId: string): Promise<boolean> {
+    const result = await this.database.query<{ two_factor_enabled: boolean }>(
+      `select coalesce("twoFactorEnabled", false) as two_factor_enabled
+         from "user" where id = $1`,
+      [userId],
+    );
+    return result.rows[0]?.two_factor_enabled === true;
   }
 
   permissionsForRoles(roles: WikiRole[]): WikiPermission[] {

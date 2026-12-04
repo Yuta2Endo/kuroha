@@ -63,6 +63,9 @@ jobs:
       - name: Apply database migrations
         run: pnpm --filter @kuroha/api db:migrate
 
+      - name: Verify audit chain
+        run: pnpm --filter @kuroha/api audit:verify
+
       - name: Check formatting
         run: pnpm format:check
 

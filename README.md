@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 11 beta and stabilization complete locally: a working Wiki creation flow, in-product beta feedback with platform triage, request origin checks, an enforced production CSP, performance indexes, and a security review. Public launch is not approved. Not deployed.
+**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. RLS is designed but not enabled. Public launch is not approved. Not deployed.
 
 ## Current implementation status
 
@@ -39,9 +39,13 @@ incident runbooks, and a release-readiness review. Stage 11 added beta and
 stabilization work: a working `/create` flow, `/feedback` intake with a
 permissioned platform triage queue, unsafe-request origin checks, an enforcing
 production CSP with a derived API origin, performance indexes, an internal
-security review, and updated beta-readiness documentation.
+security review, and updated beta-readiness documentation. The first
+production-blocker closure round added TOTP two-factor authentication, server-side
+MFA enforcement for platform staff and privileged Wiki actions, a nonce-based
+production CSP, feedback retention tooling, Prometheus alert rules, audit-chain
+CI verification, and an RLS design.
 
-Email notifications, MFA, staging/production deployment, and managed backups
+Email notifications, passkeys, staging/production deployment, and managed backups
 with approved RPO/RTO are not implemented. The beta gate records production
 blockers; public launch is not approved.
 
@@ -63,11 +67,12 @@ blockers; public launch is not approved.
 | Support access | Reason-coded, time-boxed standard and break-glass grants, read-only support view, break-glass notifications |
 | Audit integrity | SHA-256 hash chain with sequence, previous hash, event hash, and a verification endpoint |
 | Feature flags | Global flags, deterministic percentage rollouts, public flag projection, and per-tenant overrides |
-| Observability | Structured JSON request logs, Prometheus metrics with optional bearer protection, liveness, and database readiness |
-| Recovery | Custom-format backups, guarded restore, automated restore drill with count and audit-chain verification |
-| Operations | Reproducible load tests, capacity report, incident runbooks, and release-readiness checklist |
+| Observability | Structured JSON request logs, Prometheus metrics with optional bearer protection, liveness, database readiness, and alert rule definitions |
+| Recovery | Custom-format backups, guarded restore, automated restore drill with count and audit-chain verification, and a proposed RPO/RTO policy |
+| Operations | Reproducible load tests, capacity report, incident runbooks, feedback retention pruning, and release-readiness checklist |
 | Beta feedback | Authenticated `/feedback` intake with categories and page paths, rate limiting, and a permissioned platform triage queue with audited status changes |
-| Request security | Origin allowlist for unsafe API methods, `SameSite=Lax` session cookies, Helmet headers, and an enforcing production CSP |
+| Request security | Origin allowlist for unsafe API methods, `SameSite=Lax` session cookies, Helmet headers, and an enforcing nonce-based production CSP |
+| Two-factor authentication | TOTP enrolment with backup codes, login verification, and server-side enforcement for platform staff and privileged Wiki actions |
 | Beta program | Named-cohort plan, triage priorities, disclosed limitations, and public-launch exit criteria |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
@@ -135,6 +140,7 @@ Architecture decisions are recorded in:
 - `docs/adr/0010-platform-administration.md` - platform roles, support access, audit chain, access reviews, and feature flags
 - `docs/adr/0011-enterprise-operations.md` - logs, metrics, readiness, backups, load tests, CI security, and release review
 - `docs/adr/0012-beta-operations.md` - feedback, origin checks, production CSP, and performance indexes
+- `docs/adr/0013-production-hardening.md` - MFA enforcement, nonce CSP, feedback retention, RLS design, and external blockers
 
 ## Local development
 
@@ -199,6 +205,8 @@ Operational tooling:
 pnpm --filter @kuroha/api db:backup
 pnpm --filter @kuroha/api db:restore --file <backup.dump>
 pnpm --filter @kuroha/api db:drill
+pnpm --filter @kuroha/api db:prune-feedback
+pnpm --filter @kuroha/api audit:verify
 pnpm audit:prod
 pnpm security:secrets
 pnpm load:test
@@ -246,8 +254,8 @@ Verified locally on 2026-12-04:
 - `pnpm format:check` — clean.
 - `pnpm lint` — clean.
 - `pnpm typecheck` — all 7 workspace projects pass.
-- `pnpm test` — 5 test files, 16 tests pass.
-- `pnpm test:api` - 9 API test suites, 45 tests pass, including cross-tenant
+- `pnpm test` — 5 test files, 17 tests pass.
+- `pnpm test:api` - 10 API test suites, 48 tests pass, including cross-tenant
   negative cases, theme isolation, host-resolution fail-closed checks, the full
   page lifecycle, revision immutability, sanitization, publish/restore,
   taxonomy, media access control, upload rejection, search leakage checks,
@@ -255,7 +263,8 @@ Verified locally on 2026-12-04:
   platform role boundaries, tenant lifecycle audit, support access expiry and
   revocation, audit-chain verification and tamper detection, access review
   findings, feature-flag kill switches, readiness, protected metrics, beta
-  feedback permissions and rate limits, and request-origin rejection.
+  feedback permissions and rate limits, request-origin rejection, and MFA
+  enforcement for platform and Wiki administration.
 - `pnpm audit --prod --audit-level high` - passes; five moderate advisories
   remain and are not release blockers at the configured threshold.
 - `pnpm security:secrets` - passes for tracked files (count reported by the
@@ -379,6 +388,13 @@ Stages 01-11 include:
 - Beta feedback is rate-limited, stored as plain text, rendered as text, and
   readable only by platform staff with `platform:feedback_manage`; triage status
   changes are audited without copying the message.
+- TOTP two-factor authentication can be enabled from the account page, and
+  `REQUIRE_PLATFORM_MFA` / `REQUIRE_WIKI_OWNER_MFA` reject privileged actions
+  with `PLATFORM_MFA_REQUIRED` / `WIKI_MFA_REQUIRED` until it is enabled.
+- The production CSP uses a per-request nonce and `strict-dynamic`, derives
+  `connect-src` from the configured API origin, and forbids `unsafe-eval`.
+- Resolved and dismissed beta feedback can be pruned after the configured
+  retention window; the audit chain can be verified with `audit:verify`.
 - Local `{slug}.localhost` routing rewrites only the Wiki home path in
   non-production; settings remain on the canonical portal origin.
 - No PostgreSQL row-level security yet. Isolation currently relies on
@@ -391,15 +407,16 @@ Stages 01-11 include:
 - Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on key portal and
   auth routes. This is a baseline, not a complete manual accessibility audit.
 
-Not implemented yet: PostgreSQL RLS, MFA or platform-admin MFA, passkeys, a live
-provider-tested OIDC deployment, a verified production Resend sender, automated
-TLS issuance, Wiki invitations, Wiki deletion/retention, object storage/CDN
-media delivery, production antivirus, outbox/worker search indexing, email or
-push community notifications, moderation appeals/SLAs/bulk actions, thread
-editing or deletion, audit retention/export, account deletion/export, feedback
-retention/deletion, a nonce-based CSP, production secret management, managed
-backup schedules with approved RPO/RTO, staging and production deployment,
-distributed tracing, alerting, and on-call ownership.
+Not implemented yet: PostgreSQL RLS (design only), passkeys and a separate
+step-up challenge, a live provider-tested OIDC deployment, a verified production
+Resend sender, automated TLS issuance, Wiki invitations, Wiki deletion/retention,
+object storage/CDN media delivery, production antivirus, outbox/worker search
+indexing, email or push community notifications, moderation appeals/SLAs/bulk
+actions, thread editing or deletion, audit retention/export, account
+deletion/export, a deployed feedback retention schedule, CSP report collection,
+production secret management, managed backup schedules with approved RPO/RTO,
+staging and production deployment, distributed tracing, paging, and on-call
+ownership.
 These are mandatory before any multi-tenant production surface.
 
 ## Approved decisions
@@ -422,7 +439,8 @@ These are mandatory before any multi-tenant production surface.
 - Community and moderation: page talk threads, sanitized Markdown, reason-coded reports, audited moderation actions, in-app notifications, and per-Wiki policy (Stage 08; see ADR 0009)
 - Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
 - Enterprise operations: structured logs and metrics, readiness, backup/restore drills, load tests, incident runbooks, and release readiness (Stage 10; see ADR 0011)
-- Beta operations: Wiki creation form, feedback intake and triage, origin-checked unsafe requests, enforcing production CSP, performance indexes, and security review (Stage 11; see ADR 0012)
+- Beta operations: Wiki creation form, feedback intake and triage, origin-checked unsafe requests, enforcing nonce CSP, performance indexes, and security review (Stage 11; see ADR 0012)
+- Production hardening: TOTP MFA enforcement, feedback retention, alert rules, audit-chain verification, RLS design, and external blocker register (Stage 11 follow-up; see ADR 0013)
 
 ## Documentation map
 
@@ -443,6 +461,11 @@ These are mandatory before any multi-tenant production surface.
 | `docs/RELEASE_READINESS.md` | Release checklist and production blockers |
 | `docs/BETA_PROGRAM.md` | Beta scope, feedback process, and public-launch exit criteria |
 | `docs/security/STAGE_11_SECURITY_REVIEW.md` | Internal security review findings and residual risk |
+| `docs/security/RLS_DESIGN.md` | Row-level security design and staged rollout plan (not enabled) |
+| `docs/ACCESSIBILITY_AUDIT.md` | Automated coverage, manual checks, and pre-launch audit procedure |
+| `docs/operations/BACKUP_POLICY.md` | Proposed RPO/RTO, retention, and restore policy |
+| `docs/operations/EXTERNAL_BLOCKERS.md` | Owner-action blockers with acceptance evidence |
+| `docs/reports/STAGE_11_BLOCKER_CLOSURE.md` | First production-blocker closure round and remaining gaps |
 | `docs/runbooks/README.md` | Incident and recovery runbook index |
 | `docs/13_QA_AND_ACCEPTANCE.md` | Test strategy and acceptance criteria |
 | `docs/14_ROADMAP.md` | Staged delivery plan |
@@ -471,7 +494,7 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 08:** community and moderation - complete locally.
 - **Stage 09:** platform administration - complete locally.
 - **Stage 10:** enterprise operations - complete locally.
-- **Stage 11:** beta and stabilization - complete locally, awaiting owner decision on public launch.
+- **Stage 11:** beta and stabilization - complete locally; first production-blocker closure round applied. Public launch not approved; owner decision pending.
 - **Stage 12:** not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate

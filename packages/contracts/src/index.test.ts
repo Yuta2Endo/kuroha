@@ -33,7 +33,29 @@ describe('apiEnvSchema', () => {
       AUTH_INTERNAL_URL: 'http://localhost:3000/api/auth',
       DATABASE_URL: 'postgresql://localhost/kuroha',
       MEDIA_STORAGE_DIR: 'var/media',
+      REQUIRE_PLATFORM_MFA: false,
+      REQUIRE_WIKI_OWNER_MFA: false,
     });
+  });
+
+  it('requires both MFA flags in production', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://localhost/kuroha',
+      METRICS_TOKEN: 'a-production-metrics-token',
+    };
+
+    expect(() => apiEnvSchema.parse(production)).toThrow();
+
+    expect(() => apiEnvSchema.parse({ ...production, REQUIRE_PLATFORM_MFA: 'true' })).toThrow();
+
+    expect(
+      apiEnvSchema.parse({
+        ...production,
+        REQUIRE_PLATFORM_MFA: 'true',
+        REQUIRE_WIKI_OWNER_MFA: 'true',
+      }),
+    ).toMatchObject({ REQUIRE_PLATFORM_MFA: true, REQUIRE_WIKI_OWNER_MFA: true });
   });
 
   it('coerces PORT from a string', () => {
