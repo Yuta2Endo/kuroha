@@ -5,6 +5,11 @@
 > `/api/v1/wikis/{wikiId}/domains`, and `/api/v1/tenant/context`. All require a
 > Better Auth session; permissions are enforced server-side from the authenticated
 > user and Wiki membership. See `docs/reports/STAGE_04_REPORT.md`.
+>
+> **Stage 05 additions:** `GET`/`PATCH /api/v1/wikis/{wikiId}/theme` manage the
+> constrained Wiki theme, and `GET /api/v1/public/wikis/{slug}` exposes active
+> non-private Wiki identity without authentication. See
+> `docs/reports/STAGE_05_REPORT.md`.
 
 ## 1. Conventions
 

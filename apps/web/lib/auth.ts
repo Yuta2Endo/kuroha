@@ -42,6 +42,7 @@ function positiveLimit(value: string | undefined, fallback: number): number {
 const signUpLimit = positiveLimit(process.env.AUTH_SIGNUP_RATE_LIMIT_MAX, 5);
 const signInLimit = positiveLimit(process.env.AUTH_SIGNIN_RATE_LIMIT_MAX, 10);
 const resetLimit = positiveLimit(process.env.AUTH_RESET_RATE_LIMIT_MAX, 5);
+const generalLimit = positiveLimit(process.env.AUTH_GENERAL_RATE_LIMIT_MAX, 100);
 
 const plugins =
   oidcClientId && oidcClientSecret && oidcDiscoveryUrl
@@ -146,7 +147,7 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     window: 60,
-    max: 100,
+    max: generalLimit,
     storage: 'database',
     customRules: {
       '/sign-in/email': { window: 900, max: signInLimit },

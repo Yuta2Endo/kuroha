@@ -55,6 +55,7 @@ export default defineConfig({
         AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
         AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
         AUTH_RESET_RATE_LIMIT_MAX: '1000',
+        AUTH_GENERAL_RATE_LIMIT_MAX: '100000',
       },
     },
   ],

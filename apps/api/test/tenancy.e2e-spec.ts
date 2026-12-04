@@ -68,7 +68,7 @@ describe('Tenancy (e2e)', () => {
   beforeEach(async () => {
     dnsRecords = new Map();
     await database.query(
-      `truncate table audit_events, wiki_role_assignments, wiki_memberships,
+      `truncate table wiki_themes, audit_events, wiki_role_assignments, wiki_memberships,
        wiki_domains, wikis, "user" restart identity cascade`,
     );
   });
@@ -115,6 +115,7 @@ describe('Tenancy (e2e)', () => {
       `/api/v1/wikis/${wikiB.id}/members`,
       `/api/v1/wikis/${wikiB.id}/domains`,
       `/api/v1/wikis/${wikiB.id}/audit`,
+      `/api/v1/wikis/${wikiB.id}/theme`,
     ]) {
       await request(app.getHttpServer()).get(path).set(as(ownerA)).expect(404);
     }
@@ -292,6 +293,67 @@ describe('Tenancy (e2e)', () => {
       .set(as(owner))
       .send({ hostname: 'wiki.example.com' })
       .expect(409);
+  });
+
+  it('stores a constrained theme and exposes it only for active visible Wikis', async () => {
+    const owner = await createUser();
+    const other = await createUser();
+    const wiki = await createWiki(owner, 'theme-test');
+
+    const defaults = await request(app.getHttpServer())
+      .get(`/api/v1/wikis/${wiki.id}/theme`)
+      .set(as(owner))
+      .expect(200);
+    expect(defaults.body.theme).toEqual({
+      accent: 'crimson',
+      colorMode: 'dark',
+      typography: 'editorial',
+      layout: 'standard',
+    });
+
+    const updated = await request(app.getHttpServer())
+      .patch(`/api/v1/wikis/${wiki.id}/theme`)
+      .set(as(owner))
+      .send({ accent: 'teal', colorMode: 'light', typography: 'compact', layout: 'wide' })
+      .expect(200);
+    expect(updated.body.theme.accent).toBe('teal');
+
+    await request(app.getHttpServer()).get('/api/v1/public/wikis/theme-test').expect(404);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/wikis/${wiki.id}/activate`)
+      .set(as(owner))
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/wikis/${wiki.id}`)
+      .set(as(owner))
+      .send({ visibility: 'public' })
+      .expect(200);
+
+    const publicWiki = await request(app.getHttpServer())
+      .get('/api/v1/public/wikis/theme-test')
+      .expect(200);
+    expect(publicWiki.body.name).toBe('theme-test');
+    expect(publicWiki.body.theme.accent).toBe('teal');
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/wikis/${wiki.id}/theme`)
+      .set(as(other))
+      .send({ accent: 'amber' })
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/wikis/${wiki.id}/theme`)
+      .set(as(owner))
+      .send({ accent: 'not-a-color' })
+      .expect(400);
+
+    const privateWiki = await createWiki(other, 'private-theme');
+    await request(app.getHttpServer())
+      .post(`/api/v1/wikis/${privateWiki.id}/activate`)
+      .set(as(other))
+      .expect(201);
+    await request(app.getHttpServer()).get('/api/v1/public/wikis/private-theme').expect(404);
   });
 
   it('keeps audit events append-only and tenant-scoped', async () => {

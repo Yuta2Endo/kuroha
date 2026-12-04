@@ -91,6 +91,59 @@ export const apiErrorSchema = z.object({
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
+export const WIKI_THEME_ACCENT_KEYS = ['crimson', 'indigo', 'teal', 'amber'] as const;
+export type WikiThemeAccent = (typeof WIKI_THEME_ACCENT_KEYS)[number];
+
+export const WIKI_THEME_ACCENTS: Record<WikiThemeAccent, { light: string; dark: string }> = {
+  crimson: { light: '#B51F35', dark: '#D83A50' },
+  indigo: { light: '#4338CA', dark: '#818CF8' },
+  teal: { light: '#0F766E', dark: '#5EEAD4' },
+  amber: { light: '#92400E', dark: '#FBBF24' },
+};
+
+export const WIKI_THEME_DEFAULTS = {
+  accent: 'crimson',
+  colorMode: 'dark',
+  typography: 'editorial',
+  layout: 'standard',
+} as const;
+
+export const wikiThemeSchema = z
+  .object({
+    accent: z.enum(WIKI_THEME_ACCENT_KEYS),
+    colorMode: z.enum(['dark', 'light', 'system']),
+    typography: z.enum(['editorial', 'compact']),
+    layout: z.enum(['standard', 'wide']),
+  })
+  .strict();
+
+export type WikiTheme = z.infer<typeof wikiThemeSchema>;
+
+export const wikiThemeUpdateSchema = wikiThemeSchema.partial();
+
+export type WikiThemeUpdate = z.infer<typeof wikiThemeUpdateSchema>;
+
+export const wikiThemeResponseSchema = z.object({
+  wikiId: z.uuid(),
+  theme: wikiThemeSchema,
+  updatedAt: isoDateSchema.nullable(),
+});
+
+export type WikiThemeResponse = z.infer<typeof wikiThemeResponseSchema>;
+
+export const publicWikiSchema = z.object({
+  id: z.uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  visibility: z.enum(['public', 'unlisted', 'private']),
+  status: z.enum(['draft', 'active', 'suspended', 'archived', 'deletion_pending', 'deleted']),
+  defaultLocale: z.string().min(2),
+  theme: wikiThemeSchema,
+});
+
+export type PublicWiki = z.infer<typeof publicWikiSchema>;
+
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });

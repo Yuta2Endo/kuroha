@@ -74,7 +74,7 @@ export class SessionGuard implements CanActivate {
           cookie,
         },
         cache: 'no-store',
-        signal: AbortSignal.timeout(3_000),
+        signal: AbortSignal.timeout(10_000),
       });
     } catch {
       throw new UnauthorizedException({

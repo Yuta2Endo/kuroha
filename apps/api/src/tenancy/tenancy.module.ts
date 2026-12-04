@@ -15,6 +15,8 @@ import {
 import { WikiMembersController } from './wiki-members.controller';
 import { WikiMembersService } from './wiki-members.service';
 import { WikiPermissionGuard } from './wiki-permission.guard';
+import { WikiThemesController, PublicWikisController } from './wiki-themes.controller';
+import { WikiThemesService } from './wiki-themes.service';
 import { WikisController } from './wikis.controller';
 import { WikisService } from './wikis.service';
 
@@ -25,6 +27,8 @@ import { WikisService } from './wikis.service';
     WikisController,
     WikiMembersController,
     WikiDomainsController,
+    WikiThemesController,
+    PublicWikisController,
   ],
   providers: [
     AuditService,
@@ -32,6 +36,7 @@ import { WikisService } from './wikis.service';
     WikiAccessService,
     WikiMembersService,
     WikiDomainsService,
+    WikiThemesService,
     TenantContextService,
     WikiPermissionGuard,
     {
