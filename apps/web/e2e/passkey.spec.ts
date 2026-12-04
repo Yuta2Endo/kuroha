@@ -31,6 +31,10 @@ test.describe('passkeys', () => {
     await expect(page.getByText('E2E laptop')).toBeVisible();
     await expect(page.getByText('1 registered')).toBeVisible();
 
+    await page.getByRole('button', { name: 'Passkey', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm with a passkey' }).click();
+    await expect(page.getByText('Sensitive actions are unlocked for a short time.')).toBeVisible();
+
     await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
     await expect(page).toHaveURL(/\/$/);
 

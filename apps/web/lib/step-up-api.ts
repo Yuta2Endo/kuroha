@@ -1,3 +1,8 @@
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser';
+
 import { API_BASE_URL, WikiApiError } from './wiki-api';
 
 export type StepUpStatus = {
@@ -47,5 +52,16 @@ export function confirmStepUp(input: StepUpConfirmation): Promise<StepUpStatus> 
   return request('/auth/step-up', {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+export function getPasskeyStepUpOptions(): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return request('/auth/step-up/passkey/options', { method: 'POST' });
+}
+
+export function confirmPasskeyStepUp(response: AuthenticationResponseJSON): Promise<StepUpStatus> {
+  return request('/auth/step-up/passkey/verify', {
+    method: 'POST',
+    body: JSON.stringify({ response }),
   });
 }

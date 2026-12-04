@@ -48,30 +48,38 @@ can be pinned with `PASSKEY_RP_ID` and `PASSKEY_ORIGIN`, which prevents a
 credential from being accepted for a different registrable domain.
 
 Passkeys complement TOTP; they do not replace the server-side MFA enforcement
-for platform and Wiki administration. A passkey-only account still needs a
-step-up design before it can be treated as equivalent to a fresh TOTP check.
+for platform and Wiki administration. A passkey-only account can use its
+passkey for step-up confirmation, but still cannot complete TOTP enrolment.
 
 ### Step-up for privileged mutations
 
 A session can last 30 days, so a recent confirmation is required before
 privileged writes when `REQUIRE_PLATFORM_STEP_UP` or `REQUIRE_WIKI_STEP_UP` is
 enabled. `POST /api/v1/auth/step-up` accepts exactly one of the account password
-or a fresh authenticator (TOTP) code, then writes a grant to `step_up_grants`,
-unique per session and expiring after `STEP_UP_TTL_SECONDS` (default 600). The
-guards reject unsafe requests with 403 `STEP_UP_REQUIRED` until a grant exists.
-Confirmations are rate limited and audited as `auth.step_up`, including which
-method was used; neither the password nor the code is logged. An active grant can
-be revoked for its session from account settings; the revocation is audited as
+or a fresh authenticator (TOTP) code. Passkey confirmation uses
+`POST /api/v1/auth/step-up/passkey/options` followed by
+`POST /api/v1/auth/step-up/passkey/verify`. Any successful method writes a grant
+to `step_up_grants`, unique per session and expiring after
+`STEP_UP_TTL_SECONDS` (default 600). The guards reject unsafe requests with 403
+`STEP_UP_REQUIRED` until a grant exists. Confirmations are rate limited and
+audited as `auth.step_up`, including which method was used; neither the password,
+the code, nor the assertion is logged. An active grant can be revoked for its
+session from account settings; the revocation is audited as
 `auth.step_up_revoked`.
 
 The password path verifies the argon2id hash with the same parameters as
 sign-in. The TOTP path forwards the raw session cookie to Better Auth's
 `/two-factor/verify-totp` endpoint, so the API does not decrypt or duplicate
-storage of the TOTP secret. Both paths share the existing per-user rate limit.
+storage of the TOTP secret. The passkey path is verified by the API with
+`@simplewebauthn/server`: a one-time challenge is stored per session, user
+verification is required, the credential must belong to the authenticated user,
+and the signature counter is updated after a successful assertion. All paths
+share the existing per-user rate limit.
 
 TOTP confirmation proves possession of a second factor, but it is not a
-phishing-resistant assertion and does not bind the confirmation to the specific
-mutation. A future version should accept a passkey assertion.
+phishing-resistant assertion. Passkey confirmation is phishing-resistant because
+it is bound to the RP ID and origin, but the resulting step-up grant is still
+session-wide rather than bound to the specific mutation.
 
 ### Nonce-based Content Security Policy
 
@@ -122,7 +130,7 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 ## Consequences
 
 - Privileged actions fail closed in production without MFA and a recent
-  password-or-TOTP step-up.
+  password, TOTP, or passkey step-up.
 - CSP enforcement is real in production builds and testable in development
   without breaking the dev overlay.
 - Feedback no longer grows without bound once the prune job is scheduled.
@@ -133,8 +141,8 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Extend step-up to accept a passkey assertion and consider binding the
-  confirmation to the specific privileged action.
+- Bind the step-up confirmation to the specific privileged action; passkey
+  assertion is now accepted but the grant remains session-wide.
 - Verify CSP enforcement in a staging browser and review collected reports.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.

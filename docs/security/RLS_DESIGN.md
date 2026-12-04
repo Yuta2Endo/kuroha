@@ -86,7 +86,8 @@ Deliberately unchanged:
 
 - better-auth identity tables (`user`, `session`, `account`, `verification`,
   `rateLimit`, `twoFactor`, `passkey`) are not tenant-scoped and stay outside
-  RLS. The same non-owner `kuroha_app` role serves them.
+  RLS. `step_up_passkey_challenges` is session-scoped and stays outside RLS for
+  the same reason. The same non-owner `kuroha_app` role serves them.
 - The worker has no database queries today. When it gains tenant work it needs
   an explicit worker/system context and its own reviewed role.
 - `kuroha_test` grants `kuroha_app` `TRUNCATE` and `SELECT, UPDATE` on

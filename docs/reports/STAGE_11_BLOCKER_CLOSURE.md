@@ -100,8 +100,8 @@ verified in a staging deployment.
 6. Independent security review and manual assistive-technology audit.
 7. Owner-approved feedback retention schedule and a deployed prune job.
 8. Production secret manager and CSP report collection. Passkeys and a
-   password-or-TOTP step-up challenge are implemented locally; a passkey step-up
-   assertion and CSP triage remain.
+   password-or-TOTP-or-passkey step-up challenge are implemented locally; CSP
+   triage remains.
 
 These require infrastructure, third-party services, or owner approval and are
 not simulated. Public launch is still not approved. Stage 12 has not started.

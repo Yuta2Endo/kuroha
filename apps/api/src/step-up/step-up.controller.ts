@@ -1,13 +1,14 @@
-import { Body, Controller, Delete, Get, Inject, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Post, UseGuards } from '@nestjs/common';
 import { ValidationPipe } from '@nestjs/common';
 
 import type { AuthContext } from '../auth/auth.types';
 import { CurrentAuth } from '../auth/current-auth.decorator';
 import { SessionGuard } from '../auth/session.guard';
+import { StepUpPasskeyDto } from './step-up-passkey.dto';
 import { StepUpDto } from './step-up.dto';
 import { StepUpService, type StepUpStatus } from './step-up.service';
 
-const bodyPipe = (expectedType: typeof StepUpDto) =>
+const bodyPipe = (expectedType: new () => object) =>
   new ValidationPipe({
     expectedType,
     whitelist: true,
@@ -40,5 +41,19 @@ export class StepUpController {
       code: body.code,
       cookie: auth.cookie,
     });
+  }
+
+  @Post('passkey/options')
+  @HttpCode(200)
+  passkeyOptions(@CurrentAuth() auth: AuthContext) {
+    return this.stepUp.passkeyOptions(auth.user.id, auth.sessionId);
+  }
+
+  @Post('passkey/verify')
+  passkeyVerify(
+    @CurrentAuth() auth: AuthContext,
+    @Body(bodyPipe(StepUpPasskeyDto)) body: StepUpPasskeyDto,
+  ): Promise<StepUpStatus> {
+    return this.stepUp.confirmPasskey(auth.user.id, auth.sessionId, body.response);
   }
 }

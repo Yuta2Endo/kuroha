@@ -1,14 +1,22 @@
 'use client';
 
 import { ShieldCheck } from 'lucide-react';
+import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
-import { confirmStepUp, getStepUpStatus, revokeStepUp, type StepUpStatus } from '@/lib/step-up-api';
+import {
+  confirmPasskeyStepUp,
+  confirmStepUp,
+  getPasskeyStepUpOptions,
+  getStepUpStatus,
+  revokeStepUp,
+  type StepUpStatus,
+} from '@/lib/step-up-api';
 import { WikiApiError } from '@/lib/wiki-api';
 
-type Method = 'password' | 'code';
+type Method = 'password' | 'code' | 'passkey';
 
 const CODE_PATTERN = /^\d{6,8}$/;
 
@@ -50,22 +58,42 @@ export function StepUpSettings() {
 
   async function handleConfirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const input = method === 'password' ? { password } : { code };
     setBusy('confirm');
     setError(null);
     setNotice(null);
     try {
-      const next = await confirmStepUp(input);
+      let next: StepUpStatus;
+
+      if (method === 'passkey') {
+        if (!browserSupportsWebAuthn()) {
+          setError('This browser does not support passkeys.');
+          return;
+        }
+
+        const options = await getPasskeyStepUpOptions();
+        const assertion = await startAuthentication({ optionsJSON: options });
+        next = await confirmPasskeyStepUp(assertion);
+      } else {
+        next = await confirmStepUp(method === 'password' ? { password } : { code });
+      }
+
       setStatus(next);
       setPassword('');
       setCode('');
       setNotice('Sensitive actions are unlocked for a short time.');
     } catch (caught) {
-      setError(
-        caught instanceof WikiApiError
-          ? caught.message
-          : 'The confirmation could not be completed.',
-      );
+      if (
+        method === 'passkey' &&
+        (caught as { name?: string } | null)?.name === 'NotAllowedError'
+      ) {
+        setError('Passkey confirmation was cancelled.');
+      } else {
+        setError(
+          caught instanceof WikiApiError
+            ? caught.message
+            : 'The confirmation could not be completed.',
+        );
+      }
     } finally {
       setBusy(null);
     }
@@ -96,7 +124,12 @@ export function StepUpSettings() {
   }
 
   const submitDisabled =
-    busy !== null || (method === 'password' ? password.length === 0 : !CODE_PATTERN.test(code));
+    busy !== null ||
+    (method === 'password'
+      ? password.length === 0
+      : method === 'code'
+        ? !CODE_PATTERN.test(code)
+        : false);
 
   return (
     <Card>
@@ -109,8 +142,8 @@ export function StepUpSettings() {
       <CardContent className="space-y-4">
         <p className="text-sm text-text-muted">
           Platform administration and destructive Wiki changes ask for a fresh confirmation. Use
-          your password or a six-digit code from your authenticator app. A confirmation lasts ten
-          minutes by default.
+          your password, a six-digit code from your authenticator app, or a registered passkey. A
+          confirmation lasts ten minutes by default.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -167,6 +200,15 @@ export function StepUpSettings() {
               >
                 Authenticator code
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={method === 'passkey' ? 'primary' : 'secondary'}
+                aria-pressed={method === 'passkey'}
+                onClick={() => selectMethod('passkey')}
+              >
+                Passkey
+              </Button>
             </div>
           </div>
 
@@ -180,7 +222,7 @@ export function StepUpSettings() {
               onChange={(event) => setPassword(event.target.value)}
               hint="Confirms that you are still the person using this session."
             />
-          ) : (
+          ) : method === 'code' ? (
             <Input
               label="Authenticator code"
               type="text"
@@ -193,10 +235,21 @@ export function StepUpSettings() {
               onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
               hint="Six-digit code from the authenticator app you enrolled for this account."
             />
+          ) : (
+            <div className="rounded-md border border-border bg-surface-2 p-4">
+              <p className="text-sm text-text-muted">
+                Your browser will ask for the passkey registered to this account. Passkey
+                confirmation checks that the credential belongs to you and this site.
+              </p>
+            </div>
           )}
 
           <Button type="submit" disabled={submitDisabled}>
-            {busy === 'confirm' ? 'Confirming...' : 'Unlock sensitive actions'}
+            {busy === 'confirm'
+              ? 'Confirming...'
+              : method === 'passkey'
+                ? 'Confirm with a passkey'
+                : 'Unlock sensitive actions'}
           </Button>
         </form>
       </CardContent>

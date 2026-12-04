@@ -7,6 +7,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { verify } from '@node-rs/argon2';
+import {
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+  type AuthenticationResponseJSON,
+  type AuthenticatorTransportFuture,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/server';
+import type { PoolClient } from 'pg';
 
 import type { ApiEnv } from '@kuroha/contracts';
 
@@ -24,6 +32,16 @@ export type StepUpConfirmation = {
   cookie?: string;
 };
 
+type StepUpMethod = 'password' | 'totp' | 'passkey';
+
+type PasskeyRow = {
+  id: string;
+  credentialID: string;
+  publicKey: string;
+  counter: number;
+  transports: string | null;
+};
+
 const ARGON_OPTIONS = {
   memoryCost: 19_456,
   timeCost: 2,
@@ -32,6 +50,8 @@ const ARGON_OPTIONS = {
 };
 
 const TOTP_TIMEOUT_MS = 10_000;
+const PASSKEY_TIMEOUT_MS = 60_000;
+const PASSKEY_CHALLENGE_TTL_SECONDS = 300;
 
 @Injectable()
 export class StepUpService {
@@ -87,7 +107,8 @@ export class StepUpService {
     if (!status.active) {
       throw new ForbiddenException({
         code: 'STEP_UP_REQUIRED',
-        message: 'Confirm your password or authenticator code before performing this action.',
+        message:
+          'Confirm with your password, authenticator code, or passkey before performing this action.',
       });
     }
   }
@@ -114,6 +135,158 @@ export class StepUpService {
     }
 
     return this.confirmPassword(userId, sessionId, input.password!);
+  }
+
+  async passkeyOptions(
+    userId: string,
+    sessionId: string,
+  ): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    await this.database.query('delete from step_up_passkey_challenges where expires_at <= now()');
+
+    const passkeys = await this.database.query<PasskeyRow>(
+      `select id, "credentialID", "publicKey", counter, transports
+         from "passkey"
+        where "userId" = $1
+        order by "createdAt" asc`,
+      [userId],
+    );
+
+    if (passkeys.rows.length === 0) {
+      throw new HttpException(
+        {
+          code: 'STEP_UP_PASSKEY_UNAVAILABLE',
+          message: 'No passkey is registered for this account.',
+        },
+        400,
+      );
+    }
+
+    const options = await generateAuthenticationOptions({
+      rpID: this.passkeyRpId(),
+      allowCredentials: passkeys.rows.map((passkey) => ({
+        id: passkey.credentialID,
+        ...(passkey.transports ? { transports: parseTransports(passkey.transports) } : {}),
+      })),
+      timeout: PASSKEY_TIMEOUT_MS,
+      userVerification: 'required',
+    });
+
+    await this.database.query(
+      `insert into step_up_passkey_challenges (user_id, session_id, challenge, expires_at)
+       values ($1, $2, $3, now() + make_interval(secs => $4))
+       on conflict (session_id) do update
+         set user_id = excluded.user_id,
+             challenge = excluded.challenge,
+             expires_at = excluded.expires_at,
+             created_at = now()`,
+      [userId, sessionId, options.challenge, PASSKEY_CHALLENGE_TTL_SECONDS],
+    );
+
+    return options;
+  }
+
+  async confirmPasskey(
+    userId: string,
+    sessionId: string,
+    response: Record<string, unknown>,
+  ): Promise<StepUpStatus> {
+    await this.enforceRateLimit(userId);
+
+    const challenge = await this.database.query<{ challenge: string }>(
+      `delete from step_up_passkey_challenges
+        where user_id = $1 and session_id = $2 and expires_at > now()
+        returning challenge`,
+      [userId, sessionId],
+    );
+
+    if (challenge.rows.length === 0) {
+      throw new HttpException(
+        {
+          code: 'STEP_UP_PASSKEY_CHALLENGE_INVALID',
+          message: 'Passkey confirmation expired. Try again.',
+        },
+        400,
+      );
+    }
+
+    const credentialId = typeof response.id === 'string' ? response.id : '';
+
+    if (!credentialId) {
+      throw new UnauthorizedException({
+        code: 'STEP_UP_PASSKEY_INVALID',
+        message: 'The passkey assertion is not valid.',
+      });
+    }
+
+    const passkey = await this.database.query<PasskeyRow>(
+      `select id, "credentialID", "publicKey", counter, transports
+         from "passkey"
+        where "userId" = $1 and "credentialID" = $2
+        limit 1`,
+      [userId, credentialId],
+    );
+
+    const stored = passkey.rows[0];
+
+    if (!stored) {
+      throw new UnauthorizedException({
+        code: 'STEP_UP_PASSKEY_INVALID',
+        message: 'That passkey is not registered for this account.',
+      });
+    }
+
+    let verified = false;
+    let newCounter = stored.counter;
+    let userVerified = false;
+
+    try {
+      const verification = await verifyAuthenticationResponse({
+        response: response as unknown as AuthenticationResponseJSON,
+        expectedChallenge: challenge.rows[0]!.challenge,
+        expectedOrigin: this.passkeyOrigin(),
+        expectedRPID: this.passkeyRpId(),
+        credential: {
+          id: stored.credentialID,
+          publicKey: Buffer.from(stored.publicKey, 'base64'),
+          counter: stored.counter,
+          ...(stored.transports ? { transports: parseTransports(stored.transports) } : {}),
+        },
+        requireUserVerification: true,
+      });
+
+      verified =
+        verification.verified &&
+        verification.authenticationInfo.credentialID === stored.credentialID;
+      newCounter = verification.authenticationInfo.newCounter;
+      userVerified = verification.authenticationInfo.userVerified;
+    } catch {
+      verified = false;
+    }
+
+    if (!verified || !userVerified) {
+      throw new UnauthorizedException({
+        code: 'STEP_UP_PASSKEY_INVALID',
+        message: 'The passkey assertion is not valid.',
+      });
+    }
+
+    return this.database.withTransaction(async (client) => {
+      await client.query('update "passkey" set counter = $1 where id = $2 and "userId" = $3', [
+        newCounter,
+        stored.id,
+        userId,
+      ]);
+
+      return this.writeGrant(client, userId, sessionId, 'passkey');
+    });
+  }
+
+  private passkeyRpId(): string {
+    return this.env.PASSKEY_RP_ID ?? new URL(this.env.WEB_ORIGIN).hostname;
+  }
+
+  private passkeyOrigin(): string {
+    return (this.env.PASSKEY_ORIGIN ?? this.env.WEB_ORIGIN).replace(/\/$/, '');
   }
 
   private async confirmPassword(
@@ -239,10 +412,21 @@ export class StepUpService {
   private async grant(
     userId: string,
     sessionId: string,
-    method: 'password' | 'totp',
+    method: StepUpMethod,
+  ): Promise<StepUpStatus> {
+    return this.database.withTransaction((client) =>
+      this.writeGrant(client, userId, sessionId, method),
+    );
+  }
+
+  private async writeGrant(
+    client: PoolClient,
+    userId: string,
+    sessionId: string,
+    method: StepUpMethod,
   ): Promise<StepUpStatus> {
     const ttlSeconds = this.env.STEP_UP_TTL_SECONDS;
-    const granted = await this.database.query<{ expires_at: Date }>(
+    const granted = await client.query<{ expires_at: Date }>(
       `insert into step_up_grants (user_id, session_id, expires_at)
        values ($1, $2, now() + make_interval(secs => $3))
        on conflict (session_id) do update
@@ -253,7 +437,7 @@ export class StepUpService {
       [userId, sessionId, ttlSeconds],
     );
 
-    await this.database.query(
+    await client.query(
       `insert into audit_events
          (actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted)
        values ($1::uuid, null, 'auth.step_up', 'user', $1::text, null, $2::jsonb)`,
@@ -292,4 +476,11 @@ export class StepUpService {
       );
     }
   }
+}
+
+function parseTransports(value: string): AuthenticatorTransportFuture[] {
+  return value
+    .split(',')
+    .map((transport) => transport.trim())
+    .filter((transport): transport is AuthenticatorTransportFuture => transport.length > 0);
 }

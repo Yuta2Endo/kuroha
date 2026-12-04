@@ -44,8 +44,8 @@ stack.
 - Passkey sign-in creates a normal better-auth session with the same cookie
   attributes and origin checks as password sign-in.
 - Passkeys do not bypass the server-side `PLATFORM_MFA_REQUIRED` /
-  `WIKI_MFA_REQUIRED` checks. A future step-up design must decide whether a fresh
-  passkey assertion satisfies them.
+  `WIKI_MFA_REQUIRED` checks. A fresh passkey assertion can satisfy the separate
+  step-up challenge added in `docs/reports/STAGE_11_STEP_UP_PASSKEY.md`.
 - No attestation policy, no passkey-only recovery flow, and no hardware-key
   test are implemented.
 - Account recovery still uses email, so an attacker with mailbox control can
@@ -79,7 +79,7 @@ Manual checks and the rest of the suite:
 ## 5. Remaining work
 
 - Decide whether privileged accounts must register a passkey, not only TOTP.
-- Add a separate step-up challenge with a short elevated-session lifetime.
+- Bind the step-up grant to the specific mutation; it is currently session-wide.
 - Add passkey recovery guidance and a re-registration path after device loss.
 - Test with a physical hardware key and at least one platform authenticator.
 - Add CSP/report triage and staging verification.

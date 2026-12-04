@@ -29,7 +29,7 @@
 |---|---|---|
 | PostgreSQL RLS needs production review | A wrongly permissive policy could leak data | Local enforcement, a non-owner runtime role, app-role suites, and a restore drill pass; review policies against the managed database and real data before launch |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
-| Step-up is password or TOTP, not phishing-resistant | A stolen session plus a known password or live TOTP code can re-elevate | Accept passkey assertions for step-up and require phishing-resistant factors |
+| Step-up grants are session-wide, not action-bound | A confirmation unlocks every privileged action for its TTL, not one mutation | Bind the grant to the specific action or require a fresh assertion per mutation; password and TOTP remain phishable |
 | Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Local API cache bounds the hop (30s TTL, 300s outage grace) and checks the shared session table before serving a cached entry; production still needs multi-instance coherence testing |
 | No production secret manager | Secret sprawl and slow rotation | Adopt the platform secret manager and rotation runbook |
 | No independent pentest | Unknown unknowns | Commission before launch |
@@ -86,7 +86,7 @@ Priority targets:
 
 The platform is a beta-quality local implementation. It has meaningful
 application-level controls, enforced row-level security behind a non-owner
-runtime role, and automated negative tests, but it lacks managed antivirus, a
-phishing-resistant passkey step-up assertion, an external security review, and production secret
+runtime role, and automated negative tests, but it lacks managed antivirus, an
+action-bound step-up grant, an external security review, and production secret
 management. Public launch requires the acceptance checklist to be satisfied with
 evidence, not assurances.

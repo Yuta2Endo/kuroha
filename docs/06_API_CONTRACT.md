@@ -199,7 +199,17 @@ eight-digit authenticator (TOTP) code, and creates a grant for
 session's grant, is idempotent, and writes `auth.step_up_revoked` when a grant
 existed. The code path forwards the raw session cookie to Better Auth
 `POST /api/auth/two-factor/verify-totp`; the API never decrypts or stores the
-TOTP secret. When `REQUIRE_PLATFORM_STEP_UP=true`,
+TOTP secret. Passkey confirmation uses
+`POST /api/v1/auth/step-up/passkey/options` to create a one-time challenge bound
+to the session, then `POST /api/v1/auth/step-up/passkey/verify` with
+`{response}`. The API verifies the assertion with `@simplewebauthn/server`
+against the credential owned by the authenticated user, requires user
+verification, and updates the signature counter. The challenge expires after five
+minutes and is consumed even when verification fails. Errors: 400
+`STEP_UP_PASSKEY_UNAVAILABLE` when the account has no passkey, 400
+`STEP_UP_PASSKEY_CHALLENGE_INVALID` when the challenge is missing or expired, and
+401 `STEP_UP_PASSKEY_INVALID` for an unknown credential or invalid assertion.
+When `REQUIRE_PLATFORM_STEP_UP=true`,
 non-GET platform routes return 403 `STEP_UP_REQUIRED` without an active grant.
 When `REQUIRE_WIKI_STEP_UP=true`, the same applies to privileged Wiki mutations
 (settings, membership, domains, lifecycle, page review/publish, media,

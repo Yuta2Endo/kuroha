@@ -41,12 +41,14 @@
 | `PORT` | no | `3001` | Positive integer |
 | `WEB_ORIGIN` | no | `http://localhost:3000` | CORS origin; also the primary trusted origin |
 | `AUTH_INTERNAL_URL` | no | `http://localhost:3000/api/auth` | Must be reachable from the API |
+| `PASSKEY_RP_ID` | no | hostname of `WEB_ORIGIN` | WebAuthn RP ID; must match the web app's `PASSKEY_RP_ID` |
+| `PASSKEY_ORIGIN` | no | `WEB_ORIGIN` | Exact origin used to verify passkey assertions |
 | `DATABASE_URL` | yes | none | PostgreSQL connection string |
 | `MEDIA_STORAGE_DIR` | no | `var/media` | Must be a persistent, writable directory |
 | `METRICS_TOKEN` | production | unset | At least 16 characters; required when `NODE_ENV=production` |
 | `REQUIRE_PLATFORM_MFA` | production | `false` | Must be `true` in production |
 | `REQUIRE_WIKI_OWNER_MFA` | production | `false` | Must be `true` in production |
-| `REQUIRE_PLATFORM_STEP_UP` | production | `false` | Require a recent password-or-TOTP step-up for platform mutations; must be `true` in production |
+| `REQUIRE_PLATFORM_STEP_UP` | production | `false` | Require a recent password, TOTP, or passkey step-up for platform mutations; must be `true` in production |
 | `REQUIRE_WIKI_STEP_UP` | production | `false` | Require a recent step-up for privileged Wiki mutations; must be `true` in production |
 | `STEP_UP_TTL_SECONDS` | no | `600` | Step-up lifetime in seconds, 60–3600 |
 | `FEEDBACK_RETENTION_DAYS` | no | `180` | Used by `db:prune-feedback`; must be a positive integer |

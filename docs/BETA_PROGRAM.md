@@ -96,8 +96,8 @@ The beta gate is a human decision. Before the owner approves public launch:
 - [ ] Restore drill passes against the target environment, with approved RPO/RTO.
 - [x] MFA is available for platform staff and Wiki owners. TOTP and passkeys are
       implemented and enforced by production configuration; a step-up challenge
-      (password or authenticator code) guards privileged mutations, and a
-      passkey assertion for step-up remains a follow-up.
+      (password, authenticator code, or passkey assertion) guards privileged
+      mutations.
 - [x] PostgreSQL row-level security is enforced locally with a non-owner runtime
       role, forced policies, app-role suites, and a local restore drill. A
       production policy review and managed restore drill remain owner actions;
@@ -113,8 +113,8 @@ The beta gate is a human decision. Before the owner approves public launch:
 ## Known limitations to disclose to participants
 
 - MFA supports TOTP and passkeys. Privileged mutations require a recent step-up
-  using either the account password or a fresh authenticator code; a passkey
-  assertion for step-up is not available.
+  using the account password, a fresh authenticator code, or a passkey
+  assertion. The grant is session-wide, not bound to one action.
 - PostgreSQL row-level security is enforced locally: forced policies, a non-owner
   runtime role, and request/public/platform contexts. A production policy
   review and managed restore drill are still required.

@@ -68,7 +68,7 @@ API suite: 11 suites / 51 tests pass.
 ## Limitations
 
 - Password confirmation is re-authentication, not a fresh second factor. TOTP
-  confirmation was added on 2026-12-05; a passkey assertion is still future.
+  confirmation was added on 2026-12-05, and passkey assertion on the same day.
 - A grant is bound to one session and can be revoked for that session from
   account settings; otherwise it expires.
 - The TTL is a trade-off between convenience and exposure. Ten minutes is a

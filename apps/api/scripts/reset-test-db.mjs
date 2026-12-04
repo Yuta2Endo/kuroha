@@ -42,6 +42,8 @@ try {
       wiki_memberships,
       wiki_domains,
       wikis,
+      step_up_passkey_challenges,
+      step_up_grants,
       "rateLimit",
       "session",
       "account",

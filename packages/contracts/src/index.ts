@@ -25,6 +25,8 @@ export const apiEnvSchema = z
     PORT: z.coerce.number().int().positive().default(3001),
     WEB_ORIGIN: z.url().default('http://localhost:3000'),
     AUTH_INTERNAL_URL: z.url().default('http://localhost:3000/api/auth'),
+    PASSKEY_RP_ID: z.string().min(1).optional(),
+    PASSKEY_ORIGIN: z.url().optional(),
     DATABASE_URL: z.string().min(1),
     MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
     METRICS_TOKEN: z.string().min(16).optional(),

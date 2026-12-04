@@ -125,8 +125,8 @@ is attached to the request for step-up but is not retained in the session cache.
   code on an attacker-controlled page can still re-elevate a stolen session.
 - The confirmation is not bound to the action being confirmed; a grant unlocks
   every privileged mutation for its TTL.
-- Passkey step-up is not implemented. A passkey-only account with no password and
-  no TOTP cannot step up.
+- Passkey step-up was added on 2026-12-05; a passkey-only account can now
+  confirm with its passkey. The grant is still session-wide, not action-bound.
 - TOTP availability is discovered lazily on the first code attempt; the status
   endpoint does not advertise whether the account has TOTP.
 - Grant revocation was added on 2026-12-05 for the current session; other

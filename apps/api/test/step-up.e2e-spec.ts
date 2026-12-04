@@ -76,7 +76,7 @@ describe('Step-up confirmation (e2e)', () => {
 
   beforeEach(async () => {
     await database.query(
-      `truncate table step_up_grants, platform_access_reviews, support_access_grants,
+      `truncate table step_up_passkey_challenges, step_up_grants, platform_access_reviews, support_access_grants,
        platform_staff, feature_flag_overrides, feature_flags, notifications,
        notification_preferences, moderation_actions, content_reports, discussion_posts,
        discussion_threads, wiki_community_settings, search_documents, media_assets,
@@ -123,6 +123,28 @@ describe('Step-up confirmation (e2e)', () => {
       `insert into account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
        values ($1, $2, 'credential', $3, $4, now(), now())`,
       [randomUUID(), user.id, user.id, passwordHash],
+    );
+  }
+
+  async function createPasskey(user: TestUser, credentialID: string): Promise<void> {
+    await database.query(
+      `insert into "passkey"
+         (id, name, "publicKey", "userId", "credentialID", "counter", "deviceType", "backedUp", transports)
+       values ($1, 'Test passkey', 'AAAA', $2, $3, 0, 'singleDevice', false, 'internal')`,
+      [randomUUID(), user.id, credentialID],
+    );
+  }
+
+  async function insertChallenge(
+    userId: string,
+    sessionId: string,
+    challenge: string,
+    expiresAt = "now() + interval '5 minutes'",
+  ): Promise<void> {
+    await database.query(
+      `insert into step_up_passkey_challenges (user_id, session_id, challenge, expires_at)
+       values ($1, $2, $3, ${expiresAt})`,
+      [userId, sessionId, challenge],
     );
   }
 
@@ -437,6 +459,100 @@ describe('Step-up confirmation (e2e)', () => {
       .expect(400);
     expect(response.body.error.code).toBe('STEP_UP_UNAVAILABLE');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reports when no passkey is registered', async () => {
+    const user = await createUser();
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/options')
+      .set(as(user))
+      .expect(400);
+    expect(response.body.error.code).toBe('STEP_UP_PASSKEY_UNAVAILABLE');
+  });
+
+  it('returns authentication options bound to the session and a registered passkey', async () => {
+    const user = await createUser();
+    await createPasskey(user, 'test-credential');
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/options')
+      .set(asSession(user, 'passkey-session'))
+      .expect(200);
+
+    expect(response.body.rpId).toBe('localhost');
+    expect(response.body.userVerification).toBe('required');
+    expect(response.body.allowCredentials).toEqual([
+      expect.objectContaining({ id: 'test-credential', type: 'public-key' }),
+    ]);
+    expect(typeof response.body.challenge).toBe('string');
+
+    const stored = await database.query<{ challenge: string }>(
+      `select challenge
+         from step_up_passkey_challenges
+        where user_id = $1 and session_id = 'passkey-session'`,
+      [user.id],
+    );
+    expect(stored.rows[0]?.challenge).toBe(response.body.challenge);
+  });
+
+  it('rejects passkey verification without an unexpired challenge', async () => {
+    const user = await createUser();
+    await createPasskey(user, 'test-credential');
+
+    const missing = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/verify')
+      .set(as(user))
+      .send({ response: { id: 'test-credential' } })
+      .expect(400);
+    expect(missing.body.error.code).toBe('STEP_UP_PASSKEY_CHALLENGE_INVALID');
+
+    await insertChallenge(
+      user.id,
+      `test-session-${user.id}`,
+      'expired',
+      "now() - interval '1 second'",
+    );
+    const expired = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/verify')
+      .set(as(user))
+      .send({ response: { id: 'test-credential' } })
+      .expect(400);
+    expect(expired.body.error.code).toBe('STEP_UP_PASSKEY_CHALLENGE_INVALID');
+  });
+
+  it('rejects a malformed passkey assertion and consumes the challenge', async () => {
+    const user = await createUser();
+    await createPasskey(user, 'test-credential');
+    await insertChallenge(user.id, `test-session-${user.id}`, 'test-challenge');
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/verify')
+      .set(as(user))
+      .send({ response: {} })
+      .expect(401);
+    expect(response.body.error.code).toBe('STEP_UP_PASSKEY_INVALID');
+
+    const remaining = await database.query<{ count: string }>(
+      'select count(*)::text as count from step_up_passkey_challenges where user_id = $1',
+      [user.id],
+    );
+    expect(remaining.rows[0]?.count).toBe('0');
+    expect(await stepUpAuditCount(user.id, 'auth.step_up')).toBe(0);
+  });
+
+  it('rejects a passkey registered to another account', async () => {
+    const user = await createUser();
+    const other = await createUser();
+    await createPasskey(other, 'other-credential');
+    await insertChallenge(user.id, `test-session-${user.id}`, 'test-challenge');
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/verify')
+      .set(as(user))
+      .send({ response: { id: 'other-credential' } })
+      .expect(401);
+    expect(response.body.error.code).toBe('STEP_UP_PASSKEY_INVALID');
   });
 
   it('requires exactly one confirmation method', async () => {

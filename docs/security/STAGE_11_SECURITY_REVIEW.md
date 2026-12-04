@@ -120,8 +120,8 @@ server-side:
 - production configuration refuses to start unless both flags are `true`.
 
 Covered by `apps/api/test/mfa.e2e-spec.ts`. Passkeys are implemented as a second
-authentication method, and a step-up challenge using the password or a fresh
-TOTP code now gates privileged mutations (see F12). Starting MFA enrolment,
+authentication method, and a step-up challenge using the password, a fresh TOTP
+code, or a passkey assertion now gates privileged mutations (see F12). Starting MFA enrolment,
 enabling MFA after TOTP verification, disabling MFA, regenerating backup codes,
 and adding or removing a passkey now write hash-chained `auth.*` audit events.
 The audit write is best-effort and does not expose passwords, codes, secrets, or
@@ -150,19 +150,24 @@ stored in `step_up_grants`, scoped to one session, expires after
 `STEP_UP_TTL_SECONDS` (default 600 seconds), and is recorded as `auth.step_up` in
 the audit trail, including which method was used.
 
-Confirmation accepts exactly one of the account password or a fresh TOTP code.
-The password path verifies the argon2id hash with the same parameters as
-sign-in. The TOTP path forwards the raw session cookie to Better Auth's
-`/two-factor/verify-totp` endpoint, so the API does not decrypt or store a second
-copy of the TOTP secret. Both paths rate limit attempts to 10 per 15 minutes and
-never log the password or code. An active grant can be revoked for the current
-session; the revocation is audited as `auth.step_up_revoked`. Covered by
-`apps/api/test/step-up.e2e-spec.ts`.
+Confirmation accepts exactly one of the account password, a fresh TOTP code, or a
+passkey assertion. The password path verifies the argon2id hash with the same
+parameters as sign-in. The TOTP path forwards the raw session cookie to Better
+Auth's `/two-factor/verify-totp` endpoint, so the API does not decrypt or store a
+second copy of the TOTP secret. The passkey path generates a one-time challenge
+per session, verifies the assertion in the API with `@simplewebauthn/server`
+against the credential owned by the authenticated user, requires user
+verification, and updates the signature counter. All paths rate limit attempts
+to 10 per 15 minutes and never log the password, code, or assertion. An active
+grant can be revoked for the current session; the revocation is audited as
+`auth.step_up_revoked`. Covered by `apps/api/test/step-up.e2e-spec.ts` and the
+passkey step-up flow in `apps/web/e2e/passkey.spec.ts`.
 
-Residual: TOTP is a fresh second factor but not a phishing-resistant assertion
-and is not bound to the specific mutation; passkey step-up is not implemented;
-revocation is per session and does not lock other sessions; the TTL is a local
-default, not an approved policy.
+Residual: TOTP is a fresh second factor but not a phishing-resistant assertion.
+Passkey confirmation is phishing-resistant and origin-bound, but the resulting
+grant is session-wide and not bound to the specific mutation; revocation is per
+session and does not lock other sessions; the TTL is a local default, not an
+approved policy.
 
 ### F9. Feedback had no retention path - implemented, schedule pending
 
@@ -204,7 +209,7 @@ managed database and real data remains an owner action.
 
 | Risk | Status | Required before production |
 |---|---|---|
-| No MFA for platform staff and Wiki owners | fixed locally | TOTP, passkeys, and a password-or-TOTP step-up challenge implemented; production must enable both step-up flags |
+| No MFA for platform staff and Wiki owners | fixed locally | TOTP, passkeys, and a password-or-TOTP-or-passkey step-up challenge implemented; production must enable both step-up flags |
 | No enforced PostgreSQL row-level security | fixed locally | Forced RLS, non-owner runtime, and app-role suites pass; review policies against the managed database before launch |
 | No media antivirus or object storage | open | Scan uploads; move media to versioned object storage |
 | CSP inline styles; enforcement unverified in staging | accepted for beta | Verify nonce CSP in a staging browser and collect reports |

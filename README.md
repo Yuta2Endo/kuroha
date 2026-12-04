@@ -42,8 +42,8 @@ production CSP with a derived API origin, performance indexes, an internal
 security review, and updated beta-readiness documentation. The first
 production-blocker closure round added TOTP two-factor authentication, passkey
 registration and sign-in, server-side MFA enforcement for platform staff and
-privileged Wiki actions, a password step-up challenge for privileged mutations,
-a nonce-based
+privileged Wiki actions, a password, TOTP, or passkey step-up challenge for
+privileged mutations, a nonce-based
 production CSP, feedback retention tooling, Prometheus alert rules, audit-chain
 CI verification, and enforced PostgreSQL RLS with request, public, and scoped
 platform contexts behind a non-owner runtime role. A multi-target Dockerfile and a local
@@ -77,7 +77,7 @@ blockers; public launch is not approved.
 | Operations | Reproducible load tests, capacity report, incident runbooks, feedback retention pruning, and release-readiness checklist |
 | Beta feedback | Authenticated `/feedback` intake with categories and page paths, rate limiting, and a permissioned platform triage queue with audited status changes |
 | Request security | Origin allowlist for unsafe API methods, `SameSite=Lax` session cookies, Helmet headers, and an enforcing nonce-based production CSP |
-| Authentication hardening | TOTP enrolment with backup codes, passkey registration and sign-in, server-side MFA enforcement, and a password step-up challenge for privileged mutations |
+| Authentication hardening | TOTP enrolment with backup codes, passkey registration and sign-in, server-side MFA enforcement, and a password, TOTP, or passkey step-up challenge for privileged mutations |
 | Beta program | Named-cohort plan, triage priorities, disclosed limitations, and public-launch exit criteria |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
@@ -473,7 +473,7 @@ These are mandatory before any multi-tenant production surface.
 - Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
 - Enterprise operations: structured logs and metrics, readiness, backup/restore drills, load tests, incident runbooks, and release readiness (Stage 10; see ADR 0011)
 - Beta operations: Wiki creation form, feedback intake and triage, origin-checked unsafe requests, enforcing nonce CSP, performance indexes, and security review (Stage 11; see ADR 0012)
-- Production hardening: TOTP MFA enforcement, passkeys, password step-up, feedback retention, alert rules, audit-chain verification, enforced RLS with a non-owner runtime role, and external blocker register (Stage 11 follow-up; see ADR 0013)
+- Production hardening: TOTP MFA enforcement, passkeys, password/TOTP/passkey step-up, feedback retention, alert rules, audit-chain verification, enforced RLS with a non-owner runtime role, and external blocker register (Stage 11 follow-up; see ADR 0013)
 
 ## Documentation map
 
@@ -506,6 +506,7 @@ These are mandatory before any multi-tenant production surface.
 | `docs/reports/STAGE_11_DEPLOYMENT_SMOKE.md` | Container image build and local staging smoke evidence |
 | `docs/reports/STAGE_11_PASSKEYS.md` | Passkey implementation and verification evidence |
 | `docs/reports/STAGE_11_STEP_UP.md` | Password step-up challenge and verification evidence |
+| `docs/reports/STAGE_11_STEP_UP_PASSKEY.md` | Passkey assertion step-up and verification evidence |
 | `docs/handover/README.md` | Production handover package index for an external team |
 | `docs/handover/ARCHITECTURE.md` | Runtime topology, request flows, and failure modes |
 | `docs/handover/ENVIRONMENTS.md` | Proposed staging/production topology, DNS, TLS, and network rules |
