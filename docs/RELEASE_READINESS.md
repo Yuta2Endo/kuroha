@@ -42,6 +42,11 @@ before a production release. A checked local item is not a production guarantee.
       the WebAuthn RP ID and origin are configurable.
 - [x] A separate step-up challenge re-confirms the account password before
       privileged platform and Wiki mutations.
+- [x] API session validation is cached in memory per process for 30 seconds and
+      checks the shared session table for revocation before reuse; a validated
+      session may serve for up to 300 seconds while the web auth service is
+      unavailable. Multi-instance cache coherence and revocation timing still
+      need staged-environment tests.
 - [x] PostgreSQL row-level security as defense in depth. Forced policies, request,
       public, and scoped platform contexts, and a non-owner runtime role are
       enforced locally and exercised by the full app-role suites. The production

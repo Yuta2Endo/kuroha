@@ -30,7 +30,7 @@
 | PostgreSQL RLS needs production review | A wrongly permissive policy could leak data | Local enforcement, a non-owner runtime role, app-role suites, and a restore drill pass; review policies against the managed database and real data before launch |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
 | Step-up is password-only | A stolen session plus a known password can re-elevate | Accept TOTP or passkey assertions for step-up and require phishing-resistant factors |
-| Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Cache or token strategy with revocation tests |
+| Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Local API cache bounds the hop (30s TTL, 300s outage grace) and checks the shared session table before serving a cached entry; production still needs multi-instance coherence testing |
 | No production secret manager | Secret sprawl and slow rotation | Adopt the platform secret manager and rotation runbook |
 | No independent pentest | Unknown unknowns | Commission before launch |
 | CSP allows inline styles | Weaker style injection defence | Move to hashed/nonced styles if feasible |

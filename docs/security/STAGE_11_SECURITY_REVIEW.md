@@ -201,7 +201,7 @@ managed database and real data remains an owner action.
 | Origin check is not a CSRF token | accepted for beta | Evaluate double-submit or signed token if cookie scope widens |
 | No independent penetration test | open | Commission a review before public launch |
 | No feedback retention policy | open | Define retention and deletion before public launch |
-| Session validation calls the web auth service per request | accepted | Add a caching or token strategy with revocation tests |
+| Session validation calls the web auth service per request | mitigated locally | A bounded per-process cache (30s TTL, 300s outage grace) avoids the hop and checks the shared `"session"` table before reuse; test multi-instance cache coherence and revocation timing in a deployed environment |
 
 ## 6. Reproduce the checks
 

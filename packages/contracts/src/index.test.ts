@@ -38,6 +38,9 @@ describe('apiEnvSchema', () => {
       REQUIRE_PLATFORM_STEP_UP: false,
       REQUIRE_WIKI_STEP_UP: false,
       STEP_UP_TTL_SECONDS: 600,
+      AUTH_SESSION_CACHE_TTL_SECONDS: 30,
+      AUTH_SESSION_STALE_GRACE_SECONDS: 300,
+      AUTH_SESSION_CACHE_MAX_ENTRIES: 2000,
     });
   });
 

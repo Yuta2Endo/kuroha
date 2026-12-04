@@ -45,6 +45,9 @@ export const apiEnvSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    AUTH_SESSION_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(300).default(30),
+    AUTH_SESSION_STALE_GRACE_SECONDS: z.coerce.number().int().min(0).max(900).default(300),
+    AUTH_SESSION_CACHE_MAX_ENTRIES: z.coerce.number().int().min(100).max(10_000).default(2000),
     STEP_UP_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   })
   .superRefine((env, context) => {
