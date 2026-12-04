@@ -151,6 +151,12 @@ Two-factor authentication is TOTP with backup codes. Enrolment, verification, an
 disablement use the Better Auth endpoints under `/api/auth/two-factor/*`; the web
 account page wraps them. The API does not expose its own MFA enrolment routes.
 
+Passkeys use the Better Auth plugin endpoints under `/api/auth/passkey/*`
+(list, register, delete, authenticate). The browser origin and RP ID default to
+`NEXT_PUBLIC_APP_URL` and can be pinned with `PASSKEY_RP_ID` and
+`PASSKEY_ORIGIN`. Passkey sign-in creates a normal session; it does not bypass
+the MFA-required checks below.
+
 When `REQUIRE_PLATFORM_MFA=true`, platform routes return 403
 `PLATFORM_MFA_REQUIRED` for an active platform staff member whose account has not
 enabled two-factor authentication. When `REQUIRE_WIKI_OWNER_MFA=true`, privileged

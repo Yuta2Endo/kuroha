@@ -73,8 +73,10 @@ launch readiness. Record the choice, date, and owner in the table at the end.
 
 ## D11. Passkeys and step-up
 
-- Decision: whether WebAuthn is required for launch or can follow with a
-  compensating control.
+- Decision: whether passkeys are required for privileged accounts and whether a
+  separate step-up challenge is needed before launch.
+- Status: passkeys are implemented locally for registration and passwordless
+  sign-in. A standalone step-up challenge is not implemented.
 - Impact: phishing resistance for privileged accounts.
 
 ## D12. RLS rollout

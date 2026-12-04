@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { hash, verify } from '@node-rs/argon2';
+import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { genericOAuth, twoFactor } from 'better-auth/plugins';
 import { Pool } from 'pg';
@@ -20,6 +21,12 @@ if (!secret || secret.length < 32) {
 const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000';
 const appURL = process.env.NEXT_PUBLIC_APP_URL ?? baseURL;
 const cookieDomain = process.env.COOKIE_DOMAIN;
+
+// WebAuthn binds credentials to a registrable domain (the RP ID) and to the
+// exact origin used by the browser. Both default to the public app URL and can
+// be overridden for custom domains or a separate frontend origin.
+const passkeyRpId = process.env.PASSKEY_RP_ID ?? new URL(appURL).hostname;
+const passkeyOrigin = (process.env.PASSKEY_ORIGIN ?? appURL).replace(/\/$/, '');
 
 const trustedOrigins = Array.from(
   new Set(
@@ -45,6 +52,11 @@ const resetLimit = positiveLimit(process.env.AUTH_RESET_RATE_LIMIT_MAX, 5);
 const generalLimit = positiveLimit(process.env.AUTH_GENERAL_RATE_LIMIT_MAX, 100);
 
 const plugins = [
+  passkey({
+    rpID: passkeyRpId,
+    rpName: 'KUROHA',
+    origin: passkeyOrigin,
+  }),
   twoFactor({ issuer: 'KUROHA' }),
   ...(oidcClientId && oidcClientSecret && oidcDiscoveryUrl
     ? [

@@ -34,7 +34,9 @@ before a production release. A checked local item is not a production guarantee.
       `platform:feedback_manage`.
 - [x] TOTP two-factor authentication is available to every account and enforced
       server-side for platform staff and privileged Wiki actions.
-- [ ] Passkeys and a separate step-up challenge for sensitive actions.
+- [x] Passkeys can be registered, removed, and used for passwordless sign-in;
+      the WebAuthn RP ID and origin are configurable.
+- [ ] A separate step-up challenge for individual sensitive actions.
 - [ ] PostgreSQL row-level security as defense in depth (design only, see
       `docs/security/RLS_DESIGN.md`).
 - [ ] Production secret manager and rotation procedure.
@@ -90,7 +92,7 @@ before a production release. A checked local item is not a production guarantee.
 5. Staging deployment, paging, and on-call ownership.
 6. Independent security review and manual accessibility audit.
 7. Owner-approved feedback retention schedule and a deployed prune job.
-8. Passkeys/step-up, production secret manager, and CSP report collection.
+8. Step-up challenge, production secret manager, and CSP report collection.
 
 Infrastructure and third-party blockers are tracked with acceptance evidence in
 `docs/operations/EXTERNAL_BLOCKERS.md`.

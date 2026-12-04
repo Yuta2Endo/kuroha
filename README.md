@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. Multi-target container images and a local staging compose topology are included; no real environment is deployed. RLS is designed but not enabled. Public launch is not approved. Not deployed.
+**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, passkey registration and sign-in, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. Multi-target container images and a local staging compose topology are included; no real environment is deployed. RLS is designed but not enabled. Public launch is not approved. Not deployed.
 
 ## Current implementation status
 
@@ -40,8 +40,9 @@ stabilization work: a working `/create` flow, `/feedback` intake with a
 permissioned platform triage queue, unsafe-request origin checks, an enforcing
 production CSP with a derived API origin, performance indexes, an internal
 security review, and updated beta-readiness documentation. The first
-production-blocker closure round added TOTP two-factor authentication, server-side
-MFA enforcement for platform staff and privileged Wiki actions, a nonce-based
+production-blocker closure round added TOTP two-factor authentication, passkey
+registration and sign-in, server-side MFA enforcement for platform staff and
+privileged Wiki actions, a nonce-based
 production CSP, feedback retention tooling, Prometheus alert rules, audit-chain
 CI verification, and an RLS design. A multi-target Dockerfile and a local
 staging compose topology now build the same web, API, and worker artefacts
@@ -74,7 +75,7 @@ blockers; public launch is not approved.
 | Operations | Reproducible load tests, capacity report, incident runbooks, feedback retention pruning, and release-readiness checklist |
 | Beta feedback | Authenticated `/feedback` intake with categories and page paths, rate limiting, and a permissioned platform triage queue with audited status changes |
 | Request security | Origin allowlist for unsafe API methods, `SameSite=Lax` session cookies, Helmet headers, and an enforcing nonce-based production CSP |
-| Two-factor authentication | TOTP enrolment with backup codes, login verification, and server-side enforcement for platform staff and privileged Wiki actions |
+| Two-factor authentication | TOTP enrolment with backup codes, passkey registration and sign-in, and server-side MFA enforcement for platform staff and privileged Wiki actions |
 | Beta program | Named-cohort plan, triage priorities, disclosed limitations, and public-launch exit criteria |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
@@ -288,7 +289,7 @@ Verified locally on 2026-12-04:
   command).
 - `pnpm build` - Next.js production build succeeds with 46 routes; API and
   worker compile.
-- `pnpm test:e2e` - 39 passed, 1 intentionally skipped (desktop run of the
+- `pnpm test:e2e` - 41 passed, 1 intentionally skipped (desktop run of the
   mobile-menu test). The flows cover registration, verification, login, profile
   update, session listing, API session introspection, Wiki creation from the
   form and read-back, two independent Wiki themes, theme settings, local
@@ -296,7 +297,8 @@ Verified locally on 2026-12-04:
   creation, publishing, public reading, editing, republishing, revision
   comparison, global and Wiki search, image upload, media rendering, talk
   threads, replies, moderation queue loading, notification centre, beta feedback
-  submission, beta-page axe checks, platform denial, and axe checks.
+  submission, beta-page axe checks, platform denial, passkey registration and
+  passwordless sign-in, and axe checks.
 - `pnpm --filter @kuroha/api db:drill` - restored migrations, Wiki, and user
   counts match the source; audit chain valid.
 - `pnpm load:test` - the Stage 11 local run passed the configured error and p95
@@ -408,6 +410,9 @@ Stages 01-11 include:
 - TOTP two-factor authentication can be enabled from the account page, and
   `REQUIRE_PLATFORM_MFA` / `REQUIRE_WIKI_OWNER_MFA` reject privileged actions
   with `PLATFORM_MFA_REQUIRED` / `WIKI_MFA_REQUIRED` until it is enabled.
+- Passkeys can be registered and removed from the account page and used for
+  passwordless sign-in. WebAuthn RP ID and origin default to the public app URL
+  and can be set with `PASSKEY_RP_ID` / `PASSKEY_ORIGIN`.
 - The production CSP uses a per-request nonce and `strict-dynamic`, derives
   `connect-src` from the configured API origin, and forbids `unsafe-eval`.
 - Resolved and dismissed beta feedback can be pruned after the configured
@@ -424,7 +429,7 @@ Stages 01-11 include:
 - Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on key portal and
   auth routes. This is a baseline, not a complete manual accessibility audit.
 
-Not implemented yet: PostgreSQL RLS (design only), passkeys and a separate
+Not implemented yet: PostgreSQL RLS (design only), a separate
 step-up challenge, a live provider-tested OIDC deployment, a verified production
 Resend sender, automated TLS issuance, Wiki invitations, Wiki deletion/retention,
 object storage/CDN media delivery, production antivirus, outbox/worker search
@@ -457,7 +462,7 @@ These are mandatory before any multi-tenant production surface.
 - Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
 - Enterprise operations: structured logs and metrics, readiness, backup/restore drills, load tests, incident runbooks, and release readiness (Stage 10; see ADR 0011)
 - Beta operations: Wiki creation form, feedback intake and triage, origin-checked unsafe requests, enforcing nonce CSP, performance indexes, and security review (Stage 11; see ADR 0012)
-- Production hardening: TOTP MFA enforcement, feedback retention, alert rules, audit-chain verification, RLS design, and external blocker register (Stage 11 follow-up; see ADR 0013)
+- Production hardening: TOTP MFA enforcement, passkeys, feedback retention, alert rules, audit-chain verification, RLS design, and external blocker register (Stage 11 follow-up; see ADR 0013)
 
 ## Documentation map
 
@@ -484,6 +489,7 @@ These are mandatory before any multi-tenant production surface.
 | `docs/operations/EXTERNAL_BLOCKERS.md` | Owner-action blockers with acceptance evidence |
 | `docs/reports/STAGE_11_BLOCKER_CLOSURE.md` | First production-blocker closure round and remaining gaps |
 | `docs/reports/STAGE_11_DEPLOYMENT_SMOKE.md` | Container image build and local staging smoke evidence |
+| `docs/reports/STAGE_11_PASSKEYS.md` | Passkey implementation and verification evidence |
 | `docs/handover/README.md` | Production handover package index for an external team |
 | `docs/handover/ARCHITECTURE.md` | Runtime topology, request flows, and failure modes |
 | `docs/handover/ENVIRONMENTS.md` | Proposed staging/production topology, DNS, TLS, and network rules |

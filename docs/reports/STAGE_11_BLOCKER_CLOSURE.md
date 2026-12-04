@@ -99,8 +99,7 @@ verified in a staging deployment.
 5. Staging deployment, dashboards, paging, and on-call ownership.
 6. Independent security review and manual assistive-technology audit.
 7. Owner-approved feedback retention schedule and a deployed prune job.
-8. Passkeys, a separate step-up challenge, production secret manager, and CSP
-   report collection.
+8. Step-up challenge, production secret manager, and CSP report collection. Passkeys are implemented locally.
 
 These require infrastructure, third-party services, or owner approval and are
 not simulated. Public launch is still not approved. Stage 12 has not started.

@@ -94,9 +94,9 @@ The beta gate is a human decision. Before the owner approves public launch:
 - [ ] Registration, verification, sign-in, recovery, create, publish, read, and
       moderation complete on the target environment.
 - [ ] Restore drill passes against the target environment, with approved RPO/RTO.
-- [x] MFA and step-up are available for platform staff and Wiki owners. TOTP is
-      implemented and enforced by production configuration; passkeys and
-      platform step-up challenges remain follow-ups.
+- [x] MFA is available for platform staff and Wiki owners. TOTP and passkeys are
+      implemented and enforced by production configuration; a separate step-up
+      challenge remains a follow-up.
 - [ ] PostgreSQL row-level security is enabled or the owner accepts the residual
       risk in writing.
 - [ ] Managed backups, object storage, and media scanning are operating.
@@ -109,7 +109,7 @@ The beta gate is a human decision. Before the owner approves public launch:
 
 ## Known limitations to disclose to participants
 
-- MFA is TOTP only; passkeys and a separate step-up challenge are not available.
+- MFA supports TOTP and passkeys; a separate step-up challenge is not available.
 - No PostgreSQL row-level security; isolation is application-enforced.
 - Media is stored on the local filesystem, without antivirus scanning.
 - Search indexing is synchronous with publish; a worker-based index is not built.

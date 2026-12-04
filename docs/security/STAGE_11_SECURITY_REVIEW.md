@@ -116,8 +116,23 @@ server-side:
   `REQUIRE_WIKI_OWNER_MFA=true`;
 - production configuration refuses to start unless both flags are `true`.
 
-Covered by `apps/api/test/mfa.e2e-spec.ts`. Passkeys and a separate step-up
-challenge remain follow-ups.
+Covered by `apps/api/test/mfa.e2e-spec.ts`. Passkeys are implemented as a second
+authentication method; a separate step-up challenge remains a follow-up.
+
+### F11. Passkeys were unavailable - implemented
+
+WebAuthn passkeys are provided by `@better-auth/passkey` 1.7.29 (first-party
+Better Auth plugin, added as a direct web dependency). Users can register,
+list, and remove passkeys from the account page and sign in without a password.
+Credentials are stored in the `passkey` table with a cascade delete from the
+user. The RP ID and origin default to `NEXT_PUBLIC_APP_URL` and can be pinned
+with `PASSKEY_RP_ID` and `PASSKEY_ORIGIN` so a credential is never accepted for a
+different registrable domain.
+
+Verified in `apps/web/e2e/passkey.spec.ts` with a Chromium CDP virtual
+authenticator: registration, listing, sign-out, and passwordless sign-in.
+Residual: no attestation policy, no passkey-only account recovery policy, and no
+hardware-authenticator test.
 
 ### F9. Feedback had no retention path - implemented, schedule pending
 
@@ -158,7 +173,7 @@ stays open.
 
 | Risk | Status | Required before production |
 |---|---|---|
-| No MFA for platform staff and Wiki owners | fixed locally | TOTP and server-side enforcement implemented; passkeys/step-up challenges remain |
+| No MFA for platform staff and Wiki owners | fixed locally | TOTP and passkeys implemented; a separate step-up challenge remains |
 | No PostgreSQL row-level security | open | Execute the staged RLS plan in `docs/security/RLS_DESIGN.md` |
 | No media antivirus or object storage | open | Scan uploads; move media to versioned object storage |
 | CSP inline styles; enforcement unverified in staging | accepted for beta | Verify nonce CSP in a staging browser and collect reports |

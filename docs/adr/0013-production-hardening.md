@@ -35,8 +35,20 @@ The check runs after authorization so it cannot be used to probe role existence.
 Editor and member work is not blocked; the requirement targets the roles that can
 change a Wiki's security posture.
 
-Residual: passkeys/WebAuthn, recovery-code regeneration UI, and step-up for
+Residual: recovery-code regeneration UI and a standalone step-up challenge for
 platform sessions shorter than the session lifetime are not implemented.
+
+### Passkeys through Better Auth
+
+The `@better-auth/passkey` plugin (version-matched to Better Auth 1.7.29) adds
+WebAuthn registration, listing, removal, and passwordless sign-in. The schema is
+migration `014_passkey.sql`. RP ID and origin default to the public app URL and
+can be pinned with `PASSKEY_RP_ID` and `PASSKEY_ORIGIN`, which prevents a
+credential from being accepted for a different registrable domain.
+
+Passkeys complement TOTP; they do not replace the server-side MFA enforcement
+for platform and Wiki administration. A passkey-only account still needs a
+step-up design before it can be treated as equivalent to a fresh TOTP check.
 
 ### Nonce-based Content Security Policy
 
@@ -90,7 +102,7 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Add passkeys and a step-up challenge for sensitive platform actions.
+- Add a step-up challenge for sensitive platform actions.
 - Add CSP report collection and a staging verification checklist.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.

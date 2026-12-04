@@ -115,6 +115,49 @@ export async function disableTwoFactor(password: string) {
   return result.data;
 }
 
+export type PasskeySummary = {
+  id: string;
+  name?: string | null;
+  createdAt: string | Date;
+  deviceType?: string | null;
+  backedUp?: boolean | null;
+  aaguid?: string | null;
+};
+
+export async function listPasskeys(): Promise<PasskeySummary[]> {
+  const result = await authClient.passkey.listUserPasskeys();
+  if (result.error) {
+    raise(result.error);
+  }
+  return (result.data as PasskeySummary[] | null) ?? [];
+}
+
+export async function addPasskey(name: string) {
+  const result = await authClient.passkey.addPasskey({ name });
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+  return result.data;
+}
+
+export async function deletePasskey(id: string): Promise<void> {
+  const result = await authClient.passkey.deletePasskey({ id });
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+}
+
+export async function signInWithPasskey() {
+  const result = await authClient.signIn.passkey();
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+  return result.data;
+}
+
 export async function signInWithOidc(provider: string) {
   const result = await authClient.signIn.social({ provider, callbackURL: '/account' });
   if (result.error) {

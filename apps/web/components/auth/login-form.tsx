@@ -6,7 +6,13 @@ import { useState, type FormEvent } from 'react';
 
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
-import { AuthApiError, signIn, signInWithOidc, verifyTwoFactorCode } from '@/lib/auth-api';
+import {
+  AuthApiError,
+  signIn,
+  signInWithOidc,
+  signInWithPasskey,
+  verifyTwoFactorCode,
+} from '@/lib/auth-api';
 import { useHydrated } from '@/lib/use-hydrated';
 
 export function LoginForm({ verified = false }: { verified?: boolean }) {
@@ -17,6 +23,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [oidcPending, setOidcPending] = useState(false);
+  const [passkeyPending, setPasskeyPending] = useState(false);
   const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [code, setCode] = useState('');
   const oidcEnabled = process.env.NEXT_PUBLIC_OIDC_ENABLED === 'true';
@@ -60,6 +67,24 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
         caught instanceof AuthApiError ? caught.message : 'Single sign-on could not be started.',
       );
       setOidcPending(false);
+    }
+  }
+
+  async function handlePasskey() {
+    setError(null);
+    setPasskeyPending(true);
+    try {
+      await signInWithPasskey();
+      router.push('/account');
+      router.refresh();
+    } catch (caught) {
+      setError(
+        caught instanceof AuthApiError
+          ? caught.message
+          : 'Passkey sign-in was cancelled or failed. You can still use your password.',
+      );
+    } finally {
+      setPasskeyPending(false);
     }
   }
 
@@ -132,6 +157,21 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
             </Button>
           ) : null}
         </form>
+
+        {!twoFactorRequired ? (
+          <div className="mt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              isLoading={passkeyPending}
+              disabled={!hydrated}
+              onClick={() => void handlePasskey()}
+              className="w-full"
+            >
+              Sign in with a passkey
+            </Button>
+          </div>
+        ) : null}
 
         {oidcEnabled && !twoFactorRequired ? (
           <div className="mt-4">

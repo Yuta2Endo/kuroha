@@ -28,6 +28,8 @@
 | `OIDC_DISCOVERY_URL` | no | unset | Must be HTTPS in shared environments |
 | `COOKIE_DOMAIN` | no | unset | e.g. `.kuroha.org`; enables cross-subdomain sessions |
 | `TRUSTED_ORIGINS` | no | unset | Comma-separated extra origins allowed by Better Auth |
+| `PASSKEY_RP_ID` | no | hostname of `NEXT_PUBLIC_APP_URL` | WebAuthn RP ID; must be the registrable domain |
+| `PASSKEY_ORIGIN` | no | `NEXT_PUBLIC_APP_URL` | Exact browser origin allowed for WebAuthn |
 
 `NEXT_PUBLIC_*` values are public. Never put a secret behind that prefix.
 

@@ -29,7 +29,7 @@
 |---|---|---|
 | PostgreSQL RLS not enabled | A missed `wiki_id` predicate could leak data | Implement the staged plan in `docs/security/RLS_DESIGN.md`; use a non-owner role |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
-| No passkeys or standalone step-up | Phishing-resistant login unavailable | Add WebAuthn and re-authentication for sensitive actions |
+| No standalone step-up challenge | A stolen session can perform sensitive actions | Add re-authentication for sensitive actions and short elevated sessions |
 | Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Cache or token strategy with revocation tests |
 | No production secret manager | Secret sprawl and slow rotation | Adopt the platform secret manager and rotation runbook |
 | No independent pentest | Unknown unknowns | Commission before launch |
@@ -85,6 +85,6 @@ Priority targets:
 
 The platform is a beta-quality local implementation. It has meaningful
 application-level controls and automated negative tests, but it lacks RLS,
-managed antivirus, passkeys, an external security review, and production secret
+managed antivirus, a step-up challenge, an external security review, and production secret
 management. Public launch requires the acceptance checklist to be satisfied with
 evidence, not assurances.

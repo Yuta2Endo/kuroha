@@ -40,7 +40,7 @@ export async function registerAndVerify(page: Page, email: string, displayName: 
 }
 
 export async function signIn(page: Page, email: string, password = PASSWORD) {
-  const submit = page.getByRole('button', { name: 'Sign in' });
+  const submit = page.getByRole('button', { name: 'Sign in', exact: true });
   await expect(submit).toBeEnabled();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
