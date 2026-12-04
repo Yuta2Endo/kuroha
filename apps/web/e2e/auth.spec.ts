@@ -176,6 +176,10 @@ test.describe('identity flows', () => {
     await registerAndVerify(page, email, 'Recovery Tester');
     await signIn(page, email, PASSWORD);
 
+    const sessionResponse = await page.request.get('http://localhost:3000/api/auth/get-session');
+    expect(sessionResponse.status()).toBe(200);
+    const session = (await sessionResponse.json()) as { user: { id: string } };
+
     await page.locator('#main-content').getByRole('button', { name: 'Sign out' }).click();
     await page.goto('/forgot-password');
     const send = page.getByRole('button', { name: 'Send recovery link' });
@@ -196,8 +200,38 @@ test.describe('identity flows', () => {
       page.getByText('Your password has been reset and existing sessions were revoked.'),
     ).toBeVisible();
 
+    const databaseUrl =
+      process.env.TEST_APP_DATABASE_URL ??
+      'postgresql://kuroha_app:kuroha_app_local_dev@localhost:5432/kuroha_test';
+    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+    const client = await pool.connect();
+
+    try {
+      await client.query('begin');
+      await client.query("select set_config('app.user_id', $1, true)", [session.user.id]);
+      await expect
+        .poll(async () => {
+          const result = await client.query<{ count: string }>(
+            `select count(*)::text as count
+               from audit_events
+              where actor_user_id = $1 and action = 'auth.password_reset'`,
+            [session.user.id],
+          );
+          return Number(result.rows[0]?.count ?? 0);
+        })
+        .toBe(1);
+    } finally {
+      await client.query('rollback').catch(() => undefined);
+      client.release();
+      await pool.end();
+    }
+
     await page.getByRole('link', { name: 'Sign in with the new password' }).click();
     await signIn(page, email, NEW_PASSWORD);
+
+    await page.goto('/account');
+    await expect(page.getByRole('heading', { name: 'Security activity' })).toBeVisible();
+    await expect(page.getByText('Password reset')).toBeVisible();
   });
 
   test('audits the start of MFA enrolment', async ({ page }) => {

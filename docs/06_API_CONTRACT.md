@@ -232,13 +232,15 @@ See `docs/reports/STAGE_11_STEP_UP.md` and
 `GET /api/v1/auth/security-events` returns the current account's authentication
 history as `{events:[{id,action,metadataRedacted,createdAt}],nextCursor}`,
 newest first. It requires a session, reads only rows where `actor_user_id` is the
-caller, and includes only `auth.*` actions (sign-ins, session ends, password
-changes, factor changes, and step-up events). `auth.session_ended` is
+caller, and includes only `auth.*` actions (password, passkey, and OIDC
+sign-ins; session ends; password changes and resets; factor changes; and step-up
+events). `auth.session_ended` is
 deliberately generic: it records that a session row was deleted, not whether that
 came from sign-out, revocation, password-reset cleanup, or expiry. The default
 page size is 25 and no page exceeds 100; pass the returned `nextCursor` as
 `?cursor=` to load older events. `?category=` filters by `all` (default),
-`sign-in`, `session`, `password`, `mfa`, `passkey`, or `step-up`; an unknown
+`sign-in`, `session`, `password`, `mfa`, `passkey`, or `step-up`; the `password`
+category includes both password changes and password resets. An unknown
 category fails validation with 400. An invalid cursor returns 400
 `SECURITY_EVENT_CURSOR_INVALID`. The endpoint does not expose other users' events
 or Wiki activity. See `docs/reports/STAGE_11_SECURITY_HISTORY.md` and

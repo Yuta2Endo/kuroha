@@ -84,9 +84,8 @@ authenticator signs in. These tests run on desktop and mobile Chromium.
   `docs/reports/STAGE_11_SESSION_AUDIT.md`.
 - Failed sign-in attempts are not audited. Recording them would require a
   separate, privacy-reviewed intake path and their own retention decision.
-- OIDC sign-in is not mapped. It uses provider-specific callback paths.
-- Password recovery (`/reset-password`) is not mapped because the request is not
-  authenticated and the audit actor would need a separate trusted lookup.
+- OIDC sign-in and password recovery are now audited; see
+  `docs/reports/STAGE_11_RECOVERY_AUDIT.md` for their remaining limits.
 - Events do not record IP address, user-agent, or geolocation.
 - Audit writes remain best-effort, not fail-closed.
 - High-volume accounts can push older events out of the newest-25 view.

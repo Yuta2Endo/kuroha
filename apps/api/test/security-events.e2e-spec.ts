@@ -180,6 +180,7 @@ describe('Account security history (e2e)', () => {
     await recordEvent(user.id, 'auth.signed_in', '2026-12-05T10:00:00.000Z');
     await recordEvent(user.id, 'auth.session_ended', '2026-12-05T10:01:00.000Z');
     await recordEvent(user.id, 'auth.password_changed', '2026-12-05T10:02:00.000Z');
+    await recordEvent(user.id, 'auth.password_reset', '2026-12-05T10:02:30.000Z');
     await recordEvent(user.id, 'auth.mfa_enabled', '2026-12-05T10:03:00.000Z');
     await recordEvent(user.id, 'auth.passkey_added', '2026-12-05T10:04:00.000Z');
     await recordEvent(user.id, 'auth.step_up', '2026-12-05T10:05:00.000Z');
@@ -188,7 +189,7 @@ describe('Account security history (e2e)', () => {
     const expectations: [string, string[]][] = [
       ['sign-in', ['auth.signed_in']],
       ['session', ['auth.session_ended']],
-      ['password', ['auth.password_changed']],
+      ['password', ['auth.password_reset', 'auth.password_changed']],
       ['mfa', ['auth.mfa_enabled']],
       ['passkey', ['auth.passkey_added']],
       ['step-up', ['auth.step_up']],

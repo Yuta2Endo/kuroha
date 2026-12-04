@@ -4,6 +4,7 @@ export type AuthAuditAction =
   | 'auth.signed_in'
   | 'auth.session_ended'
   | 'auth.password_changed'
+  | 'auth.password_reset'
   | 'auth.mfa_enrolment_started'
   | 'auth.mfa_enabled'
   | 'auth.mfa_disabled'
@@ -20,9 +21,12 @@ export type AuthAuditEntry = {
 export type AuthAuditInput = {
   path?: string;
   userId?: string | null;
+  newSessionUserId?: string | null;
   returned?: unknown;
   previousTwoFactorEnabled?: boolean | null;
 };
+
+const OAUTH_CALLBACK_PATH = /^\/callback\/([a-z0-9_-]{1,40})$/i;
 
 const DIRECT_ACTIONS: Record<string, AuthAuditAction> = {
   '/sign-in/email': 'auth.signed_in',
@@ -63,10 +67,31 @@ function responseUserId(
  * Maps a completed Better Auth request to a local audit entry.
  *
  * Only successful, authenticated requests produce an entry. The mapper stays
- * pure so path gating and metadata can be tested without a database.
+ * pure so path gating and metadata can be tested without a database. An OAuth
+ * or OIDC callback redirects instead of returning a response, so it is mapped
+ * from the new session that the callback established rather than from
+ * `returned`.
  */
 export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
-  if (!input.path || !succeeded(input.returned)) {
+  if (!input.path) {
+    return null;
+  }
+
+  const oauthProvider = OAUTH_CALLBACK_PATH.exec(input.path)?.[1];
+
+  if (oauthProvider) {
+    const userId = input.newSessionUserId;
+    if (!userId) {
+      return null;
+    }
+    return {
+      userId,
+      action: 'auth.signed_in',
+      metadata: { method: 'oidc', provider: oauthProvider },
+    };
+  }
+
+  if (!succeeded(input.returned)) {
     return null;
   }
 
@@ -148,6 +173,54 @@ export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
     action,
     metadata: { method: 'totp' },
   };
+}
+
+/**
+ * Maps a completed password reset to an audit entry.
+ *
+ * The reset endpoint is unauthenticated and returns only a status flag, so the
+ * account comes from Better Auth's `onPasswordReset` callback rather than from
+ * the request.
+ */
+export function resolvePasswordResetAudit(
+  userId: string | null | undefined,
+): AuthAuditEntry | null {
+  if (!userId) {
+    return null;
+  }
+
+  return {
+    userId,
+    action: 'auth.password_reset',
+    metadata: {},
+  };
+}
+
+/**
+ * Writes a password-reset event best-effort.
+ *
+ * The reset request is unauthenticated and its response never includes the
+ * account id, so Better Auth calls this from `onPasswordReset` after the new
+ * password is saved and existing sessions are revoked.
+ */
+export async function auditPasswordReset(
+  userId: string | null | undefined,
+  write: (entry: AuthAuditEntry) => Promise<void>,
+): Promise<void> {
+  const entry = resolvePasswordResetAudit(userId);
+  if (!entry) {
+    return;
+  }
+
+  try {
+    await write(entry);
+  } catch (error) {
+    console.error('Authentication audit write failed.', {
+      action: entry.action,
+      path: '/reset-password',
+      message: error instanceof Error ? error.message : 'unknown error',
+    });
+  }
 }
 
 /**

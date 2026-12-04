@@ -24,9 +24,10 @@ before a production release. A checked local item is not a production guarantee.
 ## Security
 
 - [x] Tenant roles, platform roles, append-only audit, and audit hash-chain
-      verification are implemented. Sign-ins, session ends, password changes, and
-      factor changes are audited, and the current account can review and filter its
-      `auth.*` history from account settings.
+      verification are implemented. Password, passkey, and OIDC sign-ins, session
+      ends, password changes and resets, and factor changes are audited, and the
+      current account can review and filter its `auth.*` history from account
+      settings.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.
 - [x] Metrics can be protected with `METRICS_TOKEN`.
 - [x] Unsafe API requests with a foreign `Origin` are rejected.

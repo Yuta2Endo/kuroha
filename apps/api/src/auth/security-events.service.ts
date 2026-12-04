@@ -11,7 +11,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const CATEGORY_ACTIONS: Record<Exclude<SecurityEventCategory, 'all'>, string[]> = {
   'sign-in': ['auth.signed_in'],
   session: ['auth.session_ended'],
-  password: ['auth.password_changed'],
+  password: ['auth.password_changed', 'auth.password_reset'],
   mfa: ['auth.mfa_enrolment_started', 'auth.mfa_enabled', 'auth.mfa_disabled'],
   passkey: ['auth.passkey_added', 'auth.passkey_removed'],
   'step-up': ['auth.step_up', 'auth.step_up_revoked'],

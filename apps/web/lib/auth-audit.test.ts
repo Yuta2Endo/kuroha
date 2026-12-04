@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   auditAuthRequest,
+  auditPasswordReset,
   auditSessionEnded,
   recordAuthAudit,
   resolveAuthAudit,
+  resolvePasswordResetAudit,
   resolveSessionEndedAudit,
 } from './auth-audit';
 
@@ -141,6 +143,44 @@ describe('resolveAuthAudit', () => {
     ).toBeNull();
   });
 
+  it('records an OIDC sign-in from the callback session despite the redirect', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/callback/oidc',
+        userId: null,
+        newSessionUserId: USER_ID,
+        returned: new Error('redirect'),
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.signed_in',
+      metadata: { method: 'oidc', provider: 'oidc' },
+    });
+
+    expect(
+      resolveAuthAudit({
+        path: '/callback/company-sso',
+        newSessionUserId: USER_ID,
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.signed_in',
+      metadata: { method: 'oidc', provider: 'company-sso' },
+    });
+  });
+
+  it('skips an OIDC callback that did not establish a session', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/callback/oidc',
+        newSessionUserId: null,
+        returned: new Error('access denied'),
+      }),
+    ).toBeNull();
+
+    expect(resolveAuthAudit({ path: '/callback/oidc' })).toBeNull();
+  });
+
   it('records a password change for the authenticated user', () => {
     expect(
       resolveAuthAudit({
@@ -187,6 +227,49 @@ describe('resolveAuthAudit', () => {
         returned: new Error('invalid credentials'),
       }),
     ).toBeNull();
+  });
+});
+
+describe('resolvePasswordResetAudit', () => {
+  it('records a completed password reset without the reset token', () => {
+    expect(resolvePasswordResetAudit(USER_ID)).toEqual({
+      userId: USER_ID,
+      action: 'auth.password_reset',
+      metadata: {},
+    });
+  });
+
+  it('skips a reset without a resolved account', () => {
+    expect(resolvePasswordResetAudit(null)).toBeNull();
+    expect(resolvePasswordResetAudit(undefined)).toBeNull();
+  });
+});
+
+describe('auditPasswordReset', () => {
+  it('writes a best-effort event and swallows a writer failure', async () => {
+    const write = vi.fn(async () => undefined);
+    await auditPasswordReset(USER_ID, write);
+    expect(write).toHaveBeenCalledWith({
+      userId: USER_ID,
+      action: 'auth.password_reset',
+      metadata: {},
+    });
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(
+        auditPasswordReset(USER_ID, async () => {
+          throw new Error('audit warehouse offline');
+        }),
+      ).resolves.toBeUndefined();
+      expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
+        action: 'auth.password_reset',
+        path: '/reset-password',
+        message: 'audit warehouse offline',
+      });
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

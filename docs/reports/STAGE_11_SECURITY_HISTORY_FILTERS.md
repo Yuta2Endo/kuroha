@@ -32,7 +32,7 @@ The service maps categories to fixed action lists, never to client-supplied SQL:
 |---|---|
 | `sign-in` | `auth.signed_in` |
 | `session` | `auth.session_ended` |
-| `password` | `auth.password_changed` |
+| `password` | `auth.password_changed`, `auth.password_reset` |
 | `mfa` | `auth.mfa_enrolment_started`, `auth.mfa_enabled`, `auth.mfa_disabled` |
 | `passkey` | `auth.passkey_added`, `auth.passkey_removed` |
 | `step-up` | `auth.step_up`, `auth.step_up_revoked` |

@@ -3,10 +3,15 @@ import 'server-only';
 import { hash, verify } from '@node-rs/argon2';
 import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
-import { createAuthMiddleware, isAPIError } from 'better-auth/api';
+import { createAuthMiddleware } from 'better-auth/api';
 import { genericOAuth, twoFactor } from 'better-auth/plugins';
 
-import { auditAuthRequest, auditSessionEnded, recordAuthAudit } from './auth-audit';
+import {
+  auditAuthRequest,
+  auditPasswordReset,
+  auditSessionEnded,
+  recordAuthAudit,
+} from './auth-audit';
 import { pool } from './database';
 import { sendAuthEmail } from './email';
 
@@ -110,6 +115,9 @@ export const auth = betterAuth({
     },
     revokeSessionsOnPasswordReset: true,
     resetPasswordTokenExpiresIn: 60 * 60,
+    onPasswordReset: async ({ user }) => {
+      await auditPasswordReset(user.id, (entry) => recordAuthAudit(entry, pool));
+    },
   },
   emailVerification: {
     sendOnSignUp: true,
@@ -167,13 +175,15 @@ export const auth = betterAuth({
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
-      if (returned === undefined || isAPIError(returned)) {
+      const newSessionUserId = ctx.context.newSession?.user?.id ?? null;
+      if (returned === undefined && !newSessionUserId) {
         return;
       }
       await auditAuthRequest(
         {
           path: ctx.path,
           userId: ctx.context.session?.user?.id,
+          newSessionUserId,
           returned,
           previousTwoFactorEnabled: ctx.context.session
             ? ctx.context.session.user.twoFactorEnabled === true
