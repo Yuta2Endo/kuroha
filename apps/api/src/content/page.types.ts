@@ -145,6 +145,7 @@ export function mapPublicPage(
   tags: WikiTag[] = [],
 ): PublicPage {
   return {
+    id: row.id,
     wikiSlug: row.wiki_slug,
     slug: row.slug,
     title: row.title,

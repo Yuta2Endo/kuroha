@@ -16,8 +16,9 @@ import {
   Skeleton,
 } from '@kuroha/ui';
 
-import type { WikiTheme } from '@kuroha/contracts';
+import type { CommunitySettings, WikiTheme } from '@kuroha/contracts';
 
+import { getCommunitySettings, updateCommunitySettings } from '@/lib/community-api';
 import {
   getWikiTheme,
   listMyWikis,
@@ -47,6 +48,7 @@ export function WikiSettings({ slug }: { slug: string }) {
   const [wiki, setWiki] = useState<WikiSummary | null>(null);
   const [settings, setSettings] = useState<SettingsState | null>(null);
   const [theme, setTheme] = useState<WikiTheme | null>(null);
+  const [community, setCommunity] = useState<CommunitySettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,6 +72,14 @@ export function WikiSettings({ slug }: { slug: string }) {
         const loaded = await getWikiTheme(found.id);
         if (active) {
           setTheme(loaded.theme);
+        }
+        try {
+          const loadedCommunity = await getCommunitySettings(found.id);
+          if (active) {
+            setCommunity(loadedCommunity);
+          }
+        } catch {
+          // Editors can manage content and theme but not community settings.
         }
       })
       .catch((caught: unknown) => {
@@ -132,6 +142,29 @@ export function WikiSettings({ slug }: { slug: string }) {
     } catch (caught) {
       setError(
         caught instanceof WikiApiError ? caught.message : 'The Wiki theme could not be saved.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCommunity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!wiki || !community) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setSaving(true);
+    try {
+      const updated = await updateCommunitySettings(wiki.id, community);
+      setCommunity(updated);
+      setNotice('Community settings saved.');
+    } catch (caught) {
+      setError(
+        caught instanceof WikiApiError
+          ? caught.message
+          : 'The community settings could not be saved.',
       );
     } finally {
       setSaving(false);
@@ -321,6 +354,62 @@ export function WikiSettings({ slug }: { slug: string }) {
           ) : null}
         </CardContent>
       </Card>
+
+      {community ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Community</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={handleCommunity} noValidate>
+              <div>
+                <label
+                  htmlFor="community-discussions"
+                  className="flex items-start gap-3 text-sm text-text"
+                >
+                  <input
+                    id="community-discussions"
+                    type="checkbox"
+                    checked={community.discussionsEnabled}
+                    onChange={(event) =>
+                      setCommunity({ ...community, discussionsEnabled: event.target.checked })
+                    }
+                    className="mt-1 size-4 rounded border-border accent-[var(--accent)]"
+                  />
+                  <span className="font-medium">Enable discussions</span>
+                </label>
+                <p className="ml-7 mt-1 text-sm text-text-muted">
+                  Public visitors can read visible threads; Wiki members can start threads and
+                  reply.
+                </p>
+              </div>
+              <div>
+                <label
+                  htmlFor="community-reports"
+                  className="flex items-start gap-3 text-sm text-text"
+                >
+                  <input
+                    id="community-reports"
+                    type="checkbox"
+                    checked={community.reportsEnabled}
+                    onChange={(event) =>
+                      setCommunity({ ...community, reportsEnabled: event.target.checked })
+                    }
+                    className="mt-1 size-4 rounded border-border accent-[var(--accent)]"
+                  />
+                  <span className="font-medium">Enable content reports</span>
+                </label>
+                <p className="ml-7 mt-1 text-sm text-text-muted">
+                  Signed-in readers can report threads and posts to Wiki moderators.
+                </p>
+              </div>
+              <Button type="submit" isLoading={saving}>
+                Save community settings
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }

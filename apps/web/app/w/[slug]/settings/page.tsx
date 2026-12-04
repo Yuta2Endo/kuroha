@@ -28,12 +28,18 @@ export default async function WikiSettingsPage({ params }: PageProps) {
         title="Manage this Wiki"
         description="Owner and administrator controls for identity, visibility, and the constrained theme palette."
       />
-      <p className="mt-4 text-sm">
+      <p className="mt-4 flex flex-wrap gap-4 text-sm">
         <Link
           href={`/w/${slug}`}
           className="text-accent-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           Back to the Wiki
+        </Link>
+        <Link
+          href={`/w/${slug}/moderation`}
+          className="text-accent-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Moderation queue
         </Link>
       </p>
       <div className="mt-8">

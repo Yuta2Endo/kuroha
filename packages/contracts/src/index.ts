@@ -230,6 +230,7 @@ export const pageDetailSchema = pageSummarySchema.extend({
 export type PageDetail = z.infer<typeof pageDetailSchema>;
 
 export const publicPageSchema = z.object({
+  id: z.uuid(),
   wikiSlug: z.string().min(1),
   slug: z.string().min(1),
   title: z.string().min(1),
@@ -339,6 +340,115 @@ export const searchResponseSchema = z.object({
 });
 
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
+
+export const COMMUNITY_REASON_CODES = [
+  'spam',
+  'abuse',
+  'harassment',
+  'misinformation',
+  'off_topic',
+  'other',
+] as const;
+export type CommunityReasonCode = (typeof COMMUNITY_REASON_CODES)[number];
+
+export const MODERATION_ACTION_TYPES = [
+  'hide_thread',
+  'restore_thread',
+  'lock_thread',
+  'unlock_thread',
+  'hide_post',
+  'restore_post',
+  'resolve_report',
+  'dismiss_report',
+  'escalate_report',
+] as const;
+export type ModerationActionType = (typeof MODERATION_ACTION_TYPES)[number];
+
+export const communitySettingsSchema = z.object({
+  discussionsEnabled: z.boolean(),
+  reportsEnabled: z.boolean(),
+});
+export type CommunitySettings = z.infer<typeof communitySettingsSchema>;
+
+export const communitySettingsUpdateSchema = z.object({
+  discussionsEnabled: z.boolean().optional(),
+  reportsEnabled: z.boolean().optional(),
+});
+export type CommunitySettingsUpdate = z.infer<typeof communitySettingsUpdateSchema>;
+
+export const discussionPostSchema = z.object({
+  id: z.uuid(),
+  authorName: z.string().min(1),
+  bodyHtml: z.string(),
+  status: z.enum(['visible', 'hidden', 'deleted']),
+  createdAt: isoDateSchema,
+});
+export type DiscussionPost = z.infer<typeof discussionPostSchema>;
+
+export const discussionThreadSchema = z.object({
+  id: z.uuid(),
+  pageId: z.uuid().nullable(),
+  title: z.string().min(1),
+  bodyHtml: z.string(),
+  authorName: z.string().min(1),
+  status: z.enum(['visible', 'hidden', 'locked', 'deleted']),
+  pinned: z.boolean(),
+  postCount: z.number().int().nonnegative(),
+  createdAt: isoDateSchema,
+  lastActivityAt: isoDateSchema,
+  posts: z.array(discussionPostSchema),
+});
+export type DiscussionThread = z.infer<typeof discussionThreadSchema>;
+
+export const discussionForumSchema = z.object({
+  settings: communitySettingsSchema,
+  threads: z.array(discussionThreadSchema),
+});
+export type DiscussionForum = z.infer<typeof discussionForumSchema>;
+
+export const moderationReportSchema = z.object({
+  id: z.uuid(),
+  targetType: z.enum(['thread', 'post', 'page']),
+  targetId: z.uuid(),
+  targetPreview: z.string(),
+  reporterName: z.string().min(1),
+  reasonCode: z.enum(COMMUNITY_REASON_CODES),
+  reasonText: z.string(),
+  status: z.enum(['open', 'escalated', 'resolved', 'dismissed']),
+  createdAt: isoDateSchema,
+  resolvedAt: isoDateSchema.nullable(),
+});
+export type ModerationReport = z.infer<typeof moderationReportSchema>;
+
+export const moderationQueueSchema = z.object({
+  reports: z.array(moderationReportSchema),
+  openCount: z.number().int().nonnegative(),
+  escalatedCount: z.number().int().nonnegative(),
+});
+export type ModerationQueue = z.infer<typeof moderationQueueSchema>;
+
+export const notificationSchema = z.object({
+  id: z.uuid(),
+  type: z.enum(['discussion.reply', 'moderation.action', 'report.created']),
+  wikiSlug: z.string().nullable(),
+  title: z.string().min(1),
+  message: z.string(),
+  href: z.string().nullable(),
+  readAt: isoDateSchema.nullable(),
+  createdAt: isoDateSchema,
+});
+export type CommunityNotification = z.infer<typeof notificationSchema>;
+
+export const notificationListSchema = z.object({
+  notifications: z.array(notificationSchema),
+  unread: z.number().int().nonnegative(),
+});
+export type NotificationList = z.infer<typeof notificationListSchema>;
+
+export const notificationPreferencesSchema = z.object({
+  inAppEnabled: z.boolean(),
+});
+export type NotificationPreferences = z.infer<typeof notificationPreferencesSchema>;
 
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 07 media and search complete locally: scoped image uploads, WebP normalization, tenant-checked delivery, PostgreSQL full-text search, reindex tooling, and public/Wiki search UI; awaiting owner review. Not deployed.
+**Status:** Stage 08 community and moderation complete locally: page talk threads, reason-coded reports, moderation queues, audit records, in-app notifications, and per-Wiki community settings; awaiting owner review. Not deployed.
 
 ## Current implementation status
 
@@ -25,10 +25,13 @@ diff, a public article reader, an authenticated editor, and revision history.
 Stage 07 added media and search: short-lived upload intents, image validation and
 WebP normalization, tenant-checked media delivery, same-origin media proxying,
 PostgreSQL full-text indexing, global and Wiki-scoped search, reindex tooling,
-and editor image upload.
+and editor image upload. Stage 08 added community and moderation: page talk
+threads, sanitized replies, reason-coded reports, moderation queues with audited
+hide/restore/lock/resolve actions, in-app notifications with preferences, and
+per-Wiki discussion/report switches.
 
-Moderation workflows, notifications, and production deployment are not
-implemented. Stage 08 community and moderation has not started.
+Platform administration, email notifications, and production deployment are not
+implemented. Stage 09 platform administration has not started.
 
 | Area | Current state |
 |---|---|
@@ -41,6 +44,9 @@ implemented. Stage 08 community and moderation has not started.
 | Content | Controlled Markdown pages, immutable revisions, draft/review/changes/publish/archive, restore, diff, categories, tags, and sanitized public rendering |
 | Media | Scoped upload intents, signature checks, sharp WebP normalization and thumbnails, tenant-checked delivery, editor upload |
 | Search | PostgreSQL full-text projection, authoritative tenant/visibility joins, global and Wiki-scoped search, reindex endpoint and script |
+| Community | Page talk threads, sanitized replies, per-Wiki discussion/report switches, member posting |
+| Moderation | Reason-coded reports, moderator queue, hide/restore/lock/resolve/dismiss/escalate actions, append-only moderation audit |
+| Notifications | Recipient-scoped in-app notifications for replies and moderation actions, user preference, no email delivery |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
@@ -49,7 +55,7 @@ implemented. Stage 08 community and moderation has not started.
 | CI | GitHub Actions workflow with a PostgreSQL service for format, lint, typecheck, unit tests, API tests, build, and E2E |
 | Deployment | None. No DNS, hosting, production database, or production change has been made |
 
-The Stage 07 gate is waiting for owner review. Stage 08 has not started.
+The Stage 08 gate is waiting for owner review. Stage 09 has not started.
 
 ## Product statement
 
@@ -67,6 +73,7 @@ KUROHA is a multi-tenant platform where people and communities create, publish, 
 | Content | Controlled Markdown with markdown-it 15.0.3, server-side sanitize-html 2.17.0, immutable PostgreSQL revisions |
 | Media | sharp 0.35.6, WebP normalization, local filesystem behind a storage boundary, same-origin proxy |
 | Search | PostgreSQL 18 full-text search with a generated `simple` `tsvector` and authoritative tenant joins |
+| Community | PostgreSQL discussion threads/posts, sanitized Markdown, reports, moderation actions, in-app notifications, per-Wiki policy |
 | Worker | Node.js 26, TypeScript, tsx |
 | Shared | pnpm 12.16.1 workspace, `@kuroha/ui`, `@kuroha/config`, `@kuroha/contracts` |
 | Tests | Vitest 5, Testing Library, Jest + Supertest for the API, Playwright 1.65 + axe-core |
@@ -101,6 +108,7 @@ Architecture decisions are recorded in:
 - `docs/adr/0006-wiki-workspace-and-theme-model.md` - Wiki identity, constrained themes, and local subdomain routing
 - `docs/adr/0007-content-model-and-safe-rendering.md` - pages, immutable revisions, Markdown sanitization, and lifecycle
 - `docs/adr/0008-media-and-search.md` - media storage, upload lifecycle, tenant-checked delivery, and search projection
+- `docs/adr/0009-community-and-moderation.md` - discussions, reports, moderation actions, notifications, and abuse limits
 
 ## Local development
 
@@ -143,8 +151,11 @@ identity schema and the active Better Auth schema. `003_tenancy.sql` and
 `004_audit_fk_restrict.sql` add the tenant tables, role relationships, domains,
 and append-only audit events. `005_wiki_themes.sql` adds constrained Wiki themes.
 `006_content.sql` adds pages, immutable revisions, categories, and tags.
-`007_media_search.sql` adds media assets and the full-text search projection. No
-production data exists, so no user migration was required.
+`007_media_search.sql` adds media assets and the full-text search projection.
+`008_community.sql` adds discussions, reports, moderation actions, notifications,
+and per-Wiki community settings. `009_notification_preferences.sql` adds the
+in-app notification toggle. No production data exists, so no user migration was
+required.
 
 Services:
 
@@ -191,19 +202,21 @@ Verified locally on 2026-12-04:
 - `pnpm lint` — clean.
 - `pnpm typecheck` — all 7 workspace projects pass.
 - `pnpm test` — 5 test files, 16 tests pass.
-- `pnpm test:api` - 4 API test suites, 19 tests pass, including cross-tenant
+- `pnpm test:api` - 5 API test suites, 23 tests pass, including cross-tenant
   negative cases, theme isolation, host-resolution fail-closed checks, the full
   page lifecycle, revision immutability, sanitization, publish/restore,
-  taxonomy, media access control, upload rejection, and search leakage checks.
-- `pnpm build` - Next.js production build succeeds with 33 routes; API and
+  taxonomy, media access control, upload rejection, search leakage checks,
+  discussion/report/moderation flows, notification ownership, and rate limits.
+- `pnpm build` - Next.js production build succeeds with 36 routes; API and
   worker compile.
-- `pnpm test:e2e` - 29 passed, 1 intentionally skipped (desktop run of the
+- `pnpm test:e2e` - 31 passed, 1 intentionally skipped (desktop run of the
   mobile-menu test). The flows cover registration, verification, login, profile
   update, session listing, API session introspection, Wiki creation and
   read-back, two independent Wiki themes, theme settings, local subdomain
   routing, private-Wiki 404, sign-out, recovery, password reset, page creation,
   publishing, public reading, editing, republishing, revision comparison,
-  global and Wiki search, image upload, and media rendering.
+  global and Wiki search, image upload, media rendering, talk threads, replies,
+  moderation queue loading, notification centre, and axe checks.
 - Production smoke — `/`, `/discover`, and `/search?q=anime` return 200 without
   sample records when demo mode is disabled.
 
@@ -270,6 +283,19 @@ Stages 01-07 include:
   cannot leak through a stale index.
 - Search queries are length- and result-capped, use `websearch_to_tsquery`, and
   are rebuilt with an authenticated reindex endpoint or a full reindex script.
+- Community bodies use the same sanitized Markdown pipeline as articles; raw
+  HTML, scripts, and event handlers are escaped or removed before public display.
+- Public discussion reads require an active public or unlisted Wiki and a
+  published page when the thread is page-scoped. Private and suspended tenants
+  return 404.
+- Reports are reason-coded, non-self, tenant-scoped, and deduplicated while open.
+  Moderation actions require a moderator permission, a reason code, an audit
+  record, and notify the affected author.
+- Hidden threads and posts disappear from public reads; locked threads remain
+  readable but reject replies.
+- Notifications are scoped to the recipient, another user receives 404, and the
+  in-app preference suppresses new notifications.
+- Community thread, post, and report creation use fixed-window per-user limits.
 - Local `{slug}.localhost` routing rewrites only the Wiki home path in
   non-production; settings remain on the canonical portal origin.
 - No PostgreSQL row-level security yet. Isolation currently relies on
@@ -285,10 +311,10 @@ Stages 01-07 include:
 Not implemented yet: PostgreSQL RLS, MFA, passkeys, a live provider-tested OIDC
 deployment, a verified production Resend sender, automated TLS issuance,
 Wiki invitations, Wiki deletion/retention, object storage/CDN media delivery,
-production antivirus, outbox/worker search indexing, discussions, moderation,
-notifications, account deletion/export, audit retention, production secret
-management, and backups. These are mandatory before any multi-tenant production
-surface.
+production antivirus, outbox/worker search indexing, email or push community
+notifications, moderation appeals/SLAs/bulk actions, thread editing or deletion,
+account deletion/export, audit retention, production secret management, and
+backups. These are mandatory before any multi-tenant production surface.
 
 ## Approved decisions
 
@@ -307,6 +333,7 @@ surface.
 - Workspace: public Wiki identity, constrained theme palette, owner/admin settings, and non-production `{slug}.localhost` routing (Stage 05; see ADR 0006)
 - Content: controlled Markdown, immutable revisions, a separate published revision pointer, server-side sanitization, and tenant-scoped page permissions (Stage 06; see ADR 0007)
 - Media and search: scoped upload intents, WebP normalization, tenant-checked delivery, PostgreSQL FTS with authoritative joins, and reindex tooling (Stage 07; see ADR 0008)
+- Community and moderation: page talk threads, sanitized Markdown, reason-coded reports, audited moderation actions, in-app notifications, and per-Wiki policy (Stage 08; see ADR 0009)
 
 ## Documentation map
 
@@ -347,8 +374,9 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 04:** tenant and domain foundation - complete locally.
 - **Stage 05:** Wiki workspace, theming, and subdomain routing - complete locally.
 - **Stage 06:** content engine - complete locally.
-- **Stage 07:** media and search - complete locally, awaiting owner review.
-- **Stage 08:** community and moderation - not started.
+- **Stage 07:** media and search - complete locally.
+- **Stage 08:** community and moderation - complete locally, awaiting owner review.
+- **Stage 09:** platform administration - not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

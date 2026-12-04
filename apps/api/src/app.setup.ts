@@ -14,6 +14,9 @@ export function configureApp(app: INestApplication, env: ApiEnv): void {
   app.use('/api/v1/media/uploads', express.raw({ type: 'application/octet-stream', limit: '6mb' }));
   app.use(helmet());
   app.use('/api/v1/users', noStoreMiddleware);
+  app.use('/api/v1/notifications', noStoreMiddleware);
+  app.use('/api/v1/reports', noStoreMiddleware);
+  app.use('/api/v1/wikis', noStoreMiddleware);
   app.useGlobalFilters(new AllExceptionsFilter());
 
   app.enableCors({

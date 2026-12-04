@@ -28,6 +28,10 @@ const ROLE_PERMISSIONS: Record<WikiRole, WikiPermission[]> = {
     'media:upload',
     'media:manage',
     'search:reindex',
+    'community:read',
+    'community:post',
+    'community:moderate',
+    'community:settings',
   ],
   admin: [
     'wiki:read',
@@ -46,6 +50,10 @@ const ROLE_PERMISSIONS: Record<WikiRole, WikiPermission[]> = {
     'media:upload',
     'media:manage',
     'search:reindex',
+    'community:read',
+    'community:post',
+    'community:moderate',
+    'community:settings',
   ],
   editor: [
     'wiki:read',
@@ -57,9 +65,20 @@ const ROLE_PERMISSIONS: Record<WikiRole, WikiPermission[]> = {
     'page:publish',
     'media:read',
     'media:upload',
+    'community:read',
+    'community:post',
   ],
-  moderator: ['wiki:read', 'wiki:audit_read', 'page:read', 'page:review', 'page:publish'],
-  member: ['wiki:read', 'page:read'],
+  moderator: [
+    'wiki:read',
+    'wiki:audit_read',
+    'page:read',
+    'page:review',
+    'page:publish',
+    'community:read',
+    'community:post',
+    'community:moderate',
+  ],
+  member: ['wiki:read', 'page:read', 'community:read', 'community:post'],
 };
 
 @Injectable()

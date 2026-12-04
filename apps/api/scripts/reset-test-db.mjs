@@ -15,6 +15,13 @@ await client.connect();
 try {
   await client.query(`
     TRUNCATE TABLE
+      notifications,
+      notification_preferences,
+      moderation_actions,
+      content_reports,
+      discussion_posts,
+      discussion_threads,
+      wiki_community_settings,
       search_documents,
       media_assets,
       page_tags,

@@ -91,3 +91,7 @@ handling. See `docs/adr/0007-content-model-and-safe-rendering.md`.
 ## 6. Stage 07 implementation note
 
 Migration `apps/api/db/migrations/007_media_search.sql` implements the Stage 07 subset: `media_assets` stores scoped upload state, hashes, normalized image dimensions, storage keys, and scan/processing status; `search_documents` is a derived PostgreSQL full-text projection with a generated `simple` `tsvector`. Search rows are never authoritative: every public query re-joins `pages` and `wikis`. Media delivery does the same. See `docs/adr/0008-media-and-search.md`.
+
+## 7. Stage 08 implementation note
+
+Migration `008_community.sql` implements `discussion_threads`, `discussion_posts`, `content_reports`, `moderation_actions`, `notifications`, and `wiki_community_settings`. `009_notification_preferences.sql` adds the in-app notification toggle. Threads/posts carry explicit `wiki_id` and sanitized rendered bodies; page-scoped threads use a composite page/Wiki FK. Reports and moderation actions are tenant-scoped, reason-coded, and audited. See `docs/adr/0009-community-and-moderation.md`.

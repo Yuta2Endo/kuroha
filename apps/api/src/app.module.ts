@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from './auth/auth.module';
+import { CommunityModule } from './community/community.module';
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
@@ -18,6 +19,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     ContentModule,
     MediaModule,
     SearchModule,
+    CommunityModule,
   ],
   controllers: [HealthController],
 })

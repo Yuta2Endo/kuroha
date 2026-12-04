@@ -1,5 +1,6 @@
 'use client';
 
+import { Bell } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -250,6 +251,24 @@ export function AccountPanel() {
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div>
+            <p className="font-medium text-text">Notifications</p>
+            <p className="mt-1 text-sm text-text-muted">
+              Replies and moderation updates for your content.
+            </p>
+          </div>
+          <a
+            href="/account/notifications"
+            className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 text-sm font-medium text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <Bell className="size-4" aria-hidden="true" />
+            Open notifications
+          </a>
         </CardContent>
       </Card>
 

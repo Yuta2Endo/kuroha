@@ -126,3 +126,7 @@ Prefer additive compatible changes within v1. Breaking changes require a new ver
 ## 3b. Stage 07 implementation note
 
 Media: `POST /api/v1/wikis/{wikiId}/media/intents` returns a scoped 15-minute upload path; `PUT /api/v1/media/uploads/{token}` accepts raw image bytes; `GET /api/v1/wikis/{wikiId}/media` lists ready assets; `DELETE /api/v1/wikis/{wikiId}/media/{assetId}` soft-deletes; `GET /api/v1/public/wikis/{slug}/media/{assetId}` delivers only active public/unlisted Wiki media with no-store headers. Search: `GET /api/v1/public/search`, `GET /api/v1/public/wikis/{slug}/search`, and authenticated `POST /api/v1/wikis/{wikiId}/search/reindex`. Search joins authoritative page and Wiki state on every query. See `docs/adr/0008-media-and-search.md`.
+
+## 3c. Stage 08 implementation note
+
+Discussions: public `GET /api/v1/public/wikis/{slug}/discussions`; member routes `POST /api/v1/wikis/{wikiId}/discussions` and `POST .../discussions/{threadId}/posts`; settings `GET/PATCH /api/v1/wikis/{wikiId}/community/settings`. Reports: `POST /api/v1/reports`; moderation `GET /api/v1/wikis/{wikiId}/moderation/reports` and `POST .../reports/{reportId}/actions`. Notifications: `GET /api/v1/notifications`, `GET/PATCH /api/v1/notifications/preferences`, `POST /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/read-all`. All bodies are validated; community actions are rate-limited and moderation actions write audit events. See `docs/adr/0009-community-and-moderation.md`.

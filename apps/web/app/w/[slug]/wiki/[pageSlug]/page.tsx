@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarDays, UserRound } from 'lucide-react';
+import { ArrowLeft, CalendarDays, MessageSquare, UserRound } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -93,6 +93,16 @@ export default async function WikiArticlePage({ params }: PageProps) {
               // The API renders controlled Markdown and sanitizes the HTML before it reaches this page.
               dangerouslySetInnerHTML={{ __html: article.contentHtml }}
             />
+
+            <p className="mt-8 flex flex-wrap items-center gap-3 text-sm">
+              <Link
+                href={`/w/${slug}/talk/${pageSlug}`}
+                className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 font-medium text-text hover:border-[var(--wiki-accent)] hover:text-[var(--wiki-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <MessageSquare className="size-4" aria-hidden="true" />
+                Discuss this article
+              </Link>
+            </p>
 
             {article.tags.length > 0 ? (
               <footer className="mt-10 border-t border-border pt-5">

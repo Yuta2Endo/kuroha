@@ -32,6 +32,10 @@ export const WIKI_PERMISSIONS = [
   'media:upload',
   'media:manage',
   'search:reindex',
+  'community:read',
+  'community:post',
+  'community:moderate',
+  'community:settings',
 ] as const;
 export type WikiPermission = (typeof WIKI_PERMISSIONS)[number];
 
