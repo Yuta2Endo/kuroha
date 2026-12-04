@@ -22,26 +22,29 @@ async function expectNoSeriousAxeViolations(page: Page) {
 
 async function registerAndVerify(page: Page, email: string, displayName: string) {
   await page.goto('/register');
+  const submit = page.getByRole('button', { name: 'Create account' });
+  await expect(submit).toBeEnabled();
   await page.getByLabel('Display name').fill(displayName);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Confirm password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await submit.click();
 
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   const verifyLink = page.getByRole('link', { name: 'Verify this account' });
   await expect(verifyLink).toBeVisible();
   await verifyLink.click();
 
+  await expect(page).toHaveURL(/\/login\?verified=1/);
   await expect(page.getByText('Your email address is verified.')).toBeVisible();
-  await page.getByRole('link', { name: 'Continue to sign in' }).click();
-  await expect(page).toHaveURL(/\/login$/);
 }
 
 async function signIn(page: Page, email: string, password: string) {
+  const submit = page.getByRole('button', { name: 'Sign in' });
+  await expect(submit).toBeEnabled();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await submit.click();
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
 }
 
@@ -57,6 +60,11 @@ test.describe('identity flows', () => {
 
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByText('Current', { exact: true })).toBeVisible();
+
+    const apiResponse = await page.request.get('http://localhost:3001/api/v1/users/me');
+    expect(apiResponse.status()).toBe(200);
+    const apiUser = (await apiResponse.json()) as { email: string };
+    expect(apiUser.email).toBe(email);
 
     await page.getByLabel('Display name').fill('E2E Updated');
     await page.getByRole('button', { name: 'Save profile' }).click();
@@ -80,16 +88,20 @@ test.describe('identity flows', () => {
 
     await page.locator('#main-content').getByRole('button', { name: 'Sign out' }).click();
     await page.goto('/forgot-password');
+    const send = page.getByRole('button', { name: 'Send recovery link' });
+    await expect(send).toBeEnabled();
     await page.getByLabel('Email').fill(email);
-    await page.getByRole('button', { name: 'Send recovery link' }).click();
+    await send.click();
 
     const resetLink = page.getByRole('link', { name: 'Reset this password' });
     await expect(resetLink).toBeVisible();
     await resetLink.click();
 
+    const reset = page.getByRole('button', { name: 'Reset password' });
+    await expect(reset).toBeEnabled();
     await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
     await page.getByLabel('Confirm new password').fill(NEW_PASSWORD);
-    await page.getByRole('button', { name: 'Reset password' }).click();
+    await reset.click();
     await expect(
       page.getByText('Your password has been reset and existing sessions were revoked.'),
     ).toBeVisible();

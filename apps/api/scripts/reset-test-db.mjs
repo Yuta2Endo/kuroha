@@ -15,6 +15,11 @@ await client.connect();
 try {
   await client.query(`
     TRUNCATE TABLE
+      "rateLimit",
+      "session",
+      "account",
+      "verification",
+      "user",
       auth_rate_limits,
       auth_events,
       sessions,

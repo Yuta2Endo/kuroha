@@ -30,14 +30,8 @@ describe('apiEnvSchema', () => {
       NODE_ENV: 'development',
       PORT: 3001,
       WEB_ORIGIN: 'http://localhost:3000',
+      AUTH_INTERNAL_URL: 'http://localhost:3000/api/auth',
       DATABASE_URL: 'postgresql://localhost/kuroha',
-      COOKIE_SECURE: false,
-      AUTH_DEV_EXPOSE_TOKENS: false,
-      SESSION_TTL_DAYS: 30,
-      AUTH_RATE_LIMIT_MAX: 10,
-      AUTH_RATE_LIMIT_WINDOW_SECONDS: 900,
-      AUTH_REGISTER_RATE_LIMIT_MAX: 5,
-      AUTH_RECOVERY_RATE_LIMIT_MAX: 5,
     });
   });
 

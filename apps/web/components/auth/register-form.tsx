@@ -1,27 +1,29 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
-import type { RegisterResponse } from '@kuroha/contracts';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
-import { AuthApiError, ensureCsrf, register } from '@/lib/auth-api';
+import { AuthApiError, findDevEmail, signUp } from '@/lib/auth-api';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const PASSWORD_MIN_LENGTH = 12;
 
+type RegistrationResult = {
+  message: string;
+  devUrl?: string;
+};
+
 export function RegisterForm() {
+  const hydrated = useHydrated();
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<RegisterResponse | null>(null);
+  const [result, setResult] = useState<RegistrationResult | null>(null);
   const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    void ensureCsrf().catch(() => undefined);
-  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,7 +44,12 @@ export function RegisterForm() {
 
     setPending(true);
     try {
-      setResult(await register({ email, password, displayName }));
+      await signUp({ email, password, name: displayName.trim() });
+      const devEmail = await findDevEmail('verification', email).catch(() => undefined);
+      setResult({
+        message: 'If the address can be registered, check your email for the verification link.',
+        devUrl: devEmail?.url,
+      });
     } catch (caught) {
       setError(
         caught instanceof AuthApiError ? caught.message : 'Registration failed. Please try again.',
@@ -60,18 +67,18 @@ export function RegisterForm() {
         </CardHeader>
         <CardContent className="space-y-4">
           <Alert variant="success">{result.message}</Alert>
-          {result.devVerificationToken ? (
+          {result.devUrl ? (
             <Alert variant="warning">
               <p className="font-medium">Development mode</p>
               <p className="mt-1">
                 Email delivery is not connected. Use the verification link below.
               </p>
-              <Link
-                href={`/verify-email?token=${encodeURIComponent(result.devVerificationToken)}`}
-                className="mt-2 inline-block text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              <a
+                href={result.devUrl}
+                className="mt-2 inline-block text-accent-text underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 Verify this account
-              </Link>
+              </a>
             </Alert>
           ) : null}
           <p className="text-sm text-text-muted">
@@ -134,7 +141,7 @@ export function RegisterForm() {
             onChange={(event) => setConfirmPassword(event.target.value)}
           />
 
-          <Button type="submit" isLoading={pending} className="w-full">
+          <Button type="submit" isLoading={pending} disabled={!hydrated} className="w-full">
             Create account
           </Button>
         </form>

@@ -11,7 +11,6 @@ export function configureApp(app: INestApplication, env: ApiEnv): void {
 
   app.use(requestIdMiddleware);
   app.use(helmet());
-  app.use('/api/v1/auth', noStoreMiddleware);
   app.use('/api/v1/users', noStoreMiddleware);
   app.useGlobalFilters(new AllExceptionsFilter());
 

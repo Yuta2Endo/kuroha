@@ -7,11 +7,13 @@ import { useState, type FormEvent } from 'react';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
 import { AuthApiError, confirmRecovery } from '@/lib/auth-api';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const PASSWORD_MIN_LENGTH = 12;
 
 export function ResetPasswordForm() {
   const searchParams = useSearchParams();
+  const hydrated = useHydrated();
   const token = searchParams.get('token') ?? '';
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -34,7 +36,7 @@ export function ResetPasswordForm() {
 
     setPending(true);
     try {
-      await confirmRecovery({ token, password });
+      await confirmRecovery({ token, newPassword: password });
       setSuccess(true);
     } catch (caught) {
       setError(
@@ -97,7 +99,7 @@ export function ResetPasswordForm() {
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
               />
-              <Button type="submit" isLoading={pending} className="w-full">
+              <Button type="submit" isLoading={pending} disabled={!hydrated} className="w-full">
                 Reset password
               </Button>
             </form>

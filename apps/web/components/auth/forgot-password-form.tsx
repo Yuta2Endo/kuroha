@@ -1,22 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
-import type { RecoveryResponse } from '@kuroha/contracts';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
-import { AuthApiError, ensureCsrf, requestRecovery } from '@/lib/auth-api';
+import { AuthApiError, findDevEmail, requestRecovery } from '@/lib/auth-api';
+import { useHydrated } from '@/lib/use-hydrated';
+
+type RecoveryResult = {
+  message: string;
+  devUrl?: string;
+};
 
 export function ForgotPasswordForm() {
+  const hydrated = useHydrated();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<RecoveryResponse | null>(null);
+  const [result, setResult] = useState<RecoveryResult | null>(null);
   const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    void ensureCsrf().catch(() => undefined);
-  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,7 +26,13 @@ export function ForgotPasswordForm() {
     setPending(true);
 
     try {
-      setResult(await requestRecovery(email));
+      await requestRecovery(email);
+      const devEmail = await findDevEmail('password-reset', email).catch(() => undefined);
+      setResult({
+        message:
+          'If the address belongs to a verified account, a password reset link has been sent.',
+        devUrl: devEmail?.url,
+      });
     } catch (caught) {
       setError(
         caught instanceof AuthApiError
@@ -45,16 +53,16 @@ export function ForgotPasswordForm() {
         {result ? (
           <>
             <Alert variant="success">{result.message}</Alert>
-            {result.devResetToken ? (
+            {result.devUrl ? (
               <Alert variant="warning">
                 <p className="font-medium">Development mode</p>
                 <p className="mt-1">Email delivery is not connected. Use the reset link below.</p>
-                <Link
-                  href={`/reset-password?token=${encodeURIComponent(result.devResetToken)}`}
-                  className="mt-2 inline-block text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                <a
+                  href={result.devUrl}
+                  className="mt-2 inline-block text-accent-text underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   Reset this password
-                </Link>
+                </a>
               </Alert>
             ) : null}
             <Link
@@ -81,7 +89,7 @@ export function ForgotPasswordForm() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
-              <Button type="submit" isLoading={pending} className="w-full">
+              <Button type="submit" isLoading={pending} disabled={!hydrated} className="w-full">
                 Send recovery link
               </Button>
             </form>

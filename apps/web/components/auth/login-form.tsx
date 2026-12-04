@@ -2,22 +2,23 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
 
-import { AuthApiError, ensureCsrf, login, notifyAuthChanged } from '@/lib/auth-api';
+import { AuthApiError, signIn, signInWithOidc } from '@/lib/auth-api';
+import { useHydrated } from '@/lib/use-hydrated';
 
-export function LoginForm() {
+export function LoginForm({ verified = false }: { verified?: boolean }) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    void ensureCsrf().catch(() => undefined);
-  }, []);
+  const [oidcPending, setOidcPending] = useState(false);
+  const oidcEnabled = process.env.NEXT_PUBLIC_OIDC_ENABLED === 'true';
+  const oidcProvider = process.env.NEXT_PUBLIC_OIDC_PROVIDER_ID ?? 'oidc';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,8 +26,7 @@ export function LoginForm() {
     setPending(true);
 
     try {
-      await login({ email, password });
-      notifyAuthChanged();
+      await signIn({ email, password });
       router.push('/account');
       router.refresh();
     } catch (caught) {
@@ -38,6 +38,19 @@ export function LoginForm() {
     }
   }
 
+  async function handleOidc() {
+    setError(null);
+    setOidcPending(true);
+    try {
+      await signInWithOidc(oidcProvider);
+    } catch (caught) {
+      setError(
+        caught instanceof AuthApiError ? caught.message : 'Single sign-on could not be started.',
+      );
+      setOidcPending(false);
+    }
+  }
+
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
@@ -45,6 +58,9 @@ export function LoginForm() {
       </CardHeader>
       <CardContent>
         <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+          {verified ? (
+            <Alert variant="success">Your email address is verified. You can sign in now.</Alert>
+          ) : null}
           {error ? <Alert variant="danger">{error}</Alert> : null}
 
           <Input
@@ -66,10 +82,24 @@ export function LoginForm() {
             onChange={(event) => setPassword(event.target.value)}
           />
 
-          <Button type="submit" isLoading={pending} className="w-full">
+          <Button type="submit" isLoading={pending} disabled={!hydrated} className="w-full">
             Sign in
           </Button>
         </form>
+
+        {oidcEnabled ? (
+          <div className="mt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              isLoading={oidcPending}
+              onClick={handleOidc}
+              className="w-full"
+            >
+              Continue with single sign-on
+            </Button>
+          </div>
+        ) : null}
 
         <div className="mt-6 flex flex-wrap justify-between gap-3 text-sm">
           <Link

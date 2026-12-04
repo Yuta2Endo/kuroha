@@ -9,24 +9,12 @@ export const healthResponseSchema = z.object({
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
 const isoDateSchema = z.string().min(1);
-const booleanStringSchema = z
-  .enum(['true', 'false'])
-  .default('false')
-  .transform((value) => value === 'true');
-
 export const apiEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  AUTH_INTERNAL_URL: z.url().default('http://localhost:3000/api/auth'),
   DATABASE_URL: z.string().min(1),
-  COOKIE_SECURE: booleanStringSchema,
-  COOKIE_DOMAIN: z.string().min(1).optional(),
-  AUTH_DEV_EXPOSE_TOKENS: booleanStringSchema,
-  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
-  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
-  AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(10).max(86400).default(900),
-  AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(5),
-  AUTH_RECOVERY_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(5),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;

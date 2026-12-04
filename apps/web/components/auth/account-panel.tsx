@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 
-import type { AuthSession, PublicUser } from '@kuroha/contracts';
 import {
   Alert,
   Badge,
@@ -18,15 +17,17 @@ import {
 
 import {
   AuthApiError,
-  getMe,
+  getCurrentSession,
+  getCurrentUser,
   listSessions,
-  logout as signOutRequest,
-  notifyAuthChanged,
   revokeSession,
+  signOut,
   updateProfile,
+  type AuthSession,
+  type AuthUser,
 } from '@/lib/auth-api';
 
-function formatTimestamp(value: string): string {
+function formatTimestamp(value: string | Date): string {
   return new Date(value).toLocaleString(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -35,7 +36,8 @@ function formatTimestamp(value: string): string {
 
 export function AccountPanel() {
   const router = useRouter();
-  const [user, setUser] = useState<PublicUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [currentSession, setCurrentSession] = useState<AuthSession | null>(null);
   const [sessions, setSessions] = useState<AuthSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,33 +49,34 @@ export function AccountPanel() {
   const [reduceMotion, setReduceMotion] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [revokingToken, setRevokingToken] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    Promise.all([getMe(), listSessions()])
-      .then(([currentUser, sessionList]) => {
+    Promise.all([getCurrentSession(), listSessions()])
+      .then(([current, sessionList]) => {
         if (!active) {
           return;
         }
-        setUser(currentUser);
-        setSessions(sessionList.sessions);
-        setDisplayName(currentUser.displayName);
-        setLocale(currentUser.locale);
-        setTheme(
-          typeof currentUser.preferences.theme === 'string'
-            ? currentUser.preferences.theme
-            : 'dark',
-        );
-        setReduceMotion(currentUser.preferences.reduceMotion === true);
+        if (!current) {
+          router.replace('/login');
+          return;
+        }
+        setUser(current.user);
+        setCurrentSession(current.session);
+        setSessions(sessionList);
+        setDisplayName(current.user.name);
+        setLocale(current.user.locale ?? 'en');
+        setTheme(current.user.theme ?? 'dark');
+        setReduceMotion(current.user.reduceMotion === true);
       })
       .catch((caught: unknown) => {
         if (!active) {
           return;
         }
-        if (caught instanceof AuthApiError && caught.status === 401) {
+        if (caught instanceof AuthApiError && caught.code === 'UNAUTHORIZED') {
           router.replace('/login');
           return;
         }
@@ -97,12 +100,16 @@ export function AccountPanel() {
     setSaving(true);
 
     try {
-      const updated = await updateProfile({
-        displayName,
+      await updateProfile({
+        name: displayName,
         locale,
-        preferences: { theme, reduceMotion },
+        theme,
+        reduceMotion,
       });
-      setUser(updated);
+      const refreshed = await getCurrentUser();
+      if (refreshed) {
+        setUser(refreshed);
+      }
       setNotice('Profile and preferences saved.');
     } catch (caught) {
       setError(caught instanceof AuthApiError ? caught.message : 'The profile could not be saved.');
@@ -111,32 +118,35 @@ export function AccountPanel() {
     }
   }
 
-  async function handleRevoke(sessionId: string) {
+  async function handleRevoke(token: string) {
     setError(null);
     setNotice(null);
-    setRevokingId(sessionId);
+    setRevokingToken(token);
 
     try {
-      await revokeSession(sessionId);
-      setSessions((current) => current.filter((session) => session.id !== sessionId));
+      await revokeSession(token);
+      setSessions((current) => current.filter((session) => session.token !== token));
       setNotice('Session revoked.');
     } catch (caught) {
       setError(
         caught instanceof AuthApiError ? caught.message : 'The session could not be revoked.',
       );
     } finally {
-      setRevokingId(null);
+      setRevokingToken(null);
     }
   }
 
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      await signOutRequest();
-    } finally {
-      notifyAuthChanged();
+      await signOut();
       router.push('/');
       router.refresh();
+    } catch (caught) {
+      setError(
+        caught instanceof AuthApiError ? caught.message : 'Sign-out could not be completed.',
+      );
+      setSigningOut(false);
     }
   }
 
@@ -212,13 +222,16 @@ export function AccountPanel() {
                   type="checkbox"
                   checked={reduceMotion}
                   onChange={(event) => setReduceMotion(event.target.checked)}
+                  aria-describedby="account-reduce-motion-description"
                   className="mt-0.5 size-4 rounded border-border text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 />
                 <div>
                   <label htmlFor="account-reduce-motion" className="block font-medium text-text">
                     Reduce motion
                   </label>
-                  <p className="mt-1 text-text-muted">Prefer minimal animation in the interface.</p>
+                  <p id="account-reduce-motion-description" className="mt-1 text-text-muted">
+                    Prefer minimal animation in the interface.
+                  </p>
                 </div>
               </div>
             </div>
@@ -249,35 +262,38 @@ export function AccountPanel() {
             <p className="text-sm text-text-muted">No active sessions were found.</p>
           ) : (
             <ul className="divide-y divide-border">
-              {sessions.map((session) => (
-                <li
-                  key={session.id}
-                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-medium text-text">
-                        {session.userAgent ?? 'Unknown device'}
-                      </p>
-                      {session.current ? <Badge variant="accent">Current</Badge> : null}
-                    </div>
-                    <p className="mt-1 text-xs text-text-muted">
-                      Last seen {formatTimestamp(session.lastSeenAt)} · Expires{' '}
-                      {formatTimestamp(session.expiresAt)}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={session.current}
-                    isLoading={revokingId === session.id}
-                    onClick={() => handleRevoke(session.id)}
+              {sessions.map((session) => {
+                const isCurrent = session.token === currentSession?.token;
+                return (
+                  <li
+                    key={session.id}
+                    className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    {session.current ? 'Current session' : 'Revoke'}
-                  </Button>
-                </li>
-              ))}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-text">
+                          {session.userAgent ?? 'Unknown device'}
+                        </p>
+                        {isCurrent ? <Badge variant="accent">Current</Badge> : null}
+                      </div>
+                      <p className="mt-1 text-xs text-text-muted">
+                        Created {formatTimestamp(session.createdAt)} · Expires{' '}
+                        {formatTimestamp(session.expiresAt)}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={isCurrent}
+                      isLoading={revokingToken === session.token}
+                      onClick={() => handleRevoke(session.token)}
+                    >
+                      {isCurrent ? 'Current session' : 'Revoke'}
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </CardContent>

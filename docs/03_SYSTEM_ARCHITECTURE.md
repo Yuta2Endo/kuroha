@@ -1,5 +1,13 @@
 # 03 — System Architecture
 
+> **Implementation note (Stage 03):** The repository currently uses a pnpm
+> workspace with Next.js web, NestJS API, and a Node worker. PostgreSQL schema is
+> managed with hand-written SQL migrations and `pg`, not Prisma. Better Auth is
+> hosted by the web application; the API validates sessions through Better Auth.
+> Redis, BullMQ, OpenSearch, and S3 remain target architecture, not current
+> dependencies. See `docs/adr/0001-stack.md`, `docs/adr/0002-repository-shape.md`,
+> and `docs/adr/0004-better-auth-and-resend.md`.
+
 ## 1. Architectural strategy
 
 Use a **modular monolith first**, with explicit module boundaries and asynchronous job contracts. This reduces initial operational complexity while preserving future service extraction paths. Do not split into microservices until a module has independent scaling, reliability, team ownership, or deployment needs demonstrated by measurements.

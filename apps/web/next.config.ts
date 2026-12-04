@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@kuroha/config', '@kuroha/contracts', '@kuroha/ui'],
+  serverExternalPackages: ['@node-rs/argon2', 'pg'],
   async headers() {
     return [
       {

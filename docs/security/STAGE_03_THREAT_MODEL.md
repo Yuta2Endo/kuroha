@@ -3,10 +3,20 @@
 - **Date:** 2026-12-04
 - **Scope:** registration, email verification, sign-in, sessions, profile and
   preferences, password recovery, and the browser-to-API auth boundary
-- **Status:** Implemented baseline; not a formal penetration test
+- **Status:** Implemented baseline; Revision 2 uses Better Auth; not a formal penetration test
 - **Related:** `docs/07_SECURITY_AND_PRIVACY.md`,
   `docs/adr/0003-identity-and-sessions.md`,
+  `docs/adr/0004-better-auth-and-resend.md`,
   `docs/reports/STAGE_03_REPORT.md`
+
+> **Revision 2:** D-09 was resolved in favour of Better Auth with optional OIDC
+> and Resend. Better Auth now owns credential storage, verified sessions,
+> verification, recovery, and rate limiting; the NestJS API validates sessions by
+> introspection. Threats below remain relevant, but the custom session/CSRF
+> controls described in the original model are replaced by Better Auth's signed
+> HttpOnly cookies, trusted-origin checks, and database-backed rate limits. New
+> residual risks: API dependence on the web auth endpoint, cross-origin cookie
+> scope in production, unverified Resend sender, and untested live OIDC.
 
 ## 1. Assets
 

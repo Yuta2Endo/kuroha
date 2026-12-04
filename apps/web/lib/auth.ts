@@ -1,0 +1,177 @@
+import 'server-only';
+
+import { hash, verify } from '@node-rs/argon2';
+import { betterAuth } from 'better-auth';
+import { genericOAuth } from 'better-auth/plugins';
+import { Pool } from 'pg';
+
+import { sendAuthEmail } from './email';
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error('DATABASE_URL is required for authentication.');
+}
+
+const secret = process.env.BETTER_AUTH_SECRET;
+if (!secret || secret.length < 32) {
+  throw new Error('BETTER_AUTH_SECRET must be at least 32 characters.');
+}
+
+const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000';
+const appURL = process.env.NEXT_PUBLIC_APP_URL ?? baseURL;
+const cookieDomain = process.env.COOKIE_DOMAIN;
+
+const trustedOrigins = Array.from(
+  new Set(
+    [appURL, baseURL, ...(process.env.TRUSTED_ORIGINS?.split(',') ?? [])]
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  ),
+);
+
+const oidcProviderId = process.env.OIDC_PROVIDER_ID ?? 'oidc';
+const oidcClientId = process.env.OIDC_CLIENT_ID;
+const oidcClientSecret = process.env.OIDC_CLIENT_SECRET;
+const oidcDiscoveryUrl = process.env.OIDC_DISCOVERY_URL;
+
+function positiveLimit(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const signUpLimit = positiveLimit(process.env.AUTH_SIGNUP_RATE_LIMIT_MAX, 5);
+const signInLimit = positiveLimit(process.env.AUTH_SIGNIN_RATE_LIMIT_MAX, 10);
+const resetLimit = positiveLimit(process.env.AUTH_RESET_RATE_LIMIT_MAX, 5);
+
+const plugins =
+  oidcClientId && oidcClientSecret && oidcDiscoveryUrl
+    ? [
+        genericOAuth({
+          config: [
+            {
+              providerId: oidcProviderId,
+              clientId: oidcClientId,
+              clientSecret: oidcClientSecret,
+              discoveryUrl: oidcDiscoveryUrl,
+              scopes: ['openid', 'email', 'profile'],
+              pkce: true,
+            },
+          ],
+        }),
+      ]
+    : [];
+
+const pool = new Pool({ connectionString: databaseUrl, max: 10 });
+
+export const auth = betterAuth({
+  database: pool,
+  secret,
+  baseURL,
+  basePath: '/api/auth',
+  trustedOrigins,
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    minPasswordLength: 12,
+    maxPasswordLength: 128,
+    password: {
+      hash: (password) =>
+        hash(password, {
+          memoryCost: 19_456,
+          timeCost: 2,
+          outputLen: 32,
+          parallelism: 1,
+        }),
+      verify: ({ hash: passwordHash, password }) =>
+        verify(passwordHash, password, {
+          memoryCost: 19_456,
+          timeCost: 2,
+          outputLen: 32,
+          parallelism: 1,
+        }),
+    },
+    sendResetPassword: async ({ user, url }) => {
+      sendAuthEmail({
+        to: user.email,
+        subject: 'Reset your KUROHA password',
+        url,
+        kind: 'password-reset',
+      });
+    },
+    revokeSessionsOnPasswordReset: true,
+    resetPasswordTokenExpiresIn: 60 * 60,
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: false,
+    expiresIn: 60 * 60 * 24,
+    sendVerificationEmail: async ({ user, url }) => {
+      sendAuthEmail({
+        to: user.email,
+        subject: 'Verify your KUROHA email',
+        url,
+        kind: 'verification',
+      });
+    },
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 30,
+    updateAge: 60 * 60 * 24,
+    cookieCache: {
+      enabled: false,
+    },
+  },
+  user: {
+    additionalFields: {
+      locale: {
+        type: 'string',
+        required: false,
+        defaultValue: 'en',
+        input: true,
+      },
+      theme: {
+        type: 'string',
+        required: false,
+        defaultValue: 'dark',
+        input: true,
+      },
+      reduceMotion: {
+        type: 'boolean',
+        required: false,
+        defaultValue: false,
+        input: true,
+      },
+    },
+  },
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    storage: 'database',
+    customRules: {
+      '/sign-in/email': { window: 900, max: signInLimit },
+      '/sign-up/email': { window: 3600, max: signUpLimit },
+      '/request-password-reset': { window: 900, max: resetLimit },
+    },
+  },
+  advanced: {
+    database: {
+      generateId: 'uuid',
+    },
+    useSecureCookies: process.env.NODE_ENV === 'production',
+    defaultCookieAttributes: {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+    },
+    ...(cookieDomain
+      ? {
+          crossSubDomainCookies: {
+            enabled: true,
+            domain: cookieDomain,
+          },
+        }
+      : {}),
+  },
+  plugins,
+});

@@ -22,6 +22,10 @@ jobs:
       CI: 'true'
       NEXT_TELEMETRY_DISABLED: '1'
       DATABASE_URL: postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-only-secret-at-least-32-characters-long
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      AUTH_DEV_EXPOSE_TOKENS: 'true'
 
     services:
       postgres:

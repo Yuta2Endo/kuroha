@@ -12,14 +12,19 @@
     "@kuroha/config": "workspace:*",
     "@kuroha/contracts": "workspace:*",
     "@kuroha/ui": "workspace:*",
+    "@node-rs/argon2": "2.2.2",
+    "better-auth": "1.7.29",
     "lucide-react": "1.87.0",
     "next": "16.5.0",
+    "pg": "8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "resend": "6.41.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",

@@ -36,6 +36,12 @@
 - `GET /users/me/sessions`
 - `DELETE /users/me/sessions/{sessionId}`
 
+> **Stage 03 implementation:** Better Auth serves these operations at
+> `/api/auth/*` (sign-up, sign-in, sign-out, verification, recovery, session
+> list/revocation, profile update). The NestJS product API exposes
+> `GET /api/v1/users/me`; it delegates session validation to Better Auth rather
+> than duplicating the endpoints.
+
 ### Portal
 - `GET /portal/overview`
 - `GET /portal/wikis`

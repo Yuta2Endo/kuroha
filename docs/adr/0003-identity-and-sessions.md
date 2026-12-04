@@ -1,11 +1,15 @@
 # ADR 0003: First-party identity and opaque sessions
 
-- **Status:** Provisional; implemented in Stage 03, subject to owner review
+- **Status:** Superseded by ADR 0004 (Better Auth + Resend). Retained for history.
 - **Date:** 2026-12-04
 - **Owners:** Project owner
 - **Related:** `docs/03_SYSTEM_ARCHITECTURE.md`, `docs/05_DATA_MODEL.md`,
   `docs/06_API_CONTRACT.md`, `docs/07_SECURITY_AND_PRIVACY.md`,
-  `docs/reports/STAGE_03_REPORT.md`
+  `docs/reports/STAGE_03_REPORT.md`, `docs/adr/0004-better-auth-and-resend.md`
+
+> **Superseded:** The owner selected Better Auth for D-09 after this ADR was
+> written. The active identity design is ADR 0004. This document describes the
+> retired custom implementation and the reasoning that led to it.
 
 ## Context
 

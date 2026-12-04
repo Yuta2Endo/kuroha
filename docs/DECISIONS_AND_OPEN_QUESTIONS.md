@@ -12,6 +12,9 @@
 - Typography: Exo 2; Inter for long-form readability.
 - Icon system: Lucide Outline + Filled and custom branded SVG icons.
 - Wiki examples may use subdomains such as `anime.kuroha.org`.
+- Application shape: Next.js web + NestJS API + worker.
+- Identity: Better Auth with email/password and optional generic OIDC.
+- Transactional email: Resend, with a development outbox fallback.
 
 ## Proposed technical defaults (not immutable owner decisions)
 
@@ -31,7 +34,7 @@ OpenCode must validate these against the actual repository, current stable versi
 ## Must be resolved before production
 
 1. Initial launch languages and fallback locale.
-2. Account identity provider and whether local password auth is needed.
+2. Account identity provider and whether local password auth is needed. — **Resolved:** Better Auth with email/password plus optional generic OIDC; Resend for verification and recovery.
 3. Wiki content license defaults and user choice model.
 4. Exact private/unlisted/public semantics.
 5. Default role matrix and whether custom roles are required in v1.

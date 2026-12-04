@@ -1,89 +1,53 @@
-import type {
-  AuthSession,
-  PublicUser,
-  RecoveryResponse,
-  RegisterResponse,
-} from '@kuroha/contracts';
+'use client';
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/api/v1'
-).replace(/\/$/, '');
+import { authClient } from './auth-client';
 
 export const AUTH_CHANGED_EVENT = 'kuroha:auth-changed';
 
 export class AuthApiError extends Error {
-  readonly status: number;
   readonly code: string;
 
-  constructor(message: string, status: number, code = 'REQUEST_FAILED') {
+  constructor(message: string, code = 'REQUEST_FAILED') {
     super(message);
     this.name = 'AuthApiError';
-    this.status = status;
     this.code = code;
   }
 }
 
-type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  body?: unknown;
+export type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  image?: string | null;
+  locale?: string | null;
+  theme?: string | null;
+  reduceMotion?: boolean | null;
+  createdAt: string | Date;
+  updatedAt: string | Date;
 };
 
-function readCookie(name: string): string | undefined {
-  if (typeof document === 'undefined') {
-    return undefined;
-  }
+export type AuthSession = {
+  id: string;
+  token: string;
+  userId: string;
+  expiresAt: string | Date;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+};
 
-  const prefix = `${name}=`;
-  for (const part of document.cookie.split(';')) {
-    const value = part.trim();
-    if (value.startsWith(prefix)) {
-      return decodeURIComponent(value.slice(prefix.length));
-    }
-  }
+export type DevEmail = {
+  to: string;
+  subject: string;
+  url: string;
+  kind: 'verification' | 'password-reset';
+  createdAt: string;
+};
 
-  return undefined;
-}
-
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const method = options.method ?? 'GET';
-  const headers = new Headers();
-
-  if (options.body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const csrfToken = readCookie('kuroha_csrf');
-    if (csrfToken) {
-      headers.set('X-CSRF-Token', csrfToken);
-    }
-  }
-
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers,
-    credentials: 'include',
-    cache: 'no-store',
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  const payload = (await response.json().catch(() => null)) as {
-    error?: { code?: string; message?: string };
-  } | null;
-
-  if (!response.ok) {
-    throw new AuthApiError(
-      payload?.error?.message ?? 'The request could not be completed.',
-      response.status,
-      payload?.error?.code ?? 'REQUEST_FAILED',
-    );
-  }
-
-  return payload as T;
+function raise(error: { message?: string; code?: string } | null): never {
+  throw new AuthApiError(error?.message ?? 'The request could not be completed.', error?.code);
 }
 
 export function notifyAuthChanged(): void {
@@ -92,73 +56,132 @@ export function notifyAuthChanged(): void {
   }
 }
 
-export async function ensureCsrf(): Promise<string> {
-  const response = await request<{ csrfToken: string }>('/auth/csrf');
-  return response.csrfToken;
+export async function getCurrentSession(): Promise<{
+  user: AuthUser;
+  session: AuthSession;
+} | null> {
+  const result = await authClient.getSession();
+  if (result.error) {
+    raise(result.error);
+  }
+  if (!result.data?.user) {
+    return null;
+  }
+  return {
+    user: result.data.user as AuthUser,
+    session: result.data.session as AuthSession,
+  };
 }
 
-export function register(input: {
-  email: string;
-  password: string;
-  displayName: string;
-}): Promise<RegisterResponse> {
-  return request<RegisterResponse>('/auth/register', { method: 'POST', body: input });
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  return (await getCurrentSession())?.user ?? null;
 }
 
-export function verifyEmail(token: string): Promise<{ status: 'verified' }> {
-  return request<{ status: 'verified' }>('/auth/verify-email', {
-    method: 'POST',
-    body: { token },
+export async function signIn(input: { email: string; password: string }) {
+  const result = await authClient.signIn.email(input);
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+  return result.data;
+}
+
+export async function signInWithOidc(provider: string) {
+  const result = await authClient.signIn.social({ provider, callbackURL: '/account' });
+  if (result.error) {
+    raise(result.error);
+  }
+  return result.data;
+}
+
+export async function signUp(input: { email: string; password: string; name: string }) {
+  const result = await authClient.signUp.email({
+    ...input,
+    callbackURL: '/login?verified=1',
   });
+  if (result.error) {
+    raise(result.error);
+  }
+  return result.data;
 }
 
-export function login(input: {
-  email: string;
-  password: string;
-}): Promise<{ user: PublicUser; csrfToken: string }> {
-  return request<{ user: PublicUser; csrfToken: string }>('/auth/login', {
-    method: 'POST',
-    body: input,
+export async function signOut(): Promise<void> {
+  const result = await authClient.signOut();
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+}
+
+export async function requestRecovery(email: string) {
+  const result = await authClient.requestPasswordReset({
+    email,
+    redirectTo: '/reset-password',
   });
+  if (result.error) {
+    raise(result.error);
+  }
+  return result.data;
 }
 
-export function logout(): Promise<void> {
-  return request<void>('/auth/logout', { method: 'POST' });
+export async function confirmRecovery(input: { token: string; newPassword: string }) {
+  const result = await authClient.resetPassword(input);
+  if (result.error) {
+    raise(result.error);
+  }
+  return result.data;
 }
 
-export function requestRecovery(email: string): Promise<RecoveryResponse> {
-  return request<RecoveryResponse>('/auth/recovery', {
-    method: 'POST',
-    body: { email },
-  });
+export async function verifyEmail(token: string) {
+  const result = await authClient.verifyEmail({ query: { token } });
+  if (result.error) {
+    raise(result.error);
+  }
+  return result.data;
 }
 
-export function confirmRecovery(input: {
-  token: string;
-  password: string;
-}): Promise<{ status: 'reset' }> {
-  return request<{ status: 'reset' }>('/auth/recovery/confirm', {
-    method: 'POST',
-    body: input,
-  });
-}
-
-export function getMe(): Promise<PublicUser> {
-  return request<PublicUser>('/users/me');
-}
-
-export function updateProfile(input: {
-  displayName?: string;
+export async function updateProfile(input: {
+  name?: string;
   locale?: string;
-  preferences?: Record<string, string | number | boolean | null>;
-}): Promise<PublicUser> {
-  return request<PublicUser>('/users/me', { method: 'PATCH', body: input });
+  theme?: string;
+  reduceMotion?: boolean;
+}) {
+  const result = await authClient.updateUser(input);
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+  return result.data;
 }
 
-export function listSessions(): Promise<{ sessions: AuthSession[] }> {
-  return request<{ sessions: AuthSession[] }>('/users/me/sessions');
+export async function listSessions(): Promise<AuthSession[]> {
+  const result = await authClient.listSessions();
+  if (result.error) {
+    raise(result.error);
+  }
+  return (result.data as AuthSession[] | null) ?? [];
 }
 
-export function revokeSession(sessionId: string): Promise<void> {
-  return request<void>(`/users/me/sessions/${sessionId}`, { method: 'DELETE' });
+export async function revokeSession(token: string): Promise<void> {
+  const result = await authClient.revokeSession({ token });
+  if (result.error) {
+    raise(result.error);
+  }
+}
+
+export async function fetchDevEmails(): Promise<DevEmail[]> {
+  const response = await fetch('/api/dev/outbox', { cache: 'no-store' });
+  if (!response.ok) {
+    return [];
+  }
+  const payload = (await response.json()) as { emails?: DevEmail[] };
+  return payload.emails ?? [];
+}
+
+export async function findDevEmail(
+  kind: DevEmail['kind'],
+  to: string,
+): Promise<DevEmail | undefined> {
+  const emails = await fetchDevEmails();
+  return emails.find((email) => email.kind === kind && email.to === to);
 }

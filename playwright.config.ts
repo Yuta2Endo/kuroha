@@ -45,6 +45,17 @@ export default defineConfig({
       url: 'http://localhost:3000',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+      env: {
+        DATABASE_URL: 'postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test',
+        BETTER_AUTH_SECRET: 'playwright-test-secret-at-least-32-characters-long',
+        BETTER_AUTH_URL: 'http://localhost:3000',
+        NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+        NEXT_PUBLIC_DEMO_MODE: 'true',
+        AUTH_DEV_EXPOSE_TOKENS: 'true',
+        AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
+        AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
+        AUTH_RESET_RATE_LIMIT_MAX: '1000',
+      },
     },
   ],
 });

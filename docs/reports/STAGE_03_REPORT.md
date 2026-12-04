@@ -8,6 +8,31 @@
 - **Branch:** `stage-03-identity`
 - **Remote:** `https://github.com/Yuta2Endo/kuroha` (not pushed)
 
+> **Revision 2 — Better Auth (2026-12-04).** After the first Stage 03 review, the
+> owner resolved D-09 in favour of Better Auth, requested OIDC support, and chose
+> Resend for email. The active design is
+> `docs/adr/0004-better-auth-and-resend.md`. Sections below describe the retired
+> custom identity implementation and are retained for history.
+>
+> Active implementation:
+>
+> - Better Auth 1.7.29 is hosted by Next.js at `/api/auth/*`.
+> - The NestJS API exposes `GET /api/v1/users/me` and validates sessions through
+>   Better Auth introspection; it no longer owns registration, login, recovery,
+>   or session storage.
+> - `002_better_auth.sql` creates `user`, `session`, `account`, `verification`,
+>   and `rateLimit`; `001_identity.sql` is retained but inactive.
+> - Resend is used when `RESEND_API_KEY` is set; otherwise the development
+>   outbox at `/dev/outbox` captures verification and recovery links.
+> - Generic OIDC is environment-gated and has not been tested against a live
+>   provider.
+> - Current verification: 5 Vitest files / 16 tests; 1 Jest suite / 3 tests;
+>   21 Playwright tests passed and 1 intentionally skipped; production build
+>   succeeds with 21 routes.
+>
+> The custom `/api/v1/auth/*`, CSRF, Origin, rate-limit, and session endpoints
+> listed in the historical sections are removed.
+
 ## 1. Scope
 
 Stage 03 introduces the first real account surface:
@@ -24,14 +49,13 @@ Explicitly out of scope:
 
 - Tenant membership, Wiki roles, and cross-tenant authorization.
 - Wiki creation, content, editing, media, search, or moderation.
-- MFA, passkeys, SSO, or enterprise identity federation.
-- Production email delivery.
+- MFA, passkeys, or a live provider-tested OIDC deployment.
+- A verified production Resend sender.
 - Deployment, DNS changes, production database migration, or spending.
 - Account deletion, data export, or legal retention policy.
 
-The owner asked for the best implementation without waiting for a separate
-provider decision. The identity-provider decision (D-09) is therefore treated as
-provisional and recorded in `docs/adr/0003-identity-and-sessions.md`.
+The owner selected Better Auth for D-09 after the first revision. The active
+identity design is recorded in `docs/adr/0004-better-auth-and-resend.md`.
 
 ## 2. Delivered workstreams
 

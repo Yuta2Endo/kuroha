@@ -37,4 +37,11 @@ describe('Health (e2e)', () => {
   it('returns 404 for an unknown API route', async () => {
     await request(app.getHttpServer()).get('/api/v1/unknown').expect(404);
   });
+
+  it('rejects unauthenticated access to /users/me', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/users/me').expect(401);
+
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    expect(response.body.error.requestId).toBeTruthy();
+  });
 });
