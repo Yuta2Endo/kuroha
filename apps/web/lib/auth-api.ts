@@ -249,6 +249,14 @@ export async function revokeSession(token: string): Promise<void> {
   }
 }
 
+export async function revokeOtherSessions(): Promise<void> {
+  const result = await authClient.revokeOtherSessions();
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+}
+
 export async function fetchDevEmails(): Promise<DevEmail[]> {
   const response = await fetch('/api/dev/outbox', { cache: 'no-store' });
   if (!response.ok) {

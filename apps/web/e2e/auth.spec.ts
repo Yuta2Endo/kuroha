@@ -136,6 +136,35 @@ test.describe('identity flows', () => {
     }
   });
 
+  test('signs out other sessions from account settings', async ({ page, request }) => {
+    const email = uniqueEmail('e2e-session-revoke-others');
+
+    await registerAndVerify(page, email, 'Other Sessions Tester');
+    await signIn(page, email, PASSWORD);
+
+    const secondSignIn = await request.post('http://localhost:3000/api/auth/sign-in/email', {
+      headers: { origin: 'http://localhost:3000' },
+      data: { email, password: PASSWORD },
+    });
+    expect(secondSignIn.status()).toBe(200);
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Revoke' })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Sign out other sessions' }).click();
+    await expect(page.getByText('Other sessions were signed out.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Revoke' })).toHaveCount(0);
+
+    const revokedSession = await request.get('http://localhost:3000/api/auth/get-session');
+    expect(revokedSession.status()).toBe(200);
+    expect(await revokedSession.json()).toBeNull();
+
+    const currentSession = await page.request.get('http://localhost:3000/api/auth/get-session');
+    expect(currentSession.status()).toBe(200);
+    expect((await currentSession.json()) as { user?: { email?: string } }).toMatchObject({
+      user: { email },
+    });
+  });
+
   test('requests and completes password recovery', async ({ page }) => {
     const email = uniqueEmail('e2e-recovery');
 

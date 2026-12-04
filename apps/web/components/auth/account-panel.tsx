@@ -22,6 +22,7 @@ import {
   getCurrentSession,
   getCurrentUser,
   listSessions,
+  revokeOtherSessions,
   revokeSession,
   signOut,
   updateProfile,
@@ -58,6 +59,7 @@ export function AccountPanel() {
   const [saving, setSaving] = useState(false);
 
   const [revokingToken, setRevokingToken] = useState<string | null>(null);
+  const [revokingOthers, setRevokingOthers] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -146,6 +148,26 @@ export function AccountPanel() {
       );
     } finally {
       setRevokingToken(null);
+    }
+  }
+
+  async function handleRevokeOtherSessions() {
+    setError(null);
+    setNotice(null);
+    setRevokingOthers(true);
+
+    try {
+      await revokeOtherSessions();
+      setSessions((current) =>
+        current.filter((session) => session.token === currentSession?.token),
+      );
+      setNotice('Other sessions were signed out.');
+    } catch (caught) {
+      setError(
+        caught instanceof AuthApiError ? caught.message : 'Other sessions could not be signed out.',
+      );
+    } finally {
+      setRevokingOthers(false);
     }
   }
 
@@ -319,6 +341,21 @@ export function AccountPanel() {
           <CardTitle>Sessions</CardTitle>
         </CardHeader>
         <CardContent>
+          {sessions.some((session) => session.token !== currentSession?.token) ? (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-2 p-3">
+              <p className="text-sm text-text-muted">Sign out every session except this one.</p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                isLoading={revokingOthers}
+                disabled={revokingToken !== null}
+                onClick={handleRevokeOtherSessions}
+              >
+                Sign out other sessions
+              </Button>
+            </div>
+          ) : null}
           {sessions.length === 0 ? (
             <p className="text-sm text-text-muted">No active sessions were found.</p>
           ) : (
@@ -346,7 +383,7 @@ export function AccountPanel() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      disabled={isCurrent}
+                      disabled={isCurrent || revokingOthers}
                       isLoading={revokingToken === session.token}
                       onClick={() => handleRevoke(session.token)}
                     >

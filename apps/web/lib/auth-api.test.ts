@@ -2,17 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   generateBackupCodes: vi.fn(),
+  revokeOtherSessions: vi.fn(),
 }));
 
 vi.mock('./auth-client', () => ({
   authClient: {
+    revokeOtherSessions: mocks.revokeOtherSessions,
     twoFactor: {
       generateBackupCodes: mocks.generateBackupCodes,
     },
   },
 }));
 
-import { AuthApiError, regenerateBackupCodes } from './auth-api';
+import { AuthApiError, regenerateBackupCodes, revokeOtherSessions } from './auth-api';
 
 describe('regenerateBackupCodes', () => {
   beforeEach(() => {
@@ -57,5 +59,34 @@ describe('regenerateBackupCodes', () => {
     });
 
     await expect(regenerateBackupCodes('password')).resolves.toEqual([]);
+  });
+});
+
+describe('revokeOtherSessions', () => {
+  beforeEach(() => {
+    mocks.revokeOtherSessions.mockReset();
+  });
+
+  it('revokes every session except the current one', async () => {
+    mocks.revokeOtherSessions.mockResolvedValue({ data: { status: true }, error: null });
+
+    await expect(revokeOtherSessions()).resolves.toBeUndefined();
+    expect(mocks.revokeOtherSessions).toHaveBeenCalledWith();
+  });
+
+  it('raises the Better Auth error with its code', async () => {
+    mocks.revokeOtherSessions.mockResolvedValue({
+      data: null,
+      error: { message: 'Session service unavailable', code: 'SERVICE_UNAVAILABLE' },
+    });
+
+    const caught = await revokeOtherSessions().catch((error: unknown) => error);
+
+    expect(caught).toBeInstanceOf(AuthApiError);
+    expect(caught).toMatchObject({
+      name: 'AuthApiError',
+      message: 'Session service unavailable',
+      code: 'SERVICE_UNAVAILABLE',
+    });
   });
 });

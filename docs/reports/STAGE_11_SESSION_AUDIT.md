@@ -56,6 +56,10 @@ The event deliberately records only that a session ended. It does not claim
 coarse but accurate history. A future increment can add precise events if the
 product needs to distinguish sign-out from revocation.
 
+The account bulk action `Sign out other sessions` calls Better Auth
+`POST /revoke-other-sessions`. Every deleted session writes its own generic
+`auth.session_ended` row; the current session is kept and gets no row.
+
 ## Safety properties
 
 - The hook runs only after an actual session row was deleted.
