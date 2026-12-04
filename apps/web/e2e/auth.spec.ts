@@ -57,11 +57,19 @@ test.describe('identity flows', () => {
 
     await expect(page.getByText('Signed in (password)')).toBeVisible();
     await page.getByLabel('Show').selectOption('session');
-    await expect(page.getByText('No activity matches this filter.')).toBeVisible();
+    await expect(page.getByText('No activity matches these filters.')).toBeVisible();
     await page.getByLabel('Show').selectOption('sign-in');
     await expect(page.getByText('Signed in (password)')).toBeVisible();
     await page.getByLabel('Show').selectOption('all');
     await expect(page.getByText(email)).toBeVisible();
+
+    await page.getByLabel('From', { exact: true }).fill('2000-01-01');
+    await page.getByLabel('To', { exact: true }).fill('2000-01-02');
+    await page.getByRole('button', { name: 'Apply dates' }).click();
+    await expect(page.getByText('No activity matches these filters.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear dates' }).click();
+    await expect(page.getByText('Signed in (password)')).toBeVisible();
+
     await expect(page.getByText('Current', { exact: true })).toBeVisible();
 
     const apiResponse = await page.request.get('http://localhost:3001/api/v1/users/me');

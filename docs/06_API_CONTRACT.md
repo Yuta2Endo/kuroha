@@ -240,8 +240,12 @@ came from sign-out, revocation, password-reset cleanup, or expiry. The default
 page size is 25 and no page exceeds 100; pass the returned `nextCursor` as
 `?cursor=` to load older events. `?category=` filters by `all` (default),
 `sign-in`, `session`, `password`, `mfa`, `passkey`, or `step-up`; the `password`
-category includes both password changes and password resets. An unknown
-category fails validation with 400. An invalid cursor returns 400
+category includes both password changes and password resets. `?from=` and `?to=`
+accept ISO 8601 timestamps: `from` is inclusive and `to` is exclusive. Both are
+optional and compose with the category and cursor. A range whose start is not
+before its end returns 400 `SECURITY_EVENT_RANGE_INVALID`. An unknown category or
+invalid timestamp fails validation with 400. An invalid cursor returns 400
 `SECURITY_EVENT_CURSOR_INVALID`. The endpoint does not expose other users' events
-or Wiki activity. See `docs/reports/STAGE_11_SECURITY_HISTORY.md` and
-`docs/reports/STAGE_11_SECURITY_HISTORY_FILTERS.md`.
+or Wiki activity. See `docs/reports/STAGE_11_SECURITY_HISTORY.md`,
+`docs/reports/STAGE_11_SECURITY_HISTORY_FILTERS.md`, and
+`docs/reports/STAGE_11_SECURITY_HISTORY_DATES.md`.

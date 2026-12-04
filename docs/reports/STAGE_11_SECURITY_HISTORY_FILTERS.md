@@ -94,7 +94,8 @@ event, and returns to all activity. It runs on desktop and mobile Chromium.
 
 ## Residual gaps
 
-- There is no date range, free-text search, or multi-category selection.
+- There is no free-text search or multi-category selection. Date range filtering
+  was added in `docs/reports/STAGE_11_SECURITY_HISTORY_DATES.md`.
 - A cursor is not bound to a category. The web client resets it on filter change;
   direct API callers must do the same or may skip events.
 - Pagination remains forward-only with no total count.

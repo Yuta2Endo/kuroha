@@ -215,6 +215,75 @@ describe('Account security history (e2e)', () => {
       .expect(400);
   });
 
+  it('filters auth events by date range', async () => {
+    const user = await createUser();
+
+    await recordEvent(user.id, 'auth.signed_in', '2026-12-05T09:59:00.000Z');
+    await recordEvent(user.id, 'auth.password_changed', '2026-12-05T10:00:00.000Z');
+    await recordEvent(user.id, 'auth.passkey_added', '2026-12-05T10:05:00.000Z');
+    await recordEvent(user.id, 'auth.session_ended', '2026-12-05T10:06:00.000Z');
+
+    const firstPage = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({
+        from: '2026-12-05T10:00:00.000Z',
+        to: '2026-12-05T10:06:00.000Z',
+        limit: 1,
+      })
+      .set(as(user))
+      .expect(200);
+
+    expect(firstPage.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.passkey_added',
+    ]);
+    expect(typeof firstPage.body.nextCursor).toBe('string');
+
+    const secondPage = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({
+        from: '2026-12-05T10:00:00.000Z',
+        to: '2026-12-05T10:06:00.000Z',
+        limit: 1,
+        cursor: firstPage.body.nextCursor,
+      })
+      .set(as(user))
+      .expect(200);
+
+    expect(secondPage.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.password_changed',
+    ]);
+    expect(secondPage.body.nextCursor).toBeNull();
+
+    const fromOnly = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ from: '2026-12-05T10:05:00.000Z' })
+      .set(as(user))
+      .expect(200);
+
+    expect(fromOnly.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.session_ended',
+      'auth.passkey_added',
+    ]);
+  });
+
+  it('rejects an invalid date range', async () => {
+    const user = await createUser();
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ from: '2026-12-05T10:06:00.000Z', to: '2026-12-05T10:00:00.000Z' })
+      .set(as(user))
+      .expect(400);
+
+    expect(response.body.error.code).toBe('SECURITY_EVENT_RANGE_INVALID');
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ from: 'not-a-date' })
+      .set(as(user))
+      .expect(400);
+  });
+
   it('rejects an invalid cursor', async () => {
     const user = await createUser();
 

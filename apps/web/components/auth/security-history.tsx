@@ -1,7 +1,7 @@
 'use client';
 
 import { History, RefreshCw } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 
 import type { SecurityEvent, SecurityEventCategory } from '@kuroha/contracts';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle } from '@kuroha/ui';
@@ -39,6 +39,36 @@ const METHOD_LABELS: Record<string, string> = {
   totp: 'authenticator app',
 };
 
+type DateRange = {
+  from: string | null;
+  to: string | null;
+};
+
+const EMPTY_RANGE: DateRange = { from: null, to: null };
+
+function parseDateInput(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1] ?? '');
+  const month = Number(match[2] ?? '');
+  const day = Number(match[3] ?? '');
+  const date = new Date(year, month - 1, day);
+
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return date;
+}
+
 function describe(event: SecurityEvent): string {
   const label = ACTION_LABELS[event.action] ?? event.action.replaceAll('_', ' ');
   const method = event.metadataRedacted.method;
@@ -66,14 +96,21 @@ export function SecurityHistory() {
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [category, setCategory] = useState<SecurityEventCategory>('all');
+  const [fromInput, setFromInput] = useState('');
+  const [toInput, setToInput] = useState('');
+  const [range, setRange] = useState<DateRange>(EMPTY_RANGE);
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function load(selectedCategory: SecurityEventCategory) {
+  async function load(selectedCategory: SecurityEventCategory, selectedRange: DateRange) {
     setBusy(true);
     try {
-      const page = await listSecurityEvents({ category: selectedCategory });
+      const page = await listSecurityEvents({
+        category: selectedCategory,
+        from: selectedRange.from ?? undefined,
+        to: selectedRange.to ?? undefined,
+      });
       setEvents(page.events);
       setNextCursor(page.nextCursor);
       setError(null);
@@ -94,7 +131,45 @@ export function SecurityHistory() {
     setEvents(null);
     setNextCursor(null);
     setError(null);
-    void load(next);
+    void load(next, range);
+  }
+
+  function handleRangeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    const from = fromInput ? parseDateInput(fromInput) : null;
+    const to = toInput ? parseDateInput(toInput) : null;
+
+    if ((fromInput && !from) || (toInput && !to)) {
+      setError('Choose valid start and end dates.');
+      return;
+    }
+
+    if (from && to && from.getTime() > to.getTime()) {
+      setError('The start date must be on or before the end date.');
+      return;
+    }
+
+    const nextRange: DateRange = {
+      from: from ? from.toISOString() : null,
+      to: to ? new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1).toISOString() : null,
+    };
+
+    setRange(nextRange);
+    setEvents(null);
+    setNextCursor(null);
+    void load(category, nextRange);
+  }
+
+  function handleClearRange() {
+    setFromInput('');
+    setToInput('');
+    setRange(EMPTY_RANGE);
+    setEvents(null);
+    setNextCursor(null);
+    setError(null);
+    void load(category, EMPTY_RANGE);
   }
 
   async function loadMore() {
@@ -104,7 +179,12 @@ export function SecurityHistory() {
 
     setLoadingMore(true);
     try {
-      const page = await listSecurityEvents({ cursor: nextCursor, category });
+      const page = await listSecurityEvents({
+        cursor: nextCursor,
+        category,
+        from: range.from ?? undefined,
+        to: range.to ?? undefined,
+      });
       setEvents((current) => [...(current ?? []), ...page.events]);
       setNextCursor(page.nextCursor);
       setError(null);
@@ -121,7 +201,7 @@ export function SecurityHistory() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load('all');
+    void load('all', EMPTY_RANGE);
   }, []);
 
   return (
@@ -137,7 +217,7 @@ export function SecurityHistory() {
           size="sm"
           isLoading={busy}
           disabled={loadingMore}
-          onClick={() => void load(category)}
+          onClick={() => void load(category, range)}
         >
           <RefreshCw className="size-4" aria-hidden="true" />
           Refresh
@@ -166,6 +246,55 @@ export function SecurityHistory() {
           </select>
         </div>
 
+        <form onSubmit={handleRangeSubmit} className="mt-3 flex flex-wrap items-end gap-3">
+          <label
+            htmlFor="security-activity-from"
+            className="flex flex-col gap-1 text-xs font-medium text-text-muted"
+          >
+            From
+            <input
+              id="security-activity-from"
+              type="date"
+              value={fromInput}
+              onChange={(event) => setFromInput(event.target.value)}
+              className="h-10 rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            />
+          </label>
+          <label
+            htmlFor="security-activity-to"
+            className="flex flex-col gap-1 text-xs font-medium text-text-muted"
+          >
+            To
+            <input
+              id="security-activity-to"
+              type="date"
+              value={toInput}
+              onChange={(event) => setToInput(event.target.value)}
+              className="h-10 rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            />
+          </label>
+          <Button
+            type="submit"
+            variant="secondary"
+            size="sm"
+            isLoading={busy}
+            disabled={loadingMore}
+          >
+            Apply dates
+          </Button>
+          {range.from || range.to ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy || loadingMore}
+              onClick={handleClearRange}
+            >
+              Clear dates
+            </Button>
+          ) : null}
+        </form>
+
         {error ? (
           <Alert variant="danger" className="mt-4">
             {error}
@@ -178,9 +307,9 @@ export function SecurityHistory() {
           </p>
         ) : events.length === 0 ? (
           <p className="mt-4 text-sm text-text-muted">
-            {category === 'all'
+            {category === 'all' && !range.from && !range.to
               ? 'No authentication changes have been recorded yet.'
-              : 'No activity matches this filter.'}
+              : 'No activity matches these filters.'}
           </p>
         ) : (
           <div>

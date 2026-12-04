@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsISO8601, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 import { SECURITY_EVENT_CATEGORIES, type SecurityEventCategory } from '@kuroha/contracts';
 
@@ -19,4 +19,12 @@ export class SecurityEventsQueryDto {
   @IsOptional()
   @IsIn(SECURITY_EVENT_CATEGORIES)
   category?: SecurityEventCategory;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  from?: string;
+
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  to?: string;
 }

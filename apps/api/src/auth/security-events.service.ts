@@ -33,6 +33,8 @@ export type SecurityEventPageOptions = {
   limit?: number;
   cursor?: string;
   category?: SecurityEventCategory;
+  from?: string;
+  to?: string;
 };
 
 function encodeCursor(row: SecurityEventRow): string {
@@ -76,12 +78,22 @@ export class SecurityEventsService {
     const cursor = options.cursor ? decodeCursor(options.cursor) : null;
     const category = options.category ?? 'all';
     const actions = category === 'all' ? null : CATEGORY_ACTIONS[category];
-    const parameters: unknown[] = [userId, limit + 1, actions];
+    const from = options.from ? new Date(options.from) : null;
+    const to = options.to ? new Date(options.to) : null;
+
+    if (from && to && from.getTime() >= to.getTime()) {
+      throw new BadRequestException({
+        code: 'SECURITY_EVENT_RANGE_INVALID',
+        message: 'The security event date range is not valid.',
+      });
+    }
+
+    const parameters: unknown[] = [userId, limit + 1, actions, from, to];
     let cursorFilter = '';
 
     if (cursor) {
       parameters.push(cursor.createdAt, cursor.id);
-      cursorFilter = 'and (created_at, id) < ($4::timestamptz, $5::uuid)';
+      cursorFilter = 'and (created_at, id) < ($6::timestamptz, $7::uuid)';
     }
 
     const result = await this.database.query<SecurityEventRow>(
@@ -90,6 +102,8 @@ export class SecurityEventsService {
         where actor_user_id = $1
           and action like 'auth.%'
           and ($3::text[] is null or action = any($3))
+          and ($4::timestamptz is null or created_at >= $4::timestamptz)
+          and ($5::timestamptz is null or created_at < $5::timestamptz)
         ${cursorFilter}
         order by created_at desc, id desc
         limit $2`,

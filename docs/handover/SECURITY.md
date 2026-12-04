@@ -17,7 +17,7 @@
 | CSP | Per-request nonce, `strict-dynamic`, no `unsafe-eval` in production, enforced in production |
 | Headers | HSTS in production, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`, COOP |
 | Authorization | Server-side tenant guards, explicit `wiki_id`, platform role plus named permission |
-| Audit | Append-only hash-chained events for password, passkey, OIDC, TOTP, and backup-code sign-ins, session ends, password changes and resets, factor changes, account-visible auth history, verification endpoint and CI script |
+| Audit | Append-only hash-chained events for password, passkey, OIDC, TOTP, and backup-code sign-ins, session ends, password changes and resets, factor changes, account-visible auth history with category and date filters, verification endpoint and CI script |
 | Uploads | Size/type allowlist, signature scan, controlled delivery route, no execution |
 | Rate limits | Sign-in, sign-up, recovery, general auth, community writes, feedback |
 | Secrets | Not committed; repository secret scan and dependency audit in CI |

@@ -25,6 +25,8 @@ export type SecurityEventPageOptions = {
   limit?: number;
   cursor?: string | null;
   category?: SecurityEventCategory;
+  from?: string;
+  to?: string;
 };
 
 export function listSecurityEvents(
@@ -39,6 +41,12 @@ export function listSecurityEvents(
   }
   if (options.category) {
     params.set('category', options.category);
+  }
+  if (options.from) {
+    params.set('from', options.from);
+  }
+  if (options.to) {
+    params.set('to', options.to);
   }
   const query = params.toString();
   return request(`/auth/security-events${query ? `?${query}` : ''}`);

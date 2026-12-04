@@ -29,6 +29,8 @@ export class SecurityEventsController {
       limit: query.limit,
       cursor: query.cursor,
       category: query.category,
+      from: query.from,
+      to: query.to,
     });
   }
 }
