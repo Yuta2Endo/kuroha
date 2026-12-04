@@ -58,7 +58,8 @@ before a production release. A checked local item is not a production guarantee.
       step-up grant for the account.
 - [x] Account settings list active sessions, revoke an individual session, and
       sign out every other session after an inline confirmation that shows how
-      many sessions will end.
+      many sessions will end. A signed-in account can also change its password
+      after confirming the current one and optionally sign out other sessions.
 - [x] API session validation is cached in memory per process for 30 seconds and
       checks the shared session table for revocation before reuse; a validated
       session may serve for up to 300 seconds while the web auth service is

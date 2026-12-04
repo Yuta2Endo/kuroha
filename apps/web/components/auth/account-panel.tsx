@@ -19,6 +19,7 @@ import {
 
 import {
   AuthApiError,
+  changePassword,
   getCurrentSession,
   getCurrentUser,
   listSessions,
@@ -57,6 +58,14 @@ export function AccountPanel() {
   const [theme, setTheme] = useState('dark');
   const [reduceMotion, setReduceMotion] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [revokeOthersOnChange, setRevokeOthersOnChange] = useState(true);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
 
   const [revokingToken, setRevokingToken] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
@@ -138,6 +147,58 @@ export function AccountPanel() {
       setError(caught instanceof AuthApiError ? caught.message : 'The profile could not be saved.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordError(null);
+    setPasswordNotice(null);
+
+    if (newPassword.length < 12) {
+      setPasswordError('The new password must be at least 12 characters.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError('The new passwords do not match.');
+      return;
+    }
+
+    setChangingPassword(true);
+
+    try {
+      await changePassword({
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: revokeOthersOnChange,
+      });
+      const [current, sessionList] = await Promise.all([getCurrentSession(), listSessions()]);
+      if (current) {
+        setUser(current.user);
+        setCurrentSession(current.session);
+        setSessions(sessionList);
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordNotice(
+        revokeOthersOnChange
+          ? 'Password changed. Other sessions were signed out.'
+          : 'Password changed.',
+      );
+    } catch (caught) {
+      if (caught instanceof AuthApiError && caught.code === 'INVALID_PASSWORD') {
+        setPasswordError('The current password is incorrect.');
+      } else if (caught instanceof AuthApiError && caught.code === 'PASSWORD_TOO_SHORT') {
+        setPasswordError('The new password is too short.');
+      } else {
+        setPasswordError(
+          caught instanceof AuthApiError ? caught.message : 'The password could not be changed.',
+        );
+      }
+    } finally {
+      setChangingPassword(false);
     }
   }
 
@@ -297,6 +358,77 @@ export function AccountPanel() {
                 Sign out
               </Button>
             </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Password</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form className="space-y-5" onSubmit={handlePasswordSubmit} noValidate>
+            <Input
+              label="Current password"
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="New password"
+                name="newPassword"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                required
+                hint="At least 12 characters."
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+              />
+              <Input
+                label="Confirm new password"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                required
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+              />
+            </div>
+
+            <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-border bg-surface-2 p-4 text-sm">
+              <input
+                id="account-revoke-other-sessions"
+                type="checkbox"
+                checked={revokeOthersOnChange}
+                onChange={(event) => setRevokeOthersOnChange(event.target.checked)}
+                aria-describedby="account-revoke-other-sessions-description"
+                className="mt-0.5 size-4 rounded border-border text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              />
+              <div>
+                <label
+                  htmlFor="account-revoke-other-sessions"
+                  className="block font-medium text-text"
+                >
+                  Sign out other sessions
+                </label>
+                <p id="account-revoke-other-sessions-description" className="mt-1 text-text-muted">
+                  Other devices will need to sign in again after the change.
+                </p>
+              </div>
+            </div>
+
+            {passwordError ? <Alert variant="danger">{passwordError}</Alert> : null}
+            {passwordNotice ? <Alert variant="success">{passwordNotice}</Alert> : null}
+
+            <Button type="submit" isLoading={changingPassword}>
+              Change password
+            </Button>
           </form>
         </CardContent>
       </Card>

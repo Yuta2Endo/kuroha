@@ -127,6 +127,32 @@ test.describe('identity flows', () => {
     }
   });
 
+  test('changes the account password from settings', async ({ page }) => {
+    const email = uniqueEmail('e2e-password-change');
+
+    await registerAndVerify(page, email, 'Password Tester');
+    await signIn(page, email, PASSWORD);
+    await page.goto('/account');
+
+    await page.getByLabel('Current password').fill('wrong-password-123');
+    await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByLabel('Confirm new password').fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByText('The current password is incorrect.')).toBeVisible();
+
+    await page.getByLabel('Current password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByText('Password changed. Other sessions were signed out.')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText(/Password changed/)).toBeVisible();
+
+    await page.locator('#main-content').getByRole('button', { name: 'Sign out' }).click();
+    await page.goto('/login');
+    await signIn(page, email, NEW_PASSWORD);
+    await expect(page.getByText('Signed in (password)').first()).toBeVisible();
+  });
+
   test('audits revocation of another session', async ({ page, request }) => {
     const email = uniqueEmail('e2e-session-revoke');
 

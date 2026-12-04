@@ -238,6 +238,19 @@ export async function updateProfile(input: {
   return result.data;
 }
 
+export async function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+  revokeOtherSessions?: boolean;
+}) {
+  const result = await authClient.changePassword(input);
+  if (result.error) {
+    raise(result.error);
+  }
+  notifyAuthChanged();
+  return result.data;
+}
+
 export async function listSessions(): Promise<AuthSession[]> {
   const result = await authClient.listSessions();
   if (result.error) {
