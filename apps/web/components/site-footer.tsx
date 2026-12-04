@@ -1,0 +1,48 @@
+import Link from 'next/link';
+
+import { brand, footerNav } from '@kuroha/config';
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t border-border bg-surface-1">
+      <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_2fr] lg:px-8">
+        <div className="max-w-sm space-y-3">
+          <p className="font-display text-lg font-semibold tracking-[0.22em] text-text">
+            {brand.name}
+          </p>
+          <p className="text-sm leading-relaxed text-text-muted">{brand.description}</p>
+          <p className="text-xs text-text-subtle">{brand.tagline}</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+          {footerNav.map((group) => (
+            <div key={group.title}>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-subtle">
+                {group.title}
+              </p>
+              <ul className="mt-3 space-y-2">
+                {group.links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className="rounded-sm text-sm text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="border-t border-border">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-text-subtle sm:px-6 lg:px-8">
+          <p>© {new Date().getFullYear()} KUROHA. All rights reserved.</p>
+          <p>Preview foundation build · No accounts or publishing yet.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}

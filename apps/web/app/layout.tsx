@@ -1,0 +1,68 @@
+import type { Metadata, Viewport } from 'next';
+import { Exo_2, Inter } from 'next/font/google';
+import { cookies } from 'next/headers';
+import type { ReactNode } from 'react';
+
+import { SkipLink } from '@kuroha/ui';
+
+import { SiteFooter } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
+
+import './globals.css';
+
+const exo = Exo_2({
+  subsets: ['latin'],
+  variable: '--font-exo',
+  display: 'swap',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL('https://kuroha.org'),
+  title: {
+    default: 'KUROHA — Knowledge Without Boundaries.',
+    template: '%s · KUROHA',
+  },
+  description:
+    'KUROHA is a network of independent, community-maintained wikis for knowledge that deserves a home.',
+  applicationName: 'KUROHA',
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0B0B0F' },
+    { media: '(prefers-color-scheme: light)', color: '#F4F2F0' },
+  ],
+};
+
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const cookieStore = await cookies();
+  const theme = cookieStore.get('kuroha-theme')?.value === 'light' ? 'light' : 'dark';
+
+  return (
+    <html
+      lang="en"
+      data-theme={theme}
+      className={`${exo.variable} ${inter.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-dvh bg-bg text-text antialiased">
+        <SkipLink />
+        <SiteHeader initialTheme={theme} />
+        <main id="main-content">{children}</main>
+        <SiteFooter />
+      </body>
+    </html>
+  );
+}

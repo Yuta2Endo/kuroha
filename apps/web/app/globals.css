@@ -1,0 +1,3 @@
+@import 'tailwindcss';
+@import '@kuroha/ui/styles.css';
+@source '../../../packages/ui/src';
