@@ -55,6 +55,7 @@ const signUpLimit = positiveLimit(process.env.AUTH_SIGNUP_RATE_LIMIT_MAX, 5);
 const signInLimit = positiveLimit(process.env.AUTH_SIGNIN_RATE_LIMIT_MAX, 10);
 const resetLimit = positiveLimit(process.env.AUTH_RESET_RATE_LIMIT_MAX, 5);
 const twoFactorLimit = positiveLimit(process.env.AUTH_TWO_FACTOR_RATE_LIMIT_MAX, 3);
+const changePasswordLimit = positiveLimit(process.env.AUTH_CHANGE_PASSWORD_RATE_LIMIT_MAX, 3);
 const generalLimit = positiveLimit(process.env.AUTH_GENERAL_RATE_LIMIT_MAX, 100);
 
 async function afterAuthAudit(entry: AuthAuditEntry | null): Promise<void> {
@@ -194,6 +195,7 @@ export const auth = betterAuth({
       '/sign-up/email': { window: 3600, max: signUpLimit },
       '/request-password-reset': { window: 900, max: resetLimit },
       '/two-factor/verify-totp': { window: 10, max: twoFactorLimit },
+      '/change-password': { window: 10, max: changePasswordLimit },
     },
   },
   hooks: {

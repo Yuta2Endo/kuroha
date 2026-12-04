@@ -116,4 +116,27 @@ describe('apiRequest step-up challenge', () => {
     expect(error).toMatchObject({ message: 'Not allowed.', status: 403, code: 'FORBIDDEN' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves the retry window of a rate-limited response', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(429, {
+        error: {
+          code: 'STEP_UP_RATE_LIMITED',
+          message: 'Too many confirmation attempts. Try again later.',
+          retryAfterSeconds: 42,
+        },
+      }),
+    );
+
+    const error = await apiRequest('/auth/step-up', {}, { retryOnStepUp: false }).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(WikiApiError);
+    expect(error).toMatchObject({
+      status: 429,
+      code: 'STEP_UP_RATE_LIMITED',
+      retryAfterSeconds: 42,
+    });
+  });
 });

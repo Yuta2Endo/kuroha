@@ -462,6 +462,13 @@ export class StepUpService {
         );
       }
 
+      if (response.status === 429) {
+        throw this.rateLimited(
+          'Too many authenticator attempts. Try again later.',
+          parseRetryAfter(response.headers.get('retry-after')),
+        );
+      }
+
       throw new HttpException(
         {
           code: 'STEP_UP_UNAVAILABLE',
@@ -545,7 +552,7 @@ export class StepUpService {
   private async enforceRateLimit(userId: string): Promise<void> {
     const windowSeconds = 900;
     const max = 10;
-    const result = await this.database.query<{ count: number }>(
+    const result = await this.database.query<{ count: number; window_start: Date }>(
       `insert into auth_rate_limits (rate_key, window_start, count)
        values ($1, now(), 1)
        on conflict (rate_key) do update
@@ -557,20 +564,39 @@ export class StepUpService {
                when auth_rate_limits.window_start < now() - make_interval(secs => $2) then now()
                else auth_rate_limits.window_start
              end
-       returning count`,
+       returning count, window_start`,
       [`step-up:${userId}`, windowSeconds],
     );
 
     if ((result.rows[0]?.count ?? 0) > max) {
-      throw new HttpException(
-        {
-          code: 'STEP_UP_RATE_LIMITED',
-          message: 'Too many confirmation attempts. Try again later.',
-        },
-        429,
+      const startedAt = result.rows[0]?.window_start?.getTime() ?? Date.now();
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      throw this.rateLimited(
+        'Too many confirmation attempts. Try again later.',
+        Math.max(1, windowSeconds - elapsed),
       );
     }
   }
+
+  private rateLimited(message: string, retryAfterSeconds?: number): HttpException {
+    return new HttpException(
+      {
+        code: 'STEP_UP_RATE_LIMITED',
+        message,
+        ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+      },
+      429,
+    );
+  }
+}
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  const seconds = Number(value);
+  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
 }
 
 function parseTransports(value: string): AuthenticatorTransportFuture[] {

@@ -114,6 +114,7 @@ test.describe('identity flows', () => {
     await expect(page.getByText(/Password changed/)).toBeVisible();
 
     await page.locator('#main-content').getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goto('/login');
     await signIn(page, email, NEW_PASSWORD);
     await page.reload();

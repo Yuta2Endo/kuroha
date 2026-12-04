@@ -14,8 +14,8 @@ import {
   type StepUpMethod,
 } from '@/lib/step-up-api';
 import { subscribeToStepUpChallenges, type StepUpChallenge } from '@/lib/step-up-challenge';
+import { stepUpErrorMessage } from '@/lib/step-up-errors';
 import { stepUpScopeLabel } from '@/lib/step-up-scope-labels';
-import { WikiApiError } from '@/lib/api-request';
 
 type Method = 'password' | 'code' | 'passkey';
 
@@ -149,11 +149,7 @@ export function StepUpGate() {
       ) {
         setError('Passkey confirmation was cancelled.');
       } else {
-        setError(
-          caught instanceof WikiApiError
-            ? caught.message
-            : 'The confirmation could not be completed.',
-        );
+        setError(stepUpErrorMessage(caught));
       }
     } finally {
       setBusy(false);

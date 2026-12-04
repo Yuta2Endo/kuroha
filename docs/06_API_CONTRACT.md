@@ -243,8 +243,12 @@ fails DTO validation with `VALIDATION_ERROR`), 400 `STEP_UP_UNAVAILABLE` when no
 password is set or the session cookie is missing, 503 `STEP_UP_UNAVAILABLE` when
 the auth service is unreachable, 400 `STEP_UP_TOTP_UNAVAILABLE` when the account
 has not enabled TOTP, 401 `STEP_UP_INVALID_CREDENTIALS` or `STEP_UP_INVALID_CODE`,
-and 429 `STEP_UP_RATE_LIMITED` or `STEP_UP_TOTP_LOCKED`. Production requires both
-flags.
+and 429 `STEP_UP_RATE_LIMITED` or `STEP_UP_TOTP_LOCKED`. `STEP_UP_RATE_LIMITED`
+covers both the local limit of ten attempts per account in 15 minutes and an
+upstream Better Auth limit on authenticator verification; when a window is known,
+the body includes `retryAfterSeconds` and the response carries `Retry-After`.
+`STEP_UP_TOTP_LOCKED` follows repeated wrong authenticator codes. Production
+requires both flags.
 See `docs/reports/STAGE_11_STEP_UP.md` and
 `docs/reports/STAGE_11_STEP_UP_TOTP.md`.
 

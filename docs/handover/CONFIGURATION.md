@@ -22,6 +22,7 @@
 | `AUTH_SIGNIN_RATE_LIMIT_MAX` | no | `10` | |
 | `AUTH_RESET_RATE_LIMIT_MAX` | no | `5` | |
 | `AUTH_TWO_FACTOR_RATE_LIMIT_MAX` | no | `3` | TOTP verification, per 10-second window |
+| `AUTH_CHANGE_PASSWORD_RATE_LIMIT_MAX` | no | `3` | Password changes, per 10-second window |
 | `AUTH_GENERAL_RATE_LIMIT_MAX` | no | `100` | |
 | `OIDC_PROVIDER_ID` | no | unset | All four OIDC values must be set together |
 | `OIDC_CLIENT_ID` | no | unset | |

@@ -15,17 +15,25 @@ export type ApiErrorBody = {
   code?: string;
   message?: string;
   scope?: string;
+  retryAfterSeconds?: number;
 };
 
 export class WikiApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly retryAfterSeconds?: number;
 
-  constructor(message: string, status: number, code = 'REQUEST_FAILED') {
+  constructor(
+    message: string,
+    status: number,
+    code = 'REQUEST_FAILED',
+    retryAfterSeconds?: number,
+  ) {
     super(message);
     this.name = 'WikiApiError';
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -94,6 +102,7 @@ async function performRequest<T>(
       error?.message ?? fallbackMessage,
       response.status,
       error?.code ?? 'REQUEST_FAILED',
+      error?.retryAfterSeconds,
     );
   }
 

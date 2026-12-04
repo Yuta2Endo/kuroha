@@ -61,4 +61,7 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await submit.click();
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
+  await expect(
+    page.locator('#main-content').getByRole('button', { name: 'Sign out', exact: true }),
+  ).toBeVisible();
 }

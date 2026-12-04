@@ -14,6 +14,7 @@ type ErrorBody = {
     message: string;
     requestId: string;
     scope?: string;
+    retryAfterSeconds?: number;
   };
 };
 
@@ -30,6 +31,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let code = 'INTERNAL_ERROR';
     let message = 'An unexpected error occurred.';
     let scope: string | undefined;
+    let retryAfterSeconds: number | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -51,6 +53,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         if (typeof body.scope === 'string') {
           scope = body.scope;
         }
+        if (
+          typeof body.retryAfterSeconds === 'number' &&
+          Number.isInteger(body.retryAfterSeconds) &&
+          body.retryAfterSeconds > 0
+        ) {
+          retryAfterSeconds = body.retryAfterSeconds;
+        }
       }
 
       if (code === 'INTERNAL_ERROR' && status < 500) {
@@ -71,8 +80,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message,
         requestId: request.requestId ?? 'unavailable',
         ...(scope ? { scope } : {}),
+        ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
       },
     };
+
+    if (retryAfterSeconds !== undefined) {
+      response.setHeader('Retry-After', String(retryAfterSeconds));
+    }
 
     response.status(status).json(body);
   }

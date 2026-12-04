@@ -93,9 +93,10 @@ raise it for tests.
 
 - Only the `wiki:update` scope is exercised through the dialog; platform
   permissions are covered by API tests.
-- The step-up service maps Better Auth's 429 to 503, so a genuine upstream rate
-  limit reaches the person as "temporarily unavailable" without a `Retry-After`
-  hint. The tests raise the limit instead of exercising that path.
+- The step-up service used to map Better Auth's 429 to 503; it now returns 429
+  `STEP_UP_RATE_LIMITED` with a retry window where one is known, covered by
+  `STAGE_11_STEP_UP_RATE_LIMITS.md`. The E2E suite still raises the limit rather
+  than driving the dialog through a real upstream 429.
 - The dialog still runs only in Chromium, because the virtual authenticator uses
   the Chrome DevTools Protocol.
 - Focus trap, Escape, and method switching are not asserted directly; axe and the

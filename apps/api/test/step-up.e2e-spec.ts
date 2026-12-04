@@ -172,10 +172,16 @@ describe('Step-up confirmation (e2e)', () => {
     return Number(result.rows[0]?.count ?? 0);
   }
 
-  function mockTotpResponse(status: number, body: unknown, ok = status < 400): void {
+  function mockTotpResponse(
+    status: number,
+    body: unknown,
+    ok = status < 400,
+    headers: Record<string, string> = {},
+  ): void {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok,
       status,
+      headers: new Headers(headers),
       json: async () => body,
     } as unknown as Response);
   }
@@ -560,6 +566,47 @@ describe('Step-up confirmation (e2e)', () => {
       .send({ code: '123456', scope: 'platform:flags_manage' })
       .expect(429);
     expect(response.body.error.code).toBe('STEP_UP_TOTP_LOCKED');
+  });
+
+  it('reports an upstream authenticator rate limit with its retry window', async () => {
+    const user = await createUser();
+    mockTotpResponse(429, { message: 'Too many requests. Please try again later.' }, false, {
+      'retry-after': '45',
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ code: '123456', scope: 'platform:flags_manage' })
+      .expect(429);
+
+    expect(response.body.error.code).toBe('STEP_UP_RATE_LIMITED');
+    expect(response.body.error.retryAfterSeconds).toBe(45);
+    expect(response.headers['retry-after']).toBe('45');
+    expect(await stepUpAuditCount(user.id, 'auth.step_up')).toBe(0);
+  });
+
+  it('reports the local confirmation limit with its retry window', async () => {
+    const user = await createUser();
+    await createPassword(user);
+    await database.query(
+      `insert into auth_rate_limits (rate_key, window_start, count)
+       values ($1, now(), 10)`,
+      [`step-up:${user.id}`],
+    );
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ password: PASSWORD, scope: 'platform:flags_manage' })
+      .expect(429);
+
+    const retryAfterSeconds = response.body.error.retryAfterSeconds as number;
+    expect(response.body.error.code).toBe('STEP_UP_RATE_LIMITED');
+    expect(retryAfterSeconds).toBeGreaterThan(0);
+    expect(retryAfterSeconds).toBeLessThanOrEqual(900);
+    expect(response.headers['retry-after']).toBe(String(retryAfterSeconds));
+    expect(await stepUpAuditCount(user.id, 'auth.step_up')).toBe(0);
   });
 
   it('reports authenticator verification outages without granting access', async () => {
