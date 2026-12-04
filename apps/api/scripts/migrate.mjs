@@ -9,10 +9,10 @@ try {
   // Environment variables may be supplied by the shell or CI.
 }
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 
 if (!databaseUrl) {
-  console.error('DATABASE_URL is required to run migrations.');
+  console.error('MIGRATION_DATABASE_URL or DATABASE_URL is required to run migrations.');
   process.exit(1);
 }
 

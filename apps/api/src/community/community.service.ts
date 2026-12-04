@@ -18,6 +18,7 @@ import type {
 } from '@kuroha/contracts';
 
 import { DatabaseService } from '../database/database.service';
+import { RequestContextService } from '../database/request-context.service';
 import { FeatureFlagsService } from '../features/feature-flags.service';
 import { MarkdownService } from '../content/markdown.service';
 import { AuditService } from '../tenancy/audit.service';
@@ -78,6 +79,7 @@ type ReportRow = {
 export class CommunityService {
   constructor(
     @Inject(DatabaseService) private readonly database: DatabaseService,
+    @Inject(RequestContextService) private readonly requestContext: RequestContextService,
     @Inject(MarkdownService) private readonly markdown: MarkdownService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WikiAccessService) private readonly access: WikiAccessService,
@@ -392,60 +394,64 @@ export class CommunityService {
         message: 'Reporting is disabled for this Wiki.',
       });
     }
-    await this.enforceRateLimit('report', userId, 20, 3600);
+    // The report body names a Wiki, while the route has no Wiki path parameter.
+    // Once the Wiki and access are validated, scope the remaining reads and
+    // writes to that tenant so RLS permits the target lookup and report insert.
+    return this.requestContext.run({ userId, wikiId: row.id }, async () => {
+      await this.enforceRateLimit('report', userId, 20, 3600);
 
-    const target = await this.reportTarget(row.id, input.targetType, input.targetId);
-    if (!target) {
-      throw new NotFoundException({
-        code: 'REPORT_TARGET_NOT_FOUND',
-        message: 'Target not found.',
-      });
-    }
-    if (target.authorId === userId) {
-      throw new BadRequestException({
-        code: 'REPORT_OWN_CONTENT',
-        message: 'You cannot report your own content.',
-      });
-    }
+      const target = await this.reportTarget(row.id, input.targetType, input.targetId);
+      if (!target) {
+        throw new NotFoundException({
+          code: 'REPORT_TARGET_NOT_FOUND',
+          message: 'Target not found.',
+        });
+      }
+      if (target.authorId === userId) {
+        throw new BadRequestException({
+          code: 'REPORT_OWN_CONTENT',
+          message: 'You cannot report your own content.',
+        });
+      }
 
-    let reportId: string;
-    try {
-      const inserted = await this.database.query<{ id: string }>(
-        `insert into content_reports
+      let reportId: string;
+      try {
+        const inserted = await this.database.query<{ id: string }>(
+          `insert into content_reports
            (wiki_id, reporter_id, target_type, target_id, reason_code, reason_text)
          values ($1, $2, $3, $4, $5, $6)
          returning id`,
-        [
-          row.id,
-          userId,
-          input.targetType,
-          input.targetId,
-          input.reasonCode,
-          input.reasonText?.trim() ?? '',
-        ],
-      );
-      reportId = inserted.rows[0]?.id ?? '';
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new ConflictException({
-          code: 'REPORT_ALREADY_OPEN',
-          message: 'You already have an open report for this content.',
-        });
+          [
+            row.id,
+            userId,
+            input.targetType,
+            input.targetId,
+            input.reasonCode,
+            input.reasonText?.trim() ?? '',
+          ],
+        );
+        reportId = inserted.rows[0]?.id ?? '';
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new ConflictException({
+            code: 'REPORT_ALREADY_OPEN',
+            message: 'You already have an open report for this content.',
+          });
+        }
+        throw error;
       }
-      throw error;
-    }
 
-    await this.audit.record({
-      actorUserId: userId,
-      wikiId: row.id,
-      action: 'report.created',
-      targetType: input.targetType,
-      targetId: input.targetId,
-      metadataRedacted: { reasonCode: input.reasonCode },
-    });
+      await this.audit.record({
+        actorUserId: userId,
+        wikiId: row.id,
+        action: 'report.created',
+        targetType: input.targetType,
+        targetId: input.targetId,
+        metadataRedacted: { reasonCode: input.reasonCode },
+      });
 
-    const moderators = await this.database.query<{ user_id: string }>(
-      `select w.owner_user_id as user_id
+      const moderators = await this.database.query<{ user_id: string }>(
+        `select w.owner_user_id as user_id
          from wikis w where w.id = $1
        union
        select ra.user_id
@@ -453,20 +459,21 @@ export class CommunityService {
          join wiki_memberships m on m.wiki_id = ra.wiki_id and m.user_id = ra.user_id
         where ra.wiki_id = $1 and ra.role in ('owner', 'admin', 'moderator')
           and m.status = 'active'`,
-      [row.id],
-    );
-    for (const moderator of moderators.rows) {
-      await this.notifications.notify({
-        recipientUserId: moderator.user_id,
-        wikiId: row.id,
-        type: 'report.created',
-        title: 'New content report',
-        message: `A ${input.targetType} was reported for ${input.reasonCode}.`,
-        href: `/w/${row.slug}/moderation`,
-      });
-    }
+        [row.id],
+      );
+      for (const moderator of moderators.rows) {
+        await this.notifications.notify({
+          recipientUserId: moderator.user_id,
+          wikiId: row.id,
+          type: 'report.created',
+          title: 'New content report',
+          message: `A ${input.targetType} was reported for ${input.reasonCode}.`,
+          href: `/w/${row.slug}/moderation`,
+        });
+      }
 
-    return { id: reportId, status: 'open' as const };
+      return { id: reportId, status: 'open' as const };
+    });
   }
 
   async getQueue(wikiId: string, status?: string): Promise<ModerationQueue> {

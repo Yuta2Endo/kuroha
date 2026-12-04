@@ -72,6 +72,18 @@ try {
        SET last_sequence = 0, last_hash = repeat('0', 64), updated_at = now()
      WHERE id = true
   `);
+  await client.query(`
+    DO $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kuroha_app') THEN
+        -- Test-only privileges: the suite truncates tables between cases and
+        -- resets the audit cursor directly. Production grants stay narrower.
+        EXECUTE 'GRANT TRUNCATE ON ALL TABLES IN SCHEMA public TO kuroha_app';
+        EXECUTE 'GRANT SELECT, UPDATE ON audit_chain_state TO kuroha_app';
+      END IF;
+    END
+    $$;
+  `);
   console.log('Reset KUROHA test database rows.');
 } finally {
   await client.end();

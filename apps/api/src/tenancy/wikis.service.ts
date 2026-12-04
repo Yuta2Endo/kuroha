@@ -195,6 +195,10 @@ export class WikisService {
           throw new Error('Wiki insert returned no row.');
         }
 
+        // The new Wiki becomes this transaction's tenant scope so the owner
+        // bootstrap rows satisfy the same tenant policies as normal writes.
+        await client.query(`select set_config('app.wiki_id', $1, true)`, [wiki.id]);
+
         await client.query(
           `insert into wiki_memberships (wiki_id, user_id, status)
            values ($1, $2, 'active')`,

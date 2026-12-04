@@ -3,6 +3,7 @@
 - Date: 2026-12-04
 - Scope: request-scoped database context and content/community policies
 - Status: implemented locally; not enforced; not deployed
+- Superseded by: `docs/reports/STAGE_11_RLS_STAGE_E.md` (local enforcement)
 
 This increment adds the API request context planned in Stage A and the
 content/community policies planned in Stage C. The API still connects as the

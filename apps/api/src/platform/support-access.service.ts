@@ -15,6 +15,7 @@ import type {
 } from '@kuroha/contracts';
 
 import { DatabaseService } from '../database/database.service';
+import { RequestContextService } from '../database/request-context.service';
 import { NotificationService } from '../community/notification.service';
 import { AuditService } from '../tenancy/audit.service';
 import { PlatformAccessService } from './platform-access.service';
@@ -42,6 +43,7 @@ export class SupportAccessService {
     @Inject(PlatformAccessService) private readonly platformAccess: PlatformAccessService,
     @Inject(PlatformTenantsService) private readonly tenants: PlatformTenantsService,
     @Inject(NotificationService) private readonly notifications: NotificationService,
+    @Inject(RequestContextService) private readonly requestContext: RequestContextService,
   ) {}
 
   async list(access: PlatformAccess): Promise<SupportAccessList> {
@@ -161,21 +163,26 @@ export class SupportAccessService {
     });
 
     if (input.kind === 'break_glass') {
-      const admins = await this.database.query<{ user_id: string }>(
-        `select user_id from platform_staff
-          where role = 'platform_admin' and status = 'active' and user_id <> $1`,
-        [access.userId],
-      );
-      for (const admin of admins.rows) {
-        await this.notifications.notify({
-          recipientUserId: admin.user_id,
-          wikiId,
-          type: 'platform.break_glass',
-          title: 'Break-glass access granted',
-          message: `Break-glass access to ${tenant.slug} was granted for ${input.reasonCode}.`,
-          href: '/platform/support',
-        });
-      }
+      // The support route is Wiki-scoped, so platform_staff is not readable
+      // through the request tenant context. Resolving the other admins and
+      // notifying them is a trusted platform side effect, not caller data.
+      await this.requestContext.run({ system: true }, async () => {
+        const admins = await this.database.query<{ user_id: string }>(
+          `select user_id from platform_staff
+            where role = 'platform_admin' and status = 'active' and user_id <> $1`,
+          [access.userId],
+        );
+        for (const admin of admins.rows) {
+          await this.notifications.notify({
+            recipientUserId: admin.user_id,
+            wikiId,
+            type: 'platform.break_glass',
+            title: 'Break-glass access granted',
+            message: `Break-glass access to ${tenant.slug} was granted for ${input.reasonCode}.`,
+            href: '/platform/support',
+          });
+        }
+      });
     }
 
     return this.get(grantId);

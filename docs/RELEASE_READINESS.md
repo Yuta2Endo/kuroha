@@ -38,10 +38,10 @@ before a production release. A checked local item is not a production guarantee.
       the WebAuthn RP ID and origin are configurable.
 - [x] A separate step-up challenge re-confirms the account password before
       privileged platform and Wiki mutations.
-- [ ] PostgreSQL row-level security as defense in depth. Request, public, and
-      scoped platform contexts plus Stage B/C/D policies are installed locally,
-      but the API still connects as the owner, so RLS is not enforced. See
-      `docs/security/RLS_DESIGN.md`.
+- [x] PostgreSQL row-level security as defense in depth. Forced policies, request,
+      public, and scoped platform contexts, and a non-owner runtime role are
+      enforced locally and exercised by the full app-role suites. The production
+      policy review remains in the blocker list. See `docs/security/RLS_DESIGN.md`.
 - [ ] Production secret manager and rotation procedure.
 - [ ] Production antivirus for uploaded media.
 - [ ] Independent security review and penetration test.
@@ -88,8 +88,9 @@ before a production release. A checked local item is not a production guarantee.
 
 ## Known production blockers
 
-1. PostgreSQL RLS (request, public, and scoped platform contexts and Stage
-   B/C/D policies installed locally; not enforced; Stage E remains).
+1. PostgreSQL RLS production review: local enforcement, a non-owner runtime
+   role, and a local restore drill are complete; the policies and role split
+   still need review against the managed database and real data.
 2. Managed backups with approved RPO/RTO and a production restore drill.
 3. Object storage/CDN and production media antivirus.
 4. Verified production email sender and TLS automation.

@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 /**
- * Provision the staged RLS roles.
+ * Provision the RLS roles and the runtime table grants.
  *
- * This does not switch the API to the non-owner role and does not enable
- * FORCE ROW LEVEL SECURITY. It creates the roles and grants the minimum table
- * privileges needed for a later runtime cut-over.
+ * Run this as the database owner through MIGRATION_DATABASE_URL. It creates the
+ * roles, enables login for the app role when KUROHA_APP_PASSWORD is set, and
+ * grants the privileges the API needs at runtime. FORCE ROW LEVEL SECURITY is
+ * installed by migration 019.
  *
  * Roles:
  *   kuroha_migrator - schema owner for a later ownership transfer (NOLOGIN)
- *   kuroha_app      - API runtime role, subject to RLS when it is used
+ *   kuroha_app      - API runtime role, subject to RLS
  *
  * The script refuses to run against a non-local database unless
  * RLS_PROVISION_CONFIRM=yes is set. Set KUROHA_APP_PASSWORD to give the app
- * role a password when the runtime actually needs to log in.
+ * role a password when the runtime actually needs to log in; an existing role
+ * is switched to LOGIN with that password.
  */
 import path from 'node:path';
 
@@ -24,10 +26,10 @@ try {
   // Environment variables may be supplied by the shell or CI.
 }
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 
 if (!databaseUrl) {
-  console.error('DATABASE_URL is required to provision RLS roles.');
+  console.error('MIGRATION_DATABASE_URL or DATABASE_URL is required to provision RLS roles.');
   process.exit(1);
 }
 
@@ -65,13 +67,16 @@ try {
     $$;
   `);
 
+  if (appPassword) {
+    await client.query(`alter role ${appRole} login password ${quoteLiteral(appPassword)}`);
+  }
+
   await client.query(`grant connect on database ${quoteIdent(database)} to ${appRole}`);
   await client.query(`grant usage on schema public to ${appRole}`);
   await client.query(`grant usage on schema public to ${migratorRole}`);
 
   // Exclude migration bookkeeping and the audit chain cursor. The audit chain
-  // trigger currently runs with invoker rights, so a runtime cut-over still
-  // needs a SECURITY DEFINER trigger or an explicit, reviewed grant.
+  // trigger is SECURITY DEFINER, so runtime inserts do not need the cursor.
   const tables = await client.query(`
     select schemaname, tablename
       from pg_tables
@@ -100,8 +105,7 @@ try {
   `);
 
   console.log(`Provisioned ${appRole} and ${migratorRole} on ${database}.`);
-  console.log('RLS policies are installed, but the API still connects as the owner.');
-  console.log('Switching DATABASE_URL to the app role is a separate, reviewed step.');
+  console.log('FORCE ROW LEVEL SECURITY is on; the API must connect as kuroha_app.');
 } finally {
   await client.end();
 }

@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const appDatabaseUrl =
+  process.env.TEST_APP_DATABASE_URL ??
+  'postgresql://kuroha_app:kuroha_app_local_dev@localhost:5432/kuroha_test';
+
 export default defineConfig({
   testDir: './apps/web/e2e',
   fullyParallel: true,
@@ -36,7 +40,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
-        DATABASE_URL: 'postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test',
+        DATABASE_URL: appDatabaseUrl,
         AUTH_DEV_EXPOSE_TOKENS: 'true',
         AUTH_RATE_LIMIT_MAX: '1000',
         AUTH_REGISTER_RATE_LIMIT_MAX: '1000',
@@ -49,7 +53,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
-        DATABASE_URL: 'postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test',
+        DATABASE_URL: appDatabaseUrl,
         BETTER_AUTH_SECRET: 'playwright-test-secret-at-least-32-characters-long',
         BETTER_AUTH_URL: 'http://localhost:3000',
         NEXT_PUBLIC_APP_URL: 'http://localhost:3000',

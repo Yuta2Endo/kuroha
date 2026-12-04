@@ -158,12 +158,12 @@ an approved policy.
 `FEEDBACK_RETENTION_DAYS` (default 180, below 30 refused without a force flag).
 The job is not scheduled and the period is not owner-approved.
 
-### F10. RLS is staged but not enforced - accepted as an open blocker
+### F10. RLS is enforced locally; production review remains
 
-`docs/security/RLS_DESIGN.md` defines a staged rollout. Stages B/C/D policies
-and request, public, and scoped platform contexts exist locally, but enabling
-them without a non-owner runtime role and Stage E evidence would give false
-assurance, so the blocker stays open.
+`docs/security/RLS_DESIGN.md` defines the rollout. Stages B/C/D policies and
+request, public, and scoped platform contexts are exercised by app-role suites,
+forced RLS, and a restore drill locally. A production policy review against the
+managed database and real data remains an owner action.
 
 ## 3. Authorization matrix (feedback)
 
@@ -193,7 +193,7 @@ assurance, so the blocker stays open.
 | Risk | Status | Required before production |
 |---|---|---|
 | No MFA for platform staff and Wiki owners | fixed locally | TOTP, passkeys, and a password step-up challenge implemented; production must enable both step-up flags |
-| No enforced PostgreSQL row-level security | open | Stages B/C/D policies and contexts are local; execute Stage E in `docs/security/RLS_DESIGN.md` |
+| No enforced PostgreSQL row-level security | fixed locally | Forced RLS, non-owner runtime, and app-role suites pass; review policies against the managed database before launch |
 | No media antivirus or object storage | open | Scan uploads; move media to versioned object storage |
 | CSP inline styles; enforcement unverified in staging | accepted for beta | Verify nonce CSP in a staging browser and collect reports |
 | Origin check is not a CSRF token | accepted for beta | Evaluate double-submit or signed token if cookie scope widens |

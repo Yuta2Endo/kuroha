@@ -27,7 +27,7 @@
 
 | Gap | Risk | Required action |
 |---|---|---|
-| PostgreSQL RLS not enforced | A missed `wiki_id` predicate could leak data | Request, public, and scoped platform contexts and Stage B/C/D policies are local but the owner bypasses them; execute Stage E in `docs/security/RLS_DESIGN.md` with a non-owner runtime role |
+| PostgreSQL RLS needs production review | A wrongly permissive policy could leak data | Local enforcement, a non-owner runtime role, app-role suites, and a restore drill pass; review policies against the managed database and real data before launch |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
 | Step-up is password-only | A stolen session plus a known password can re-elevate | Accept TOTP or passkey assertions for step-up and require phishing-resistant factors |
 | Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Cache or token strategy with revocation tests |
@@ -84,8 +84,8 @@ Priority targets:
 ## Residual risk statement
 
 The platform is a beta-quality local implementation. It has meaningful
-application-level controls and automated negative tests, but RLS is not enforced,
-and it lacks managed antivirus, a phishing-resistant step-up assertion, an
-external security review, and production secret
+application-level controls, enforced row-level security behind a non-owner
+runtime role, and automated negative tests, but it lacks managed antivirus, a
+phishing-resistant step-up assertion, an external security review, and production secret
 management. Public launch requires the acceptance checklist to be satisfied with
 evidence, not assurances.

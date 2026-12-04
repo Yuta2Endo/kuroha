@@ -24,6 +24,7 @@ import { CurrentAuth } from '../auth/current-auth.decorator';
 import type { AuthContext } from '../auth/auth.types';
 import { SessionGuard } from '../auth/session.guard';
 import { PublicRead } from '../database/public-read.decorator';
+import { RequestContextService } from '../database/request-context.service';
 import { CurrentWikiAccess } from '../tenancy/current-wiki-access.decorator';
 import { RequireWikiPermission } from '../tenancy/require-wiki-permission.decorator';
 import type { WikiAccess } from '../tenancy/tenancy.types';
@@ -78,7 +79,10 @@ export class MediaController {
 
 @Controller('media/uploads')
 export class MediaUploadController {
-  constructor(@Inject(MediaService) private readonly media: MediaService) {}
+  constructor(
+    @Inject(MediaService) private readonly media: MediaService,
+    @Inject(RequestContextService) private readonly requestContext: RequestContextService,
+  ) {}
 
   @Put(':token')
   async upload(@Param('token') token: string, @Req() request: Request): Promise<MediaAsset> {
@@ -89,7 +93,11 @@ export class MediaUploadController {
         message: 'Upload the image bytes with Content-Type: application/octet-stream.',
       });
     }
-    return this.media.completeUpload(token, body);
+
+    // The upload token is the credential for this endpoint. It is not tied to an
+    // authenticated session, so the token lookup and subsequent writes run in a
+    // short-lived trusted context and must never inherit a caller's tenant.
+    return this.requestContext.run({ system: true }, () => this.media.completeUpload(token, body));
   }
 }
 

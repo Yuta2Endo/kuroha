@@ -19,10 +19,10 @@ try {
   // Environment variables may be supplied by the shell or CI.
 }
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 
 if (!databaseUrl) {
-  console.error('DATABASE_URL is required to verify RLS.');
+  console.error('MIGRATION_DATABASE_URL or DATABASE_URL is required to verify RLS.');
   process.exit(1);
 }
 
@@ -125,6 +125,34 @@ try {
      values ($1, $2, 'rls-page', 'RLS Page A', 'published', $3, $3),
             ($4, $5, 'rls-page', 'RLS Page B', 'published', $6, $6)`,
     [pageA, wikiA, userA, pageB, wikiB, userB],
+  );
+  const revisionA = randomUUID();
+  const revisionB = randomUUID();
+  await client.query(
+    `insert into page_revisions
+       (id, wiki_id, page_id, revision_number, content_source, rendered_content,
+        content_hash, renderer_version, author_id)
+     values ($1, $2, $3, 1, 'RLS page A', '<p>RLS page A</p>', repeat('a', 64), 'rls', $4),
+            ($5, $6, $7, 1, 'RLS page B', '<p>RLS page B</p>', repeat('b', 64), 'rls', $8)`,
+    [revisionA, wikiA, pageA, userA, revisionB, wikiB, pageB, userB],
+  );
+  await client.query(
+    `update pages
+        set current_revision_id = $2,
+            published_revision_id = $2,
+            revision_seq = 1,
+            published_at = now()
+      where id = $1`,
+    [pageA, revisionA],
+  );
+  await client.query(
+    `update pages
+        set current_revision_id = $2,
+            published_revision_id = $2,
+            revision_seq = 1,
+            published_at = now()
+      where id = $1`,
+    [pageB, revisionB],
   );
 
   await client.query(`set local role ${role}`);

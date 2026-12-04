@@ -7,6 +7,7 @@ import type {
 } from '@kuroha/contracts';
 
 import { DatabaseService } from '../database/database.service';
+import { RequestContextService } from '../database/request-context.service';
 
 type NotificationRow = {
   id: string;
@@ -19,9 +20,26 @@ type NotificationRow = {
 
 @Injectable()
 export class NotificationService {
-  constructor(@Inject(DatabaseService) private readonly database: DatabaseService) {}
+  constructor(
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+    @Inject(RequestContextService) private readonly requestContext: RequestContextService,
+  ) {}
 
   async notify(input: {
+    recipientUserId: string;
+    wikiId: string | null;
+    type: CommunityNotification['type'];
+    title: string;
+    message: string;
+    href: string | null;
+  }): Promise<void> {
+    // Notifications are a server-side side effect: the recipient is chosen by
+    // the service, not by the caller. Run in a trusted context so a member of
+    // one tenant can notify another member without impersonating them.
+    await this.requestContext.run({ system: true }, () => this.notifyTrusted(input));
+  }
+
+  private async notifyTrusted(input: {
     recipientUserId: string;
     wikiId: string | null;
     type: CommunityNotification['type'];

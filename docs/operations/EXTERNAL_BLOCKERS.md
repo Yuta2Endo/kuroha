@@ -107,17 +107,18 @@ retention period is recorded, and CSP violations from staging are reviewed.
 
 ## 9. PostgreSQL RLS
 
-**Needed:** execution of the remaining stages in
-`docs/security/RLS_DESIGN.md`, including a non-owner runtime role, Stage E
-enforcement, a worker/system role, and a restore drill.
+**Needed:** a production policy review of `docs/security/RLS_DESIGN.md` against
+the managed database and real data, a managed restore drill, and a future
+worker/system role when the worker gains tenant queries.
 
-**Why local code is not enough:** request, public, and scoped platform contexts
-and Stage B/C/D policies exist, but they are installed without `FORCE`, the API
-still connects as the owner, and the full suites have not run as `kuroha_app`.
-Tenant isolation still depends on application authorization.
+**Why local code is not enough:** local enforcement is complete, including
+forced policies, a non-owner runtime role, app-role suites, and a restore drill.
+The remaining risk is a policy that is too permissive or a managed environment
+that differs from local PostgreSQL.
 
-**Closes when:** the staged plan completes, cross-tenant negative tests pass as
-the runtime role, and `FORCE ROW LEVEL SECURITY` is enabled.
+**Closes when:** the policies are reviewed against the managed database, a
+production restore drill passes with approved RPO/RTO, and the owner confirms the
+runtime role split and residual risk.
 
 ## Owner decision sheet
 

@@ -11,7 +11,8 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SessionGuard } from '../src/auth/session.guard';
-import { DatabaseService } from '../src/database/database.service';
+import type { DatabaseService } from '../src/database/database.service';
+import { trustedTestDatabase } from './test-database';
 import { loadApiEnv } from '../src/env';
 
 describe('Request origin protection (e2e)', () => {
@@ -52,7 +53,7 @@ describe('Request origin protection (e2e)', () => {
     app = moduleRef.createNestApplication();
     configureApp(app, loadApiEnv());
     await app.init();
-    database = app.get(DatabaseService);
+    database = trustedTestDatabase(app);
   });
 
   beforeEach(async () => {

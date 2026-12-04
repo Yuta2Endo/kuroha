@@ -10,7 +10,8 @@ try {
   // Environment variables may be supplied by the shell.
 }
 
-const sourceUrl = process.env.DRILL_DATABASE_URL ?? process.env.DATABASE_URL;
+const sourceUrl =
+  process.env.DRILL_DATABASE_URL ?? process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 const container = process.env.PG_DOCKER_CONTAINER;
 const targetDatabase = process.env.RESTORE_DRILL_DATABASE ?? 'kuroha_restore_drill';
 const keep = process.env.RESTORE_DRILL_KEEP === '1';

@@ -11,7 +11,8 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SessionGuard } from '../src/auth/session.guard';
-import { DatabaseService } from '../src/database/database.service';
+import type { DatabaseService } from '../src/database/database.service';
+import { ownerQuery, trustedTestDatabase } from './test-database';
 import { loadApiEnv } from '../src/env';
 import { DOMAIN_DNS_RESOLVER, type DomainDnsResolver } from '../src/tenancy/wiki-domains.service';
 
@@ -62,7 +63,7 @@ describe('Tenancy (e2e)', () => {
     app = moduleRef.createNestApplication();
     configureApp(app, loadApiEnv());
     await app.init();
-    database = app.get(DatabaseService);
+    database = trustedTestDatabase(app);
   });
 
   beforeEach(async () => {
@@ -378,7 +379,7 @@ describe('Tenancy (e2e)', () => {
       .expect(404);
 
     await expect(
-      database.query(`update audit_events set action = 'tampered' where wiki_id = $1`, [wiki.id]),
+      ownerQuery(`update audit_events set action = 'tampered' where wiki_id = $1`, [wiki.id]),
     ).rejects.toThrow(/append-only/);
   });
 

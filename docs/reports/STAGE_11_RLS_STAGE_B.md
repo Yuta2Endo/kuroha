@@ -3,6 +3,7 @@
 - Date: 2026-12-04
 - Scope: first staged row-level-security increment
 - Status: policies installed locally; not enforced; not deployed
+- Superseded by: `docs/reports/STAGE_11_RLS_STAGE_E.md` (local enforcement)
 
 This report covers Stage B of `docs/security/RLS_DESIGN.md`. It is a foundation,
 not a runtime cut-over. The API still connects as the table owner, so the

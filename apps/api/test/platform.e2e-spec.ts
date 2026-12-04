@@ -11,7 +11,8 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SessionGuard } from '../src/auth/session.guard';
-import { DatabaseService } from '../src/database/database.service';
+import type { DatabaseService } from '../src/database/database.service';
+import { ownerQuery, trustedTestDatabase } from './test-database';
 import { loadApiEnv } from '../src/env';
 
 type TestUser = { id: string; email: string; name: string };
@@ -55,7 +56,7 @@ describe('Platform administration (e2e)', () => {
     app = moduleRef.createNestApplication();
     configureApp(app, loadApiEnv());
     await app.init();
-    database = app.get(DatabaseService);
+    database = trustedTestDatabase(app);
   });
 
   beforeEach(async () => {
@@ -503,13 +504,13 @@ describe('Platform administration (e2e)', () => {
       .set(as(admin))
       .expect(200);
     const eventId = audit.body.events[0].id as string;
-    await database.query(`alter table audit_events disable trigger audit_events_append_only`);
+    await ownerQuery(`alter table audit_events disable trigger audit_events_append_only`);
     try {
-      await database.query(`update audit_events set action = 'tampered.action' where id = $1`, [
+      await ownerQuery(`update audit_events set action = 'tampered.action' where id = $1`, [
         eventId,
       ]);
     } finally {
-      await database.query(`alter table audit_events enable trigger audit_events_append_only`);
+      await ownerQuery(`alter table audit_events enable trigger audit_events_append_only`);
     }
 
     const tampered = await request(app.getHttpServer())

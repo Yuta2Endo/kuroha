@@ -3,9 +3,11 @@
 > **Implementation note (Stage 04):** The active tenant model and host-resolution
 > rules are implemented in migration `003_tenancy.sql` and recorded in
 > `docs/adr/0005-tenant-model-and-host-resolution.md`. Row-level-security
-> Stage B/C/D policies are installed in migrations `016_rls.sql`,
-> `017_rls_content.sql`, and `018_rls_stage_d.sql` but are not enforced; TLS
-> automation, invitations, deletion/retention, and the Wiki workspace UI are not
+> policies are installed in migrations `016_rls.sql`, `017_rls_content.sql`,
+> `018_rls_stage_d.sql`, `019_rls_enforce.sql`, `020_rls_stage_e_fixes.sql`, and
+> `021_rls_stage_e_public_visibility.sql` and are enforced locally with a
+> non-owner runtime role; TLS automation, invitations, deletion/retention, and
+> the Wiki workspace UI are not
 > implemented yet.
 
 ## 1. Tenant model

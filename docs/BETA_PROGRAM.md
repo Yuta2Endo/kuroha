@@ -98,10 +98,10 @@ The beta gate is a human decision. Before the owner approves public launch:
       implemented and enforced by production configuration; a password step-up
       challenge guards privileged mutations, and a TOTP/passkey assertion
       remains a follow-up.
-- [ ] PostgreSQL row-level security is fully enforced or the owner accepts the
-      residual risk in writing. Request, public, and scoped platform contexts
-      and Stage B/C/D policies are installed locally, but the API still connects
-      as the owner and Stage E is not done.
+- [x] PostgreSQL row-level security is enforced locally with a non-owner runtime
+      role, forced policies, app-role suites, and a local restore drill. A
+      production policy review and managed restore drill remain owner actions;
+      see `docs/security/RLS_DESIGN.md`.
 - [ ] Managed backups, object storage, and media scanning are operating.
 - [ ] Alerting and an on-call owner exist for availability, error rate, readiness,
       and audit-chain failure.
@@ -114,9 +114,9 @@ The beta gate is a human decision. Before the owner approves public launch:
 
 - MFA supports TOTP and passkeys. Privileged mutations require a recent password
   step-up; a TOTP or passkey assertion for step-up is not available.
-- PostgreSQL row-level security policies and request/public/platform contexts
-  are installed locally but are not enforced; the API still connects as the
-  owner. Isolation is application-enforced.
+- PostgreSQL row-level security is enforced locally: forced policies, a non-owner
+  runtime role, and request/public/platform contexts. A production policy
+  review and managed restore drill are still required.
 - Media is stored on the local filesystem, without antivirus scanning.
 - Search indexing is synchronous with publish; a worker-based index is not built.
 - Notifications are in-product only; no email or push delivery.

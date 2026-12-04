@@ -1,17 +1,20 @@
 # Row-Level Security Design
 
-- Status: Stages A/C/D installed locally; RLS is **not enforced** and remains a
-  production blocker
+- Status: Stages A-E installed locally; RLS is **enforced** for the API and web
+  runtimes. Production deployment is still not approved.
 - Date: 2026-12-04
 - Related: ADR 0013, `docs/07_SECURITY_AND_PRIVACY.md`,
   `apps/api/db/migrations/016_rls.sql`,
   `apps/api/db/migrations/017_rls_content.sql`,
-  `apps/api/db/migrations/018_rls_stage_d.sql`
+  `apps/api/db/migrations/018_rls_stage_d.sql`,
+  `apps/api/db/migrations/019_rls_enforce.sql`,
+  `apps/api/db/migrations/020_rls_stage_e_fixes.sql`,
+  `apps/api/db/migrations/021_rls_stage_e_public_visibility.sql`
 
-Tenant isolation currently relies on server-side authorization, explicit
-`wiki_id` predicates, foreign keys, and negative cross-tenant tests. This
-document describes how PostgreSQL row-level security (RLS) adds a second layer,
-what is installed today, and why it is not switched on in one pass.
+Tenant isolation relies on server-side authorization, explicit `wiki_id`
+predicates, foreign keys, negative cross-tenant tests, and PostgreSQL row-level
+security (RLS) as a second layer. The runtime connects as a non-owner role, so a
+missing tenant predicate fails closed instead of returning every tenant.
 
 ## Implementation status
 
@@ -36,16 +39,12 @@ what is installed today, and why it is not switched on in one pass.
   `feature_flags`, `platform_staff`, `platform_access_reviews`, and
   `step_up_grants`;
 - an `rls_status` view for verification;
-- `db:provision-rls`, which creates `kuroha_app` and `kuroha_migrator` without
-  switching the API to them;
-- `db:verify-rls`, which creates a temporary non-owner role and proves
-  cross-tenant isolation for isolated and content tables inside a rolled-back
-  transaction.
+- `db:provision-rls`, which creates `kuroha_app` and `kuroha_migrator`.
 
 **Stage D** (`018_rls_stage_d.sql`) added:
 
-- `app.public` and `@PublicRead()` on public pages, search, and media
-  controllers;
+- `app.public` and `@PublicRead()` on public pages, search, media, community,
+  wiki theme, and feature-flag controllers;
 - public select policies for active public/unlisted Wikis and their published
   pages, revisions, taxonomy, themes, community settings, ready media, search
   documents, and visible discussions;
@@ -57,104 +56,120 @@ what is installed today, and why it is not switched on in one pass.
   with a fixed `search_path`, so a non-owner role can append audit events
   without direct `audit_chain_state` access.
 
-Deliberately not done:
+**Stage E** (`019`-`021`) made the policies effective:
 
-- `FORCE ROW LEVEL SECURITY` is off and the API still connects as the table
-  owner (`kuroha`), so the policies do not affect runtime queries.
-- The full API and Playwright suites have not run as `kuroha_app`.
-- Worker and background jobs do not have a dedicated role. The current worker
-  has no tenant database queries.
-- Restore and migration scripts still run as the owner.
-- Identity tables used by better-auth (`user`, `session`, `account`, `passkey`,
-  `twoFactor`) are intentionally excluded until the web runtime has its own
-  role and context.
-- Upload-token lookups and restore paths still need a system context in
-  Stage E.
+- `019_rls_enforce.sql` sets `FORCE ROW LEVEL SECURITY` on every public table
+  that already had RLS enabled, and adds `rls_enforcement_status` for checking
+  that no table was missed.
+- The API and web runtimes connect as `kuroha_app`; the owner `kuroha` is used
+  only through `MIGRATION_DATABASE_URL` for migrations, backups, restores, and
+  operator scripts. The runtime URLs no longer contain owner credentials.
+- `kuroha_app` is a login role with data grants but no schema ownership. It
+  cannot disable RLS, alter policies, or read `schema_migrations` and
+  `audit_chain_state` directly.
+- `020_rls_stage_e_fixes.sql` lets public feature-flag overrides be read for a
+  public Wiki and allows a page with a draft revision to stay public through its
+  last published revision.
+- `021_rls_stage_e_public_visibility.sql` aligns public page and discussion
+  policies with the application queries: published revision rather than current
+  status, and a missing community-settings row means discussions are enabled.
+- Wiki creation sets `app.wiki_id` to the new Wiki inside its transaction, so
+  the owner bootstrap membership and role rows satisfy the same tenant policies
+  as normal writes instead of using a system bypass.
+- Notifications, platform break-glass recipient lookup, media upload completion,
+  host resolution, permission guards, and report creation now run under an
+  explicit trusted context where the operation is legitimately cross-tenant.
+- Public routes must be marked with `@PublicRead()`. An unmarked public route
+  returns no tenant rows when RLS is on.
 
+Deliberately unchanged:
 
-## Why RLS is not enabled yet
+- better-auth identity tables (`user`, `session`, `account`, `verification`,
+  `rateLimit`, `twoFactor`, `passkey`) are not tenant-scoped and stay outside
+  RLS. The same non-owner `kuroha_app` role serves them.
+- The worker has no database queries today. When it gains tenant work it needs
+  an explicit worker/system context and its own reviewed role.
+- `kuroha_test` grants `kuroha_app` `TRUNCATE` and `SELECT, UPDATE` on
+  `audit_chain_state` for test resets only. Production grants stay narrower.
+- Audit tamper testing uses the owner connection in tests because the runtime
+  role intentionally cannot alter tables or see rows outside its context.
+- RLS protects data access, not every operational action. A compromised process
+  with the app credentials can still read data inside the contexts it can
+  legitimately request.
 
-1. The application connects as the database owner (`kuroha`). Table owners
-   bypass RLS unless `FORCE ROW LEVEL SECURITY` is set.
-2. Several flows run without a tenant context: registration, platform-wide
-   administration, public search, background jobs, and restore scripts. They
-   need an explicit, reviewed bypass.
-3. Every query that touches a tenant table must set a request-scoped context.
-   Missing context must fail closed, not return all rows.
-4. Applying policies to 20+ tables at once, with existing migrations and tests,
-   would create a large unverified change with real data-exposure risk if a
-   policy is wrong.
+## Runtime roles
 
-A staged rollout with tests is required.
+- `kuroha_app` - login role used by the API and web runtime. Not a table owner,
+  not `BYPASSRLS`. Subject to every policy.
+- `kuroha_migrator` - schema/migration role. Not used by the API.
+- `kuroha` - local owner/superuser for migrations, backups, restore drills, and
+  verification. Never used as a runtime URL.
 
-## Target model
+Provision both roles with `pnpm --filter @kuroha/api db:provision-rls` while
+connected through `MIGRATION_DATABASE_URL`. Set `KUROHA_APP_PASSWORD` to give
+`kuroha_app` a login password; the script is idempotent.
 
-- Two roles:
-  - `kuroha_app` - non-owner, used by the API at runtime, subject to RLS;
-  - `kuroha_migrator` - owns schema and migrations, not used by the API.
-- Request context, set inside the transaction that serves the request:
-  ```sql
-  select set_config('app.user_id', $1, true);
-  select set_config('app.wiki_id', $2, true);
-  select set_config('app.platform', $3, true);
-  select set_config('app.system', $4, true);
-  select set_config('app.public', $5, true);
-  ```
-  `true` makes the setting transaction-local so it cannot leak through the
-  connection pool.
-- Policies on tenant tables compare `wiki_id` with
-  `current_setting('app.wiki_id', true)::uuid`, and membership checks use
-  `app.user_id`.
+## Request context
+
+Set inside the transaction that serves the request:
+
+```sql
+select set_config('app.user_id', $1, true);
+select set_config('app.wiki_id', $2, true);
+select set_config('app.platform', $3, true);
+select set_config('app.system', $4, true);
+select set_config('app.public', $5, true);
+```
+
+`true` makes the setting transaction-local so it cannot leak through the
+connection pool. Policies on tenant tables compare `wiki_id` with
+`current_setting('app.wiki_id', true)::uuid`, and membership checks use
+`app.user_id`.
+
 - Public read paths set a read-only public context; they never set a user id.
 - Platform administration sets `app.platform = 'on'` only after
-  `PlatformAccessService` authorizes the request, and only for the duration of
-  that transaction.
+  `PlatformAccessService` authorizes the request, and only for platform routes
+  without a UUID Wiki path parameter.
+- Support-view routes stay Wiki-scoped.
+- Trusted system work uses `{ system: true }` only where the server, not the
+  caller, chooses the recipient or target: permission guards, host resolution,
+  upload-token completion, notification delivery, report moderator lookup, and
+  operator scripts.
 
-## Staged plan
+## Staged plan (completed locally)
 
-1. **Stage A - observability.** Add a request-context helper and log when a
-   tenant query runs without context. No policy yet. Fix every gap.
-   *Request context and transaction-local settings are wired; missing-context
-   logging and the full gap sweep are not done.*
-2. **Stage B - isolated tables.** Enable RLS with permissive policies for
-   `beta_feedback`, `notifications`, and `audit_events` in a branch, and run the
-   full API suite as `kuroha_app`.
-   *Policies installed locally; the full API suite has not run as `kuroha_app`
-   yet. Cross-tenant policy checks pass as a temporary non-owner role.*
-3. **Stage C - content and community.** Add policies for `wikis`,
-   `wiki_memberships`, `wiki_role_assignments`, `pages`, `page_revisions`,
-   `media_assets`, `discussion_threads`, `discussion_posts`,
-   `content_reports`, `moderation_actions`, `search_documents`.
-   *Policies installed locally for content, community, media, search, tenant
-   flags, and platform bookkeeping. Public read and platform contexts are now
-   installed in Stage D.*
-4. **Stage D - platform and background.** Explicit platform context, worker role,
-   and restore/migration bypass. Add negative tests that attempt cross-tenant
-   reads and writes as the runtime role and expect zero rows or an error.
-   *Public read context, scoped platform/support context, and SECURITY DEFINER
-   audit functions are installed. A worker role and restore/migration bypass
-   remain.*
-5. **Stage E - enforce.** Set `FORCE ROW LEVEL SECURITY`, remove owner-runtime
-   access, and require the full suite plus a restore drill to pass.
-   *Not started.*
-
-Each stage needs a backup, a restore drill, and a rollback path before merge.
+1. **Stage A - observability.** Request context helper, transaction-local
+   settings, and fail-closed behaviour. Done.
+2. **Stage B - isolated tables.** Policies for `beta_feedback`,
+   `notifications`, `notification_preferences`, and `audit_events`. Done.
+3. **Stage C - content and community.** Policies for Wikis, memberships,
+   content, media, search, community, and platform bookkeeping. Done.
+4. **Stage D - platform and background.** Public read context, scoped platform
+   and support context, and `SECURITY DEFINER` audit functions. Done.
+5. **Stage E - enforce.** `FORCE ROW LEVEL SECURITY`, non-owner runtime, full
+   suites as `kuroha_app`, restore drill, and owner-only operator access. Done
+   locally.
 
 ## Tests required
 
 - Cross-tenant `select`, `update`, and `delete` return zero rows as
   `kuroha_app`.
-- A missing context raises rather than returning data.
+- Cross-tenant inserts are rejected with `42501`.
+- A missing context returns no rows.
 - Platform support access reads only the granted Wiki.
-- Public search returns published public content only.
-- Restore and migration scripts still work with the migrator role.
+- Public search and public pages return published public content only.
+- Restore and migration scripts work with the migrator/owner role.
 - Connection pooling does not leak context between requests.
+- The full unit, API, build, and Playwright suites pass with the app role.
 
-## Residual risks until complete
+## Residual risks
 
-- A forgotten `where wiki_id = ...` is caught only by application review and
-  tests.
-- A compromised API process can read every tenant.
-- Restore scripts run with owner privileges.
-
-These are why RLS stays an open production blocker.
+- A policy that is too permissive is still a data-exposure bug; policies need
+  review whenever a table or route is added.
+- Public routes that forget `@PublicRead()` fail closed, but they will return
+  404/empty rather than a helpful error.
+- Identity tables are not covered by RLS.
+- Restore and migration scripts run with owner privileges by design and must
+  never be exposed to the runtime.
+- Local evidence is not a production restore drill, backup SLA, or independent
+  security review.

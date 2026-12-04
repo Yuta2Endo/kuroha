@@ -80,8 +80,8 @@ Latest local results are recorded in `docs/reports/STAGE_11_BLOCKER_CLOSURE.md`.
 2. Do not expose a staging or production environment until the security and data
    recovery items in `ACCEPTANCE_CHECKLIST.md` have evidence.
 3. Use a non-owner database role for the API in any shared environment. The
-   local setup connects as the database owner, which bypasses the Stage B/C/D
-   row-level-security policies.
+   local setup uses `kuroha_app` at runtime and keeps owner credentials only in
+   `MIGRATION_DATABASE_URL` for migrations, backups, and restore drills.
 4. Keep the web app and API reachable from each other: the API validates sessions
    by calling the web app's Better Auth endpoint.
 5. Do not enable `AUTH_DEV_EXPOSE_TOKENS` outside local development.

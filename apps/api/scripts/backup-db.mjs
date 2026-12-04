@@ -8,7 +8,8 @@ try {
   // Environment variables may be supplied by the shell.
 }
 
-const databaseUrl = process.env.BACKUP_DATABASE_URL ?? process.env.DATABASE_URL;
+const databaseUrl =
+  process.env.BACKUP_DATABASE_URL ?? process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 if (!databaseUrl) {
   console.error('DATABASE_URL or BACKUP_DATABASE_URL is required.');
   process.exit(1);

@@ -11,7 +11,7 @@ verbal assurance. Record links, command output, screenshots, or report paths.
 
 | # | Blocker | Local status | Required evidence before launch |
 |---|---|---|---|
-| 1 | PostgreSQL row-level security | Request, public, and scoped platform contexts and Stage B/C/D policies locally; not enforced | Non-owner app role; RLS policies on all tenant tables; cross-tenant negative tests pass with RLS on; Stage E executed |
+| 1 | PostgreSQL row-level security | Forced policies, non-owner runtime role, app-role suites, and local restore drill pass | Production policy review against the managed database and real data; independent review |
 | 2 | Managed backups, RPO/RTO, production restore drill | Tooling and local drill only | Provider backups + PITR enabled; owner-approved RPO/RTO; encrypted off-site copy; production-sized restore drill with measured time |
 | 3 | Object storage/CDN and media antivirus | Local filesystem + signature scan | Uploads stored in versioned object storage; real antivirus scanning on upload; delivery through CDN with correct cache and access headers |
 | 4 | Verified email sender and TLS automation | Resend optional; TLS manual/absent | Verified sending domain; DMARC/DKIM/SPF configured; bounce handling; automated certificate issuance and renewal for apex, wildcard, and custom domains |

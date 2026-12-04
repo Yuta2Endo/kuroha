@@ -89,16 +89,18 @@ below 30 days unless explicitly forced.
 The owner must confirm the retention period and schedule the job. Until then,
 retention is implemented but not operating.
 
-### RLS is staged, not enforced
+### RLS is enforced locally
 
 Full RLS needs a non-owner runtime role, request-scoped context, explicit
 platform and background bypasses, and a staged migration. Doing it in one pass
-would risk cross-tenant exposure. Stages B/C/D are installed locally: isolated,
-content, community, media, search, and platform-bookkeeping policies; request,
-public, and scoped platform contexts; and SECURITY DEFINER audit-chain
-functions. A temporary-role verification harness proves cross-tenant and public
-policy behaviour. The API still connects as the owner, so the policies are not
-enforced. Stage E and the blocker stay open in `docs/security/RLS_DESIGN.md`.
+would risk cross-tenant exposure. Stages B/C/D installed isolated, content,
+community, media, search, and platform-bookkeeping policies; request, public,
+and scoped platform contexts; and SECURITY DEFINER audit-chain functions. Stage
+E sets `FORCE ROW LEVEL SECURITY`, switches the runtime to `kuroha_app`, keeps
+owner credentials only for migrations and restores, and passes the full unit,
+API, build, Playwright, RLS verification, and restore-drill gates. A production
+policy review and managed restore drill remain. See
+`docs/security/RLS_DESIGN.md`.
 
 ### Infrastructure blockers are documented, not simulated
 
@@ -114,7 +116,8 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 - CSP enforcement is real in production builds and testable in development
   without breaking the dev overlay.
 - Feedback no longer grows without bound once the prune job is scheduled.
-- Tenant isolation still depends on application authorization until RLS ships.
+- Tenant isolation has two layers: application authorization and forced
+  PostgreSQL RLS behind a non-owner runtime role.
 - The release-readiness review remains "not approved" until external blockers
   close.
 

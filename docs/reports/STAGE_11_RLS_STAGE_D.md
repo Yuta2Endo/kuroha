@@ -3,6 +3,7 @@
 - Date: 2026-12-04
 - Scope: public read context, platform/support scoping, audit-chain definer functions
 - Status: installed locally; not enforced; not deployed
+- Superseded by: `docs/reports/STAGE_11_RLS_STAGE_E.md` (local enforcement)
 
 Stage D adds the contexts and privileges a non-owner runtime role needs for
 public reads and audit writes. The API still connects as the table owner and

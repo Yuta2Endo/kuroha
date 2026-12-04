@@ -23,6 +23,7 @@ import type {
 import { CurrentAuth } from '../auth/current-auth.decorator';
 import type { AuthContext } from '../auth/auth.types';
 import { SessionGuard } from '../auth/session.guard';
+import { PublicRead } from '../database/public-read.decorator';
 import { CurrentWikiAccess } from '../tenancy/current-wiki-access.decorator';
 import { RequireWikiPermission } from '../tenancy/require-wiki-permission.decorator';
 import type { WikiAccess } from '../tenancy/tenancy.types';
@@ -46,6 +47,7 @@ const bodyPipe = <T>(expectedType: new () => T) =>
     transform: true,
   });
 
+@PublicRead()
 @Controller('public/wikis')
 export class PublicCommunityController {
   constructor(@Inject(CommunityService) private readonly community: CommunityService) {}
