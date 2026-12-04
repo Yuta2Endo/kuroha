@@ -174,6 +174,46 @@ describe('Account security history (e2e)', () => {
     expect(secondPage.body.nextCursor).toBeNull();
   });
 
+  it('filters auth events by category', async () => {
+    const user = await createUser();
+
+    await recordEvent(user.id, 'auth.signed_in', '2026-12-05T10:00:00.000Z');
+    await recordEvent(user.id, 'auth.session_ended', '2026-12-05T10:01:00.000Z');
+    await recordEvent(user.id, 'auth.password_changed', '2026-12-05T10:02:00.000Z');
+    await recordEvent(user.id, 'auth.mfa_enabled', '2026-12-05T10:03:00.000Z');
+    await recordEvent(user.id, 'auth.passkey_added', '2026-12-05T10:04:00.000Z');
+    await recordEvent(user.id, 'auth.step_up', '2026-12-05T10:05:00.000Z');
+    await recordEvent(user.id, 'auth.unmapped', '2026-12-05T10:06:00.000Z');
+
+    const expectations: [string, string[]][] = [
+      ['sign-in', ['auth.signed_in']],
+      ['session', ['auth.session_ended']],
+      ['password', ['auth.password_changed']],
+      ['mfa', ['auth.mfa_enabled']],
+      ['passkey', ['auth.passkey_added']],
+      ['step-up', ['auth.step_up']],
+      ['all', ['auth.unmapped', 'auth.step_up', 'auth.passkey_added', 'auth.mfa_enabled']],
+    ];
+
+    for (const [category, actions] of expectations) {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/auth/security-events')
+        .query({ category, limit: 4 })
+        .set(as(user))
+        .expect(200);
+
+      expect(response.body.events.map((event: { action: string }) => event.action)).toEqual(
+        actions,
+      );
+    }
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'unknown' })
+      .set(as(user))
+      .expect(400);
+  });
+
   it('rejects an invalid cursor', async () => {
     const user = await createUser();
 

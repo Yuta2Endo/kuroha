@@ -1,12 +1,21 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
-import type { SecurityEvent, SecurityEventList } from '@kuroha/contracts';
+import type { SecurityEvent, SecurityEventCategory, SecurityEventList } from '@kuroha/contracts';
 
 import { DatabaseService } from '../database/database.service';
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CATEGORY_ACTIONS: Record<Exclude<SecurityEventCategory, 'all'>, string[]> = {
+  'sign-in': ['auth.signed_in'],
+  session: ['auth.session_ended'],
+  password: ['auth.password_changed'],
+  mfa: ['auth.mfa_enrolment_started', 'auth.mfa_enabled', 'auth.mfa_disabled'],
+  passkey: ['auth.passkey_added', 'auth.passkey_removed'],
+  'step-up': ['auth.step_up', 'auth.step_up_revoked'],
+};
 
 type SecurityEventRow = {
   id: string;
@@ -23,6 +32,7 @@ type SecurityEventCursor = {
 export type SecurityEventPageOptions = {
   limit?: number;
   cursor?: string;
+  category?: SecurityEventCategory;
 };
 
 function encodeCursor(row: SecurityEventRow): string {
@@ -64,18 +74,22 @@ export class SecurityEventsService {
   ): Promise<SecurityEventList> {
     const limit = Math.min(Math.max(Math.trunc(options.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
     const cursor = options.cursor ? decodeCursor(options.cursor) : null;
-    const parameters: unknown[] = [userId, limit + 1];
+    const category = options.category ?? 'all';
+    const actions = category === 'all' ? null : CATEGORY_ACTIONS[category];
+    const parameters: unknown[] = [userId, limit + 1, actions];
     let cursorFilter = '';
 
     if (cursor) {
       parameters.push(cursor.createdAt, cursor.id);
-      cursorFilter = 'and (created_at, id) < ($3::timestamptz, $4::uuid)';
+      cursorFilter = 'and (created_at, id) < ($4::timestamptz, $5::uuid)';
     }
 
     const result = await this.database.query<SecurityEventRow>(
       `select id, action, metadata_redacted, created_at
          from audit_events
-        where actor_user_id = $1 and action like 'auth.%'
+        where actor_user_id = $1
+          and action like 'auth.%'
+          and ($3::text[] is null or action = any($3))
         ${cursorFilter}
         order by created_at desc, id desc
         limit $2`,

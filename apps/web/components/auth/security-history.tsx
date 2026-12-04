@@ -1,9 +1,9 @@
 'use client';
 
 import { History, RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 
-import type { SecurityEvent } from '@kuroha/contracts';
+import type { SecurityEvent, SecurityEventCategory } from '@kuroha/contracts';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle } from '@kuroha/ui';
 
 import { listSecurityEvents } from '@/lib/security-api';
@@ -22,6 +22,16 @@ const ACTION_LABELS: Record<string, string> = {
   'auth.step_up': 'Sensitive action confirmed',
   'auth.step_up_revoked': 'Sensitive actions locked',
 };
+
+const CATEGORY_OPTIONS: { value: SecurityEventCategory; label: string }[] = [
+  { value: 'all', label: 'All activity' },
+  { value: 'sign-in', label: 'Sign-ins' },
+  { value: 'session', label: 'Sessions' },
+  { value: 'password', label: 'Password changes' },
+  { value: 'mfa', label: 'Two-factor' },
+  { value: 'passkey', label: 'Passkeys' },
+  { value: 'step-up', label: 'Sensitive actions' },
+];
 
 function describe(event: SecurityEvent): string {
   const label = ACTION_LABELS[event.action] ?? event.action.replaceAll('_', ' ');
@@ -44,14 +54,15 @@ function formatTimestamp(value: string): string {
 export function SecurityHistory() {
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [category, setCategory] = useState<SecurityEventCategory>('all');
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  async function load(selectedCategory: SecurityEventCategory) {
     setBusy(true);
     try {
-      const page = await listSecurityEvents();
+      const page = await listSecurityEvents({ category: selectedCategory });
       setEvents(page.events);
       setNextCursor(page.nextCursor);
       setError(null);
@@ -66,6 +77,15 @@ export function SecurityHistory() {
     }
   }
 
+  function handleCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
+    const next = event.target.value as SecurityEventCategory;
+    setCategory(next);
+    setEvents(null);
+    setNextCursor(null);
+    setError(null);
+    void load(next);
+  }
+
   async function loadMore() {
     if (!nextCursor) {
       return;
@@ -73,7 +93,7 @@ export function SecurityHistory() {
 
     setLoadingMore(true);
     try {
-      const page = await listSecurityEvents({ cursor: nextCursor });
+      const page = await listSecurityEvents({ cursor: nextCursor, category });
       setEvents((current) => [...(current ?? []), ...page.events]);
       setNextCursor(page.nextCursor);
       setError(null);
@@ -90,7 +110,7 @@ export function SecurityHistory() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
+    void load('all');
   }, []);
 
   return (
@@ -106,7 +126,7 @@ export function SecurityHistory() {
           size="sm"
           isLoading={busy}
           disabled={loadingMore}
-          onClick={() => void load()}
+          onClick={() => void load(category)}
         >
           <RefreshCw className="size-4" aria-hidden="true" />
           Refresh
@@ -116,6 +136,24 @@ export function SecurityHistory() {
         <p className="text-sm text-text-muted">
           Recent authentication changes for this account, newest first.
         </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label htmlFor="security-activity-filter" className="text-sm text-text-muted">
+            Show
+          </label>
+          <select
+            id="security-activity-filter"
+            value={category}
+            onChange={handleCategoryChange}
+            className="h-10 rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {CATEGORY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {error ? (
           <Alert variant="danger" className="mt-4">
@@ -129,7 +167,9 @@ export function SecurityHistory() {
           </p>
         ) : events.length === 0 ? (
           <p className="mt-4 text-sm text-text-muted">
-            No authentication changes have been recorded yet.
+            {category === 'all'
+              ? 'No authentication changes have been recorded yet.'
+              : 'No activity matches this filter.'}
           </p>
         ) : (
           <div>

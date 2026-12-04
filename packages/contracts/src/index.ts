@@ -115,6 +115,20 @@ export const authSessionSchema = z.object({
 
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
+export const SECURITY_EVENT_CATEGORIES = [
+  'all',
+  'sign-in',
+  'session',
+  'password',
+  'mfa',
+  'passkey',
+  'step-up',
+] as const;
+
+export const securityEventCategorySchema = z.enum(SECURITY_EVENT_CATEGORIES);
+
+export type SecurityEventCategory = z.infer<typeof securityEventCategorySchema>;
+
 export const securityEventSchema = z.object({
   id: z.uuid(),
   action: z.string().min(1),

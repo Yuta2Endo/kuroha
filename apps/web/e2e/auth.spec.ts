@@ -21,6 +21,11 @@ test.describe('identity flows', () => {
     await signIn(page, email, PASSWORD);
 
     await expect(page.getByText('Signed in (password)')).toBeVisible();
+    await page.getByLabel('Show').selectOption('session');
+    await expect(page.getByText('No activity matches this filter.')).toBeVisible();
+    await page.getByLabel('Show').selectOption('sign-in');
+    await expect(page.getByText('Signed in (password)')).toBeVisible();
+    await page.getByLabel('Show').selectOption('all');
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByText('Current', { exact: true })).toBeVisible();
 

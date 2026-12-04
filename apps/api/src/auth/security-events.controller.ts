@@ -28,6 +28,7 @@ export class SecurityEventsController {
     return this.events.listForUser(auth.user.id, {
       limit: query.limit,
       cursor: query.cursor,
+      category: query.category,
     });
   }
 }

@@ -35,9 +35,10 @@ query or body parameter. The service selects only `auth.*` actions where
 The default page size is 25 and the service never returns more than 100 per
 request. A `nextCursor` allows older events to be loaded without duplicates; the
 cursor is an opaque base64url value over `(createdAt, id)`, and an invalid cursor
-returns 400 `SECURITY_EVENT_CURSOR_INVALID`. The endpoint is read-only and does
-not write an audit event, so viewing the history cannot recurse or alter the
-chain.
+returns 400 `SECURITY_EVENT_CURSOR_INVALID`. A `category` parameter filters the
+list to sign-ins, sessions, password changes, two-factor, passkeys, or step-up
+events. The endpoint is read-only and does not write an audit event, so viewing
+the history cannot recurse or alter the chain.
 
 `metadataRedacted` is returned as stored. Factor and step-up writers only record
 safe values such as `{"method":"totp"}`, `{"method":"password"}`, or
@@ -71,21 +72,25 @@ was required.
 
 ## Tests
 
-`apps/api/test/security-events.e2e-spec.ts` adds 3 API tests:
+`apps/api/test/security-events.e2e-spec.ts` covers the endpoint:
 
 1. Returns only the caller's `auth.*` events, newest first, with metadata and ISO
    timestamps, while excluding `wiki.exported` and another user's events.
-2. Returns `{events:[]}` when the account has no matching events.
-3. Rejects an unauthenticated request with 401.
+2. Paginates with `limit` and `nextCursor` without duplicates.
+3. Filters by category and rejects an unknown category with 400.
+4. Rejects an invalid cursor with `SECURITY_EVENT_CURSOR_INVALID`.
+5. Returns `{events:[],nextCursor:null}` when the account has no matching events.
+6. Rejects an unauthenticated request with 401.
 
 `apps/web/e2e/auth.spec.ts` extends the MFA-enrolment audit test. After confirming
 the audit row through the actor-scoped RLS context, it opens `/account` and
 asserts the `Security activity` card shows `Two-factor enrolment started`. The
-identity flow test also asserts that a password sign-in appears as
-`Signed in (password)`, that sign-out writes one `auth.session_ended` event, and
-that revoking another session writes the same event. `apps/web/e2e/passkey.spec.ts`
-asserts `Signed in (passkey)` after a virtual-authenticator sign-in. These tests
-run on desktop and mobile Chromium.
+identity flow test asserts that a password sign-in appears as
+`Signed in (password)`, switches the category filter to sessions and sign-ins, then
+continues to sign out and verify one `auth.session_ended` event. Another test
+revokes a second session. `apps/web/e2e/passkey.spec.ts` asserts
+`Signed in (passkey)` after a virtual-authenticator sign-in. These tests run on
+desktop and mobile Chromium.
 
 `apps/web/lib/auth-audit.test.ts` has 15 tests covering event mapping and the
 best-effort writer.
@@ -108,10 +113,13 @@ best-effort writer.
   reliably visible to the user as a gap.
 - The history is limited to `auth.*` actions. Wiki and platform activity stay in
   their own audit views.
-- There is no date range or action filter; the newest 25 events are returned by
-  default and each page is capped at 100.
+- There is no date range or free-text search; category filtering covers the known
+  action groups. The newest 25 events are returned by default and each page is
+  capped at 100.
 - Pagination is forward-only from newest to oldest; there is no jump-to-page or
   total-count view.
+- A cursor is not bound to the selected category. The web client resets it when the
+  filter changes; API callers must do the same to avoid skipping events.
 - Events are read-only in the UI. The card does not verify the hash chain; that
   remains the `audit:verify` script and platform tooling.
 - No independent security review has validated the scoping or presentation.

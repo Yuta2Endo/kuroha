@@ -1,4 +1,4 @@
-import type { SecurityEventList } from '@kuroha/contracts';
+import type { SecurityEventCategory, SecurityEventList } from '@kuroha/contracts';
 
 import { API_BASE_URL, WikiApiError } from './wiki-api';
 
@@ -24,6 +24,7 @@ async function request<T>(path: string): Promise<T> {
 export type SecurityEventPageOptions = {
   limit?: number;
   cursor?: string | null;
+  category?: SecurityEventCategory;
 };
 
 export function listSecurityEvents(
@@ -35,6 +36,9 @@ export function listSecurityEvents(
   }
   if (options.cursor) {
     params.set('cursor', options.cursor);
+  }
+  if (options.category) {
+    params.set('category', options.category);
   }
   const query = params.toString();
   return request(`/auth/security-events${query ? `?${query}` : ''}`);
