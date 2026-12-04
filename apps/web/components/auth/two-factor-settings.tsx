@@ -9,6 +9,7 @@ import {
   AuthApiError,
   disableTwoFactor,
   enableTwoFactor,
+  regenerateBackupCodes,
   verifyTwoFactorCode,
 } from '@/lib/auth-api';
 
@@ -31,7 +32,10 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
-  const [busy, setBusy] = useState<'start' | 'confirm' | 'disable' | null>(null);
+  const [regenerateOpen, setRegenerateOpen] = useState(false);
+  const [regeneratePassword, setRegeneratePassword] = useState('');
+  const [newBackupCodes, setNewBackupCodes] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState<'start' | 'confirm' | 'disable' | 'regenerate' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -80,6 +84,9 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
       setIsEnabled(true);
       setEnrolment(null);
       setCode('');
+      setNewBackupCodes(null);
+      setRegenerateOpen(false);
+      setRegeneratePassword('');
       setNotice('Two-factor authentication is enabled.');
     } catch (caught) {
       setError(
@@ -101,6 +108,9 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
     try {
       await disableTwoFactor(password);
       setIsEnabled(false);
+      setNewBackupCodes(null);
+      setRegenerateOpen(false);
+      setRegeneratePassword('');
       reset();
       setNotice('Two-factor authentication is disabled.');
     } catch (caught) {
@@ -108,6 +118,33 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
         caught instanceof AuthApiError
           ? caught.message
           : 'Two-factor authentication could not be disabled.',
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleRegenerateBackupCodes(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    setBusy('regenerate');
+
+    try {
+      const codes = await regenerateBackupCodes(regeneratePassword);
+      if (codes.length === 0) {
+        setError('No backup codes were returned. Try again.');
+        return;
+      }
+      setNewBackupCodes(codes);
+      setRegeneratePassword('');
+      setRegenerateOpen(false);
+      setNotice('New backup codes were generated. Previous codes no longer work.');
+    } catch (caught) {
+      setError(
+        caught instanceof AuthApiError
+          ? caught.message
+          : 'New backup codes could not be generated.',
       );
     } finally {
       setBusy(null);
@@ -135,6 +172,74 @@ export function TwoFactorSettings({ enabled }: { enabled: boolean }) {
               Sign-in requires a six-digit code from your authenticator app or a backup code.
               Disabling two-factor authentication asks for your password.
             </p>
+            <div className="space-y-3 rounded-[var(--radius-control)] border border-border bg-surface-2 p-4">
+              <div>
+                <p className="text-sm font-medium text-text">Backup codes</p>
+                <p className="text-sm text-text-muted">
+                  Generate a new set if you lost them or think they were exposed. Previous codes
+                  stop working immediately.
+                </p>
+              </div>
+
+              {newBackupCodes ? (
+                <div className="space-y-3">
+                  <Alert variant="warning">
+                    Store these codes now. They are shown only once, and previous codes no longer
+                    work.
+                  </Alert>
+                  <ul className="grid gap-1 font-mono text-sm text-text sm:grid-cols-2">
+                    {newBackupCodes.map((backupCode) => (
+                      <li key={backupCode}>{backupCode}</li>
+                    ))}
+                  </ul>
+                  <Button type="button" variant="secondary" onClick={() => setNewBackupCodes(null)}>
+                    Done
+                  </Button>
+                </div>
+              ) : regenerateOpen ? (
+                <form className="space-y-4" onSubmit={handleRegenerateBackupCodes} noValidate>
+                  <Input
+                    label="Password"
+                    type="password"
+                    name="regenerate-password"
+                    autoComplete="current-password"
+                    hint="Required to replace the current codes."
+                    required
+                    value={regeneratePassword}
+                    onChange={(event) => setRegeneratePassword(event.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-3">
+                    <Button type="submit" isLoading={busy === 'regenerate'}>
+                      Generate backup codes
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy === 'regenerate'}
+                      onClick={() => {
+                        setRegenerateOpen(false);
+                        setRegeneratePassword('');
+                        setError(null);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    setRegenerateOpen(true);
+                  }}
+                >
+                  Generate new backup codes
+                </Button>
+              )}
+            </div>
             <form className="space-y-4" onSubmit={handleDisable} noValidate>
               <Input
                 label="Password"

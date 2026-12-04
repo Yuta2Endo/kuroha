@@ -35,8 +35,9 @@ The check runs after authorization so it cannot be used to probe role existence.
 Editor and member work is not blocked; the requirement targets the roles that can
 change a Wiki's security posture.
 
-Residual: recovery-code regeneration UI and a shortened platform session
-lifetime are not implemented.
+Residual: a shortened platform session lifetime is not implemented.
+Backup-code regeneration asks for the account password, so an account without a
+password cannot replace its codes.
 
 ### Passkeys through Better Auth
 

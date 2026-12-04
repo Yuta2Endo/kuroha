@@ -115,6 +115,14 @@ export async function disableTwoFactor(password: string) {
   return result.data;
 }
 
+export async function regenerateBackupCodes(password: string): Promise<string[]> {
+  const result = await authClient.twoFactor.generateBackupCodes({ password });
+  if (result.error) {
+    raise(result.error);
+  }
+  return result.data?.backupCodes ?? [];
+}
+
 export type PasskeySummary = {
   id: string;
   name?: string | null;

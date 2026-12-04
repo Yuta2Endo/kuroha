@@ -37,7 +37,9 @@ before a production release. A checked local item is not a production guarantee.
 - [x] Beta feedback is rate-limited and readable only by platform staff with
       `platform:feedback_manage`.
 - [x] TOTP two-factor authentication is available to every account and enforced
-      server-side for platform staff and privileged Wiki actions.
+      server-side for platform staff and privileged Wiki actions. Backup codes can
+      be regenerated from account settings with the account password, replacing
+      the previous set.
 - [x] Passkeys can be registered, removed, and used for passwordless sign-in;
       the WebAuthn RP ID and origin are configurable.
 - [x] A separate step-up challenge re-confirms the account with its password or
