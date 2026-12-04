@@ -223,10 +223,13 @@ test.describe('identity flows', () => {
     const apiUser = (await apiResponse.json()) as { id: string };
 
     const confirmed = await page.request.post('http://localhost:3001/api/v1/auth/step-up', {
-      data: { password: PASSWORD },
+      data: { password: PASSWORD, scope: 'platform:flags_manage' },
     });
     expect(confirmed.status()).toBe(201);
-    expect((await confirmed.json()) as { active: boolean }).toMatchObject({ active: true });
+    expect((await confirmed.json()) as { active: boolean; scopes: string[] }).toMatchObject({
+      active: true,
+      scopes: ['platform:flags_manage'],
+    });
 
     const changed = await page.request.post('http://localhost:3000/api/auth/change-password', {
       headers: { origin: 'http://localhost:3000' },

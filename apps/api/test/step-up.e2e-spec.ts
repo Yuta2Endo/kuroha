@@ -141,11 +141,12 @@ describe('Step-up confirmation (e2e)', () => {
     sessionId: string,
     challenge: string,
     expiresAt = "now() + interval '5 minutes'",
+    scope = 'platform:flags_manage',
   ): Promise<void> {
     await database.query(
-      `insert into step_up_passkey_challenges (user_id, session_id, challenge, expires_at)
-       values ($1, $2, $3, ${expiresAt})`,
-      [userId, sessionId, challenge],
+      `insert into step_up_passkey_challenges (user_id, session_id, challenge, scope, expires_at)
+       values ($1, $2, $3, $4, ${expiresAt})`,
+      [userId, sessionId, challenge, scope],
     );
   }
 
@@ -272,17 +273,21 @@ describe('Step-up confirmation (e2e)', () => {
     const wrong = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(admin))
-      .send({ password: 'NotThePassword!2026' })
+      .send({ password: 'NotThePassword!2026', scope: 'platform:flags_manage' })
       .expect(401);
     expect(wrong.body.error.code).toBe('STEP_UP_INVALID_CREDENTIALS');
 
     const confirmed = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(admin))
-      .send({ password: PASSWORD })
+      .send({ password: PASSWORD, scope: 'platform:flags_manage' })
       .expect(201);
     expect(confirmed.body.active).toBe(true);
-    expect(await lastAuditMethod(admin.id)).toEqual({ method: 'password' });
+    expect(confirmed.body.scopes).toEqual(['platform:flags_manage']);
+    expect(await lastAuditMethod(admin.id)).toEqual({
+      method: 'password',
+      scope: 'platform:flags_manage',
+    });
 
     await request(app.getHttpServer())
       .patch('/api/v1/platform/feature-flags/stepup.test')
@@ -374,7 +379,7 @@ describe('Step-up confirmation (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(admin))
-      .send({ password: PASSWORD })
+      .send({ password: PASSWORD, scope: 'platform:flags_manage' })
       .expect(201);
 
     const revoked = await request(app.getHttpServer())
@@ -412,12 +417,12 @@ describe('Step-up confirmation (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(asSession(user, sessionA))
-      .send({ password: PASSWORD })
+      .send({ password: PASSWORD, scope: 'platform:flags_manage' })
       .expect(201);
     await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(asSession(user, sessionB))
-      .send({ password: PASSWORD })
+      .send({ password: PASSWORD, scope: 'platform:flags_manage' })
       .expect(201);
 
     await request(app.getHttpServer())
@@ -460,7 +465,7 @@ describe('Step-up confirmation (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(owner))
-      .send({ password: PASSWORD })
+      .send({ password: PASSWORD, scope: 'wiki:update' })
       .expect(201);
 
     await request(app.getHttpServer())
@@ -480,7 +485,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ password: PASSWORD })
+      .send({ password: PASSWORD, scope: 'platform:flags_manage' })
       .expect(400);
     expect(response.body.error.code).toBe('STEP_UP_UNAVAILABLE');
   });
@@ -496,11 +501,14 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ code: '123456' })
+      .send({ code: '123456', scope: 'platform:flags_manage' })
       .expect(201);
 
     expect(response.body.active).toBe(true);
-    expect(await lastAuditMethod(user.id)).toEqual({ method: 'totp' });
+    expect(await lastAuditMethod(user.id)).toEqual({
+      method: 'totp',
+      scope: 'platform:flags_manage',
+    });
 
     const fetchMock = globalThis.fetch as unknown as jest.Mock;
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -524,7 +532,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ code: '654321' })
+      .send({ code: '654321', scope: 'platform:flags_manage' })
       .expect(401);
     expect(response.body.error.code).toBe('STEP_UP_INVALID_CODE');
   });
@@ -536,7 +544,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ code: '123456' })
+      .send({ code: '123456', scope: 'platform:flags_manage' })
       .expect(400);
     expect(response.body.error.code).toBe('STEP_UP_TOTP_UNAVAILABLE');
   });
@@ -548,7 +556,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ code: '123456' })
+      .send({ code: '123456', scope: 'platform:flags_manage' })
       .expect(429);
     expect(response.body.error.code).toBe('STEP_UP_TOTP_LOCKED');
   });
@@ -560,7 +568,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ code: '123456' })
+      .send({ code: '123456', scope: 'platform:flags_manage' })
       .expect(503);
     expect(response.body.error.code).toBe('STEP_UP_UNAVAILABLE');
 
@@ -578,7 +586,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(asWithoutCookie(user))
-      .send({ code: '123456' })
+      .send({ code: '123456', scope: 'platform:flags_manage' })
       .expect(400);
     expect(response.body.error.code).toBe('STEP_UP_UNAVAILABLE');
     expect(fetchMock).not.toHaveBeenCalled();
@@ -590,6 +598,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up/passkey/options')
       .set(as(user))
+      .send({ scope: 'platform:flags_manage' })
       .expect(400);
     expect(response.body.error.code).toBe('STEP_UP_PASSKEY_UNAVAILABLE');
   });
@@ -687,7 +696,7 @@ describe('Step-up confirmation (e2e)', () => {
     const both = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ password: PASSWORD, code: '123456' })
+      .send({ password: PASSWORD, code: '123456', scope: 'platform:flags_manage' })
       .expect(400);
     expect(both.body.error.code).toBe('STEP_UP_METHOD_REQUIRED');
 
@@ -701,8 +710,44 @@ describe('Step-up confirmation (e2e)', () => {
     const malformed = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
       .set(as(user))
-      .send({ code: '12ab' })
+      .send({ code: '12ab', scope: 'platform:flags_manage' })
       .expect(400);
     expect(malformed.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('requires an explicit scope for a confirmation', async () => {
+    const user = await createUser();
+    await createPassword(user);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ password: PASSWORD })
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+
+    const rows = await database.query<{ count: string }>(
+      'select count(*)::text as count from step_up_grants where user_id = $1',
+      [user.id],
+    );
+    expect(rows.rows[0]?.count).toBe('0');
+    expect(await stepUpAuditCount(user.id, 'auth.step_up')).toBe(0);
+  });
+
+  it('requires an explicit scope for passkey options', async () => {
+    const user = await createUser();
+    await createPasskey(user, 'test-credential');
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/options')
+      .set(as(user))
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+
+    const stored = await database.query<{ count: string }>(
+      'select count(*)::text as count from step_up_passkey_challenges where user_id = $1',
+      [user.id],
+    );
+    expect(stored.rows[0]?.count).toBe('0');
   });
 });

@@ -29,7 +29,7 @@
 |---|---|---|
 | PostgreSQL RLS needs production review | A wrongly permissive policy could leak data | Local enforcement, a non-owner runtime role, app-role suites, and a restore drill pass; review policies against the managed database and real data before launch |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
-| Step-up grants are session-wide when unlocked from account settings | That deliberate broad unlock satisfies every privileged action for its TTL | Normal privileged actions now open a dialog and confirm the exact scope automatically; the settings form still writes `*`, so removing the wildcard remains |
+| Step-up grants are not independently reviewed | The scope model is local and has no external review | Guards require an exact permission and the wildcard is removed; add scope to audit history and cover the dialog under step-up-enabled E2E before launch |
 | Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Local API cache bounds the hop (30s TTL, 300s outage grace) and checks the shared session table before serving a cached entry; production still needs multi-instance coherence testing |
 | No production secret manager | Secret sprawl and slow rotation | Adopt the platform secret manager and rotation runbook |
 | No independent pentest | Unknown unknowns | Commission before launch |
@@ -87,7 +87,7 @@ Priority targets:
 The platform is a beta-quality local implementation. It has meaningful
 application-level controls, enforced row-level security behind a non-owner
 runtime role, and automated negative tests, but it lacks managed antivirus, an
-action-bound step-up grant (scope plumbing exists, wildcard default remains), an
+action-bound step-up grant (exact permission scope enforced, wildcard removed), an
 external security review, and production secret
 management. Public launch requires the acceptance checklist to be satisfied with
 evidence, not assurances.

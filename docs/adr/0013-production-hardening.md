@@ -72,19 +72,21 @@ the code, nor the assertion is logged. An active grant can be revoked for its
 session from account settings; the revocation is audited as
 `auth.step_up_revoked`.
 
-A confirmation accepts an optional `scope` from the platform/Wiki permission
-catalog. Without one, the grant is stored as the wildcard `*`, preserving the
-existing session-wide behavior of the account settings form. Platform and Wiki
-guards pass their required permission as the scope, so an explicitly scoped grant
-unlocks only that permission while a wildcard grant still unlocks any. Passkey
-challenges carry the requested scope.
+A confirmation must name a `scope` from the platform/Wiki permission catalog;
+a missing or unknown scope is rejected. The grant is stored against that exact
+permission, and Platform and Wiki guards pass their required permission, so a
+confirmation unlocks only the action the account was performing. There is no
+wildcard grant, and a guarded mutation that does not declare a permission is
+denied rather than satisfied by an unrelated grant. Passkey challenges carry the
+requested scope.
 
 A guard that rejects a request includes the required `scope` in the 403 body. The
 web client intercepts that response, opens a confirmation dialog prefilled with
 the account's available methods, confirms that exact scope, and retries the
 original request once. Requests for the same scope share one dialog; different
-scopes are shown one at a time. The account settings form remains a deliberate
-broad unlock and still writes `*`; removing the wildcard is the follow-up.
+scopes are shown one at a time. Account settings no longer offer a broad unlock
+form: they show which actions are currently confirmed, when they expire, and a
+control that clears every confirmation for the session.
 
 Credential changes and factor removals also revoke every step-up grant for the
 account, not only the current session: a password change or reset, disabling
@@ -168,9 +170,10 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Remove the wildcard `*` grant and the account-settings broad unlock; the
-  403 challenge/retry flow and exact-scope requests are now implemented, so the
-  remaining work is retiring unscoped confirmations and their compatibility path.
+- Add scope to the security-history rows and filters so an account can see which
+  action each confirmation unlocked.
+- Add an end-to-end test of the confirmation dialog under step-up-enabled flags;
+  the local Playwright environment currently leaves both flags off.
 - Verify CSP enforcement in a staging browser and review collected reports.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.

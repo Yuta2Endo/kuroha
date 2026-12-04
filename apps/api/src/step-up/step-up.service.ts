@@ -20,14 +20,12 @@ import type { ApiEnv } from '@kuroha/contracts';
 
 import { API_ENV } from '../config/config.module';
 import { DatabaseService } from '../database/database.service';
-import { isStepUpScope, STEP_UP_WILDCARD_SCOPE, type StepUpScope } from './step-up.scope';
-
-export type StepUpGrantScope = StepUpScope | typeof STEP_UP_WILDCARD_SCOPE;
+import { isStepUpScope, type StepUpScope } from './step-up.scope';
 
 export type StepUpStatus = {
   active: boolean;
   expiresAt: string | null;
-  scopes: StepUpGrantScope[];
+  scopes: StepUpScope[];
 };
 
 export type StepUpMethod = 'password' | 'totp' | 'passkey';
@@ -40,7 +38,7 @@ export type StepUpConfirmation = {
   password?: string;
   code?: string;
   cookie?: string;
-  scope?: string;
+  scope: string;
 };
 
 type PasskeyRow = {
@@ -149,17 +147,16 @@ export class StepUpService {
   }
 
   async requireGrant(userId: string, sessionId: string, scope?: StepUpScope): Promise<void> {
-    const status = await this.status(userId, sessionId);
-
-    if (!status.active) {
-      throw this.stepUpRequired(scope);
+    if (!scope) {
+      // Every privileged mutation must name its permission. Reaching this path
+      // means a guarded route forgot to declare one, so deny instead of falling
+      // back to a session-wide grant.
+      throw this.stepUpRequired();
     }
 
-    if (
-      scope &&
-      !status.scopes.includes(scope) &&
-      !status.scopes.includes(STEP_UP_WILDCARD_SCOPE)
-    ) {
+    const status = await this.status(userId, sessionId);
+
+    if (!status.active || !status.scopes.includes(scope)) {
       throw this.stepUpRequired(scope);
     }
   }
@@ -201,9 +198,8 @@ export class StepUpService {
   async passkeyOptions(
     userId: string,
     sessionId: string,
-    scopeInput?: string,
+    scopeInput: string,
   ): Promise<PublicKeyCredentialRequestOptionsJSON> {
-    const scope = this.resolveScope(scopeInput);
     await this.database.query('delete from step_up_passkey_challenges where expires_at <= now()');
 
     const passkeys = await this.database.query<PasskeyRow>(
@@ -223,6 +219,8 @@ export class StepUpService {
         400,
       );
     }
+
+    const scope = this.resolveScope(scopeInput);
 
     const options = await generateAuthenticationOptions({
       rpID: this.passkeyRpId(),
@@ -357,7 +355,7 @@ export class StepUpService {
     userId: string,
     sessionId: string,
     password: string,
-    scope: StepUpGrantScope,
+    scope: StepUpScope,
   ): Promise<StepUpStatus> {
     const account = await this.database.query<{ password: string }>(
       `select password
@@ -397,7 +395,7 @@ export class StepUpService {
     sessionId: string,
     code: string,
     cookie: string | undefined,
-    scope: StepUpGrantScope,
+    scope: StepUpScope,
   ): Promise<StepUpStatus> {
     if (!cookie) {
       throw new HttpException(
@@ -479,7 +477,7 @@ export class StepUpService {
     userId: string,
     sessionId: string,
     method: StepUpMethod,
-    scope: StepUpGrantScope,
+    scope: StepUpScope,
   ): Promise<StepUpStatus> {
     return this.database.withTransaction((client) =>
       this.writeGrant(client, userId, sessionId, method, scope),
@@ -508,7 +506,7 @@ export class StepUpService {
       `insert into audit_events
          (actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted)
        values ($1::uuid, null, 'auth.step_up', 'user', $1::text, null, $2::jsonb)`,
-      [userId, JSON.stringify(scope === STEP_UP_WILDCARD_SCOPE ? { method } : { method, scope })],
+      [userId, JSON.stringify({ method, scope })],
     );
 
     const active = await client.query<ActiveGrantRow>(ACTIVE_GRANTS_SQL, [userId, sessionId]);
@@ -516,11 +514,7 @@ export class StepUpService {
     return this.toStatus(active.rows[0]);
   }
 
-  private resolveScope(value?: string): StepUpGrantScope {
-    if (value === undefined) {
-      return STEP_UP_WILDCARD_SCOPE;
-    }
-
+  private resolveScope(value: string): StepUpScope {
     const scope = value.trim();
 
     if (!isStepUpScope(scope)) {
@@ -538,10 +532,7 @@ export class StepUpService {
       return { active: false, expiresAt: null, scopes: [] };
     }
 
-    const scopes = (row.scopes ?? []).filter(
-      (scope): scope is StepUpGrantScope =>
-        scope === STEP_UP_WILDCARD_SCOPE || isStepUpScope(scope),
-    );
+    const scopes = (row.scopes ?? []).filter((scope): scope is StepUpScope => isStepUpScope(scope));
 
     return {
       active: true,

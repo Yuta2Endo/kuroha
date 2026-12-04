@@ -14,40 +14,15 @@ import {
   type StepUpMethod,
 } from '@/lib/step-up-api';
 import { subscribeToStepUpChallenges, type StepUpChallenge } from '@/lib/step-up-challenge';
+import { stepUpScopeLabel } from '@/lib/step-up-scope-labels';
 import { WikiApiError } from '@/lib/api-request';
 
 type Method = 'password' | 'code' | 'passkey';
 
 const CODE_PATTERN = /^\d{6,8}$/;
 
-const SCOPE_LABELS: Record<string, string> = {
-  'platform:tenants_read': 'view tenant details',
-  'platform:tenants_manage': 'manage tenant lifecycle',
-  'platform:support_access': 'manage support access',
-  'platform:audit_read': 'review platform audit logs',
-  'platform:flags_manage': 'manage feature flags',
-  'platform:staff_manage': 'manage platform staff',
-  'platform:access_review': 'review platform access',
-  'platform:feedback_manage': 'triage beta feedback',
-  'wiki:update': 'change Wiki settings',
-  'wiki:manage_members': 'manage Wiki members',
-  'wiki:manage_domains': 'manage Wiki domains',
-  'wiki:manage_lifecycle': 'change the Wiki lifecycle',
-  'wiki:export': 'export the Wiki archive',
-  'page:review': 'review a page',
-  'page:publish': 'publish a page',
-  'media:manage': 'manage Wiki media',
-  'search:reindex': 'rebuild the Wiki search index',
-  'community:moderate': 'moderate community content',
-  'community:settings': 'change community settings',
-};
-
 function toUiMethod(method: StepUpMethod): Method {
   return method === 'totp' ? 'code' : method;
-}
-
-function scopeLabel(scope: string): string {
-  return SCOPE_LABELS[scope] ?? 'perform this sensitive action';
 }
 
 export function StepUpGate() {
@@ -227,8 +202,8 @@ export function StepUpGate() {
               Confirm this action
             </h2>
             <p id="step-up-gate-description" className="text-sm text-text-muted">
-              To {scopeLabel(challenge.scope)}, confirm with your password, authenticator code, or a
-              passkey. The confirmation is limited to this action.
+              To {stepUpScopeLabel(challenge.scope)}, confirm with your password, authenticator
+              code, or a passkey. The confirmation is limited to this action.
             </p>
           </div>
         </div>

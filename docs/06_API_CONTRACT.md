@@ -198,17 +198,17 @@ checks the audit hash chain and exits non-zero when it is broken.
 
 A step-up challenge re-confirms the account before privileged mutations.
 `GET /api/v1/auth/step-up` returns `{active, expiresAt, scopes}` for the current
-session; `scopes` lists the grant scopes currently active, with `*` representing an
-unscoped grant. `GET /api/v1/auth/step-up/methods` returns `{methods}` with only the
-methods that the account can use: `password`, `totp`, and/or `passkey`, in that
-order. `POST` accepts exactly one of `{password}` or `{code}`, where `code` is a
-six- to eight-digit authenticator (TOTP) code, plus an optional `scope`. Without a
-scope the grant is written as `*` for backward compatibility; with a scope it is
-bound to that permission from the platform/Wiki catalog. An unknown scope returns
-400 `STEP_UP_SCOPE_INVALID`. Grants expire after `STEP_UP_TTL_SECONDS` (60-3600,
-default 600). `DELETE` revokes only the current session's grants, is idempotent,
-and writes `auth.step_up_revoked` when a grant existed. A password change or reset,
-disabling two-factor authentication,
+session; `scopes` lists the exact permission scopes currently active. `GET
+/api/v1/auth/step-up/methods` returns `{methods}` with only the methods that the
+account can use: `password`, `totp`, and/or `passkey`, in that order. `POST`
+accepts exactly one of `{password}` or `{code}`, where `code` is a six- to
+eight-digit authenticator (TOTP) code, plus a required `scope` from the
+platform/Wiki permission catalog. A missing scope is a `VALIDATION_ERROR`; an
+unknown scope returns 400 `STEP_UP_SCOPE_INVALID`; an empty scope is rejected the
+same way. The grant is bound to that permission. Grants expire after
+`STEP_UP_TTL_SECONDS` (60-3600, default 600). `DELETE` revokes only the current
+session's grants, is idempotent, and writes `auth.step_up_revoked` when a grant
+existed. A password change or reset, disabling two-factor authentication,
 removing a passkey, or regenerating backup codes also deletes every step-up
 grant for the account, not only the current session. The cleanup and its
 `auth.step_up_revoked` audit row (with the triggering action and removed count)
@@ -216,9 +216,9 @@ are best-effort and never fail the credential change. The code path forwards the
 raw session cookie to Better Auth
 `POST /api/auth/two-factor/verify-totp`; the API never decrypts or stores the
 TOTP secret. Passkey confirmation uses
-`POST /api/v1/auth/step-up/passkey/options` accepts an optional `{scope}` body
-and creates a one-time challenge bound
-to the session and that scope, then `POST /api/v1/auth/step-up/passkey/verify` with
+`POST /api/v1/auth/step-up/passkey/options` with a required `{scope}` body, which
+creates a one-time challenge bound to the session and that scope, then
+`POST /api/v1/auth/step-up/passkey/verify` with
 `{response}`. The API verifies the assertion with `@simplewebauthn/server`
 against the credential owned by the authenticated user, requires user
 verification, and updates the signature counter. The challenge expires after five
@@ -231,10 +231,11 @@ non-GET platform routes return 403 `STEP_UP_REQUIRED` without an active grant.
 When `REQUIRE_WIKI_STEP_UP=true`, the same applies to privileged Wiki mutations
 (settings, membership, domains, lifecycle, page review/publish, media,
 search reindex, community moderation and settings). Guards pass the required
-permission as the scope; a grant matches when its scope is exactly that permission
-or the wildcard `*`. Unscoped confirmations still write `*`, so existing clients
-keep session-wide behavior. The 403 body includes the required `scope` so a
-client can confirm that exact permission and retry; the web app opens a
+permission as the scope, and a grant matches only when its stored scope is exactly
+that permission. There is no wildcard grant: every confirmation names one
+permission, and a guarded mutation without a declared permission is denied rather
+than satisfied by an unrelated grant. The 403 body includes the required `scope`
+so a client can confirm that exact permission and retry; the web app opens a
 confirmation dialog, requests that scope, and retries the original request once.
 Errors: 400
 `STEP_UP_METHOD_REQUIRED` when both credentials are supplied (supplying neither

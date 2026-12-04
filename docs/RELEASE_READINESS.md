@@ -52,13 +52,13 @@ before a production release. A checked local item is not a production guarantee.
 - [x] A separate step-up challenge re-confirms the account with its password, a
       fresh authenticator (TOTP) code, or a passkey assertion before privileged
       platform and Wiki mutations; an active grant can be revoked for the current
-      session from account settings, and the settings advertise only the methods
-      configured for the account. A password change or reset, second-factor
+      session from account settings, and the confirmation dialog offers only the
+      methods configured for the account. A password change or reset, second-factor
       disable, passkey removal, or backup-code regeneration revokes every
       step-up grant for the account. Normal privileged actions open a
-      confirmation dialog that requests the exact platform/Wiki permission and
-      retries once; the account settings form remains an explicit broad unlock,
-      so unscoped `*` grants still exist until the wildcard is removed.
+      confirmation dialog that requests the exact platform/Wiki permission,
+      retries once, and stores a grant for that permission only; unscoped and
+      wildcard confirmations are rejected.
 - [x] Account settings list active sessions, revoke an individual session, and
       sign out every other session after an inline confirmation that shows how
       many sessions will end. A signed-in account can also change its password
