@@ -1,4 +1,4 @@
-import { BookOpen, Compass, Settings2 } from 'lucide-react';
+import { BookOpen, Compass, FileText, PenLine, Settings2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -16,7 +16,9 @@ import {
 } from '@kuroha/ui';
 
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
-import { getPublicWiki } from '@/lib/wiki-api';
+import { getPublicWiki, listPublicPages } from '@/lib/wiki-api';
+
+export const dynamic = 'force-dynamic';
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -33,7 +35,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function WikiHomePage({ params }: PageProps) {
   const { slug } = await params;
-  const wiki = await getPublicWiki(slug);
+  const [wiki, pages] = await Promise.all([
+    getPublicWiki(slug),
+    listPublicPages(slug).catch(() => []),
+  ]);
 
   if (!wiki) {
     notFound();
@@ -81,6 +86,13 @@ export default async function WikiHomePage({ params }: PageProps) {
               Overview
             </Link>
             <Link
+              href={`/w/${wiki.slug}/pages/new`}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              <PenLine className="size-4" aria-hidden="true" />
+              New page
+            </Link>
+            <Link
               href={`/w/${wiki.slug}/settings`}
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
@@ -94,8 +106,8 @@ export default async function WikiHomePage({ params }: PageProps) {
       <Container className="grid gap-8 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-8">
           <Alert variant="info">
-            The Wiki workspace is connected. Article content, discussions, and media arrive in later
-            approved stages; this page shows identity, navigation, visibility, and theme.
+            This Wiki is connected to the content engine. Published articles use controlled Markdown
+            and server-side sanitization; media and discussions arrive in later approved stages.
           </Alert>
 
           <section aria-labelledby="wiki-about">
@@ -116,17 +128,75 @@ export default async function WikiHomePage({ params }: PageProps) {
             </Card>
           </section>
 
-          <section aria-labelledby="wiki-recent">
-            <h2 id="wiki-recent" className="font-display text-xl font-semibold text-text">
-              Recent changes
-            </h2>
-            <div className="mt-4">
-              <EmptyState
-                icon={<BookOpen className="size-8" aria-hidden="true" />}
-                title="No public activity yet"
-                description="Recent changes will appear here after the content engine is enabled."
-              />
+          <section id="articles" aria-labelledby="wiki-articles">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="wiki-articles" className="font-display text-xl font-semibold text-text">
+                  Published articles
+                </h2>
+                <p className="mt-1 text-sm text-text-muted">
+                  Public, published revisions from this Wiki.
+                </p>
+              </div>
+              <Link
+                href={`/w/${wiki.slug}/pages/new`}
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              >
+                <PenLine className="size-4" aria-hidden="true" />
+                New page
+              </Link>
             </div>
+
+            {pages.length > 0 ? (
+              <ul className="mt-4 divide-y divide-border rounded-[var(--radius-card)] border border-border bg-surface-1">
+                {pages.map((page) => (
+                  <li key={page.id}>
+                    <Link
+                      href={`/w/${wiki.slug}/wiki/${page.slug}`}
+                      className="flex items-start gap-3 p-4 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                    >
+                      <FileText
+                        className="mt-0.5 size-5 shrink-0 text-[var(--wiki-accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-medium text-text">{page.title}</span>
+                        {page.summary ? (
+                          <span className="mt-1 block text-sm leading-relaxed text-text-muted">
+                            {page.summary}
+                          </span>
+                        ) : null}
+                        <time
+                          dateTime={page.updatedAt}
+                          className="mt-1 block text-xs text-text-subtle"
+                        >
+                          Updated{' '}
+                          {new Date(page.updatedAt).toLocaleDateString('en', {
+                            dateStyle: 'medium',
+                          })}
+                        </time>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="mt-4">
+                <EmptyState
+                  icon={<BookOpen className="size-8" aria-hidden="true" />}
+                  title="No published articles yet"
+                  description="Create a draft, submit it for review, and publish it to make it visible here."
+                  action={
+                    <Link
+                      href={`/w/${wiki.slug}/pages/new`}
+                      className={buttonVariants({ variant: 'primary', size: 'sm' })}
+                    >
+                      Create the first page
+                    </Link>
+                  }
+                />
+              </div>
+            )}
           </section>
         </div>
 

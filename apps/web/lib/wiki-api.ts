@@ -1,4 +1,18 @@
-import type { PublicWiki, WikiTheme, WikiThemeResponse, WikiThemeUpdate } from '@kuroha/contracts';
+import type {
+  PageDetail,
+  PageDiff,
+  PageRevisionDetail,
+  PageRevisionSummary,
+  PageSummary,
+  PublicPage,
+  PublicPageSummary,
+  PublicWiki,
+  WikiCategory,
+  WikiTag,
+  WikiTheme,
+  WikiThemeResponse,
+  WikiThemeUpdate,
+} from '@kuroha/contracts';
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/api/v1'
@@ -119,6 +133,181 @@ export function updateWikiTheme(
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+export type PageInput = {
+  title: string;
+  slug: string;
+  summary?: string;
+  language?: string;
+  content: string;
+  editSummary?: string;
+  categorySlugs?: string[];
+  tags?: string[];
+};
+
+export type PageUpdateInput = Partial<PageInput> & { content: string };
+
+export function listPages(wikiId: string, status?: string): Promise<PageSummary[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  return request<PageSummary[]>(`/wikis/${encodeURIComponent(wikiId)}/pages${query}`);
+}
+
+export function getPage(wikiId: string, pageId: string): Promise<PageDetail> {
+  return request<PageDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}`,
+  );
+}
+
+export function createPage(wikiId: string, input: PageInput): Promise<PageDetail> {
+  return request<PageDetail>(`/wikis/${encodeURIComponent(wikiId)}/pages`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updatePage(
+  wikiId: string,
+  pageId: string,
+  input: PageUpdateInput,
+): Promise<PageDetail> {
+  return request<PageDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+  );
+}
+
+export function submitPage(wikiId: string, pageId: string): Promise<PageDetail> {
+  return request<PageDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/submit`,
+    { method: 'POST' },
+  );
+}
+
+export function requestPageChanges(
+  wikiId: string,
+  pageId: string,
+  reason: string,
+): Promise<PageDetail> {
+  return request<PageDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/changes`,
+    { method: 'POST', body: JSON.stringify({ reason }) },
+  );
+}
+
+export function publishPage(wikiId: string, pageId: string): Promise<PageDetail> {
+  return request<PageDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/publish`,
+    { method: 'POST' },
+  );
+}
+
+export function archivePage(wikiId: string, pageId: string, reason?: string): Promise<PageDetail> {
+  return request<PageDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/archive`,
+    { method: 'POST', body: JSON.stringify({ reason }) },
+  );
+}
+
+export function listPageRevisions(wikiId: string, pageId: string): Promise<PageRevisionSummary[]> {
+  return request<PageRevisionSummary[]>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/revisions`,
+  );
+}
+
+export function getPageRevision(
+  wikiId: string,
+  pageId: string,
+  revisionId: string,
+): Promise<PageRevisionDetail> {
+  return request<PageRevisionDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/revisions/${encodeURIComponent(revisionId)}`,
+  );
+}
+
+export function diffPageRevisions(
+  wikiId: string,
+  pageId: string,
+  fromRevisionId: string,
+  toRevisionId?: string,
+): Promise<PageDiff> {
+  const query = toRevisionId ? `?to=${encodeURIComponent(toRevisionId)}` : '';
+  return request<PageDiff>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/revisions/${encodeURIComponent(fromRevisionId)}/diff${query}`,
+  );
+}
+
+export function restorePageRevision(
+  wikiId: string,
+  pageId: string,
+  revisionId: string,
+): Promise<PageDetail> {
+  return request<PageDetail>(
+    `/wikis/${encodeURIComponent(wikiId)}/pages/${encodeURIComponent(pageId)}/restore/${encodeURIComponent(revisionId)}`,
+    { method: 'POST' },
+  );
+}
+
+export function previewPage(
+  wikiId: string,
+  content: string,
+): Promise<{ html: string; headings: PageRevisionDetail['headings'] }> {
+  return request(`/wikis/${encodeURIComponent(wikiId)}/pages/preview`, {
+    method: 'POST',
+    body: JSON.stringify({ content }),
+  });
+}
+
+export function listCategories(wikiId: string): Promise<WikiCategory[]> {
+  return request<WikiCategory[]>(`/wikis/${encodeURIComponent(wikiId)}/categories`);
+}
+
+export function listTags(wikiId: string): Promise<WikiTag[]> {
+  return request<WikiTag[]>(`/wikis/${encodeURIComponent(wikiId)}/tags`);
+}
+
+export async function listPublicPages(slug: string): Promise<PublicPageSummary[]> {
+  const response = await fetch(`${API_BASE_URL}/public/wikis/${encodeURIComponent(slug)}/pages`, {
+    cache: 'no-store',
+  });
+  if (response.status === 404) {
+    return [];
+  }
+  const payload = (await response.json().catch(() => null)) as
+    PublicPageSummary[] | { error?: { code?: string; message?: string } } | null;
+  if (!response.ok) {
+    const error = payload as { error?: { code?: string; message?: string } } | null;
+    throw new WikiApiError(
+      error?.error?.message ?? 'Articles could not be loaded.',
+      response.status,
+      error?.error?.code ?? 'REQUEST_FAILED',
+    );
+  }
+  return payload as PublicPageSummary[];
+}
+
+export async function getPublicPage(
+  wikiSlug: string,
+  pageSlug: string,
+): Promise<PublicPage | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/public/wikis/${encodeURIComponent(wikiSlug)}/pages/${encodeURIComponent(pageSlug)}`,
+    { cache: 'no-store' },
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  const payload = (await response.json().catch(() => null)) as
+    PublicPage | { error?: { code?: string; message?: string } } | null;
+  if (!response.ok) {
+    const error = payload as { error?: { code?: string; message?: string } } | null;
+    throw new WikiApiError(
+      error?.error?.message ?? 'The article could not be loaded.',
+      response.status,
+      error?.error?.code ?? 'REQUEST_FAILED',
+    );
+  }
+  return payload as PublicPage;
 }
 
 export type { WikiTheme };

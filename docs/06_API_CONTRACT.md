@@ -95,6 +95,18 @@
 
 These are proposed resource groups, not permission to implement all endpoints immediately. Exact schemas and endpoint behavior are defined alongside each stage.
 
+## 3a. Stage 06 implementation note
+
+The implemented content routes are under `/api/v1/wikis/{wikiId}`: pages
+(`GET`, `POST`, `GET/PATCH` by id, `preview`, `submit`, `changes`, `publish`,
+`archive`, `revisions`, `revisions/{revisionId}`, `revisions/{revisionId}/diff`,
+and `restore/{revisionId}`), categories, and tags. Public reads use
+`/api/v1/public/wikis/{slug}/pages` and
+`/api/v1/public/wikis/{slug}/pages/{pageSlug}` and expose only the published
+revision of an active, non-private Wiki. All mutating routes require a session and
+a tenant-scoped page permission; non-members receive 404 and insufficient roles
+receive 403. See `docs/adr/0007-content-model-and-safe-rendering.md`.
+
 ## 4. Authorization
 
 Every endpoint must declare:

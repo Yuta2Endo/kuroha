@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 05 Wiki workspace, theming, and local subdomain routing complete locally; awaiting owner review. Not deployed.
+**Status:** Stage 06 content engine complete locally: pages, revisions, lifecycle, taxonomy, safe rendering, editor, and history; awaiting owner review. Not deployed.
 
 ## Current implementation status
 
@@ -18,28 +18,32 @@ outbox, and an optional generic OIDC provider. Stage 04 added the tenant
 foundation: Wiki lifecycle, host-derived tenant context, memberships and roles,
 custom-domain verification challenges, and append-only audit events. Stage 05
 added the Wiki workspace: public Wiki identity pages, constrained theme settings,
-visibility-aware public access, and local subdomain routing.
+visibility-aware public access, and local subdomain routing. Stage 06 added the
+content engine: tenant-scoped pages and revisions, draft/review/publish/archive
+lifecycle, server-rendered sanitized Markdown, categories and tags, restore and
+diff, a public article reader, an authenticated editor, and revision history.
 
-No stage implements article content editing, live search, media, moderation, or
-production deployment. Stage 06 content engine is not started.
+Live search, media uploads, moderation workflows, notifications, and production
+deployment are not implemented. Stage 07 media and search has not started.
 
 | Area | Current state |
 |---|---|
-| Web | Next.js 16 App Router portal plus `/w/[slug]` Wiki home and settings, with local subdomain routing |
-| API | NestJS 11 service with health, session-aware `/users/me`, Wiki lifecycle, members, domains, audit, tenant context, themes, and public Wiki identity |
+| Web | Next.js 16 App Router portal, `/w/[slug]` Wiki home/settings, public article reader, page editor, and revision history |
+| API | NestJS 11 service with health, session-aware `/users/me`, Wiki lifecycle, members, domains, audit, tenant context, themes, public Wiki identity, pages, revisions, and taxonomy |
 | Worker | Node.js process with a typed heartbeat and graceful shutdown |
 | Identity | Better Auth 1.7.29 on PostgreSQL 18: Argon2id credentials, signed opaque sessions, verification, recovery, rate limits, profiles, and session revocation |
 | Tenancy | Host-derived tenant context, Wiki lifecycle, membership and role matrix, custom-domain challenge verification, append-only audit |
 | Workspace | Wiki identity page, constrained accent/color/typography/layout theme, visibility-aware public access, owner/admin settings |
+| Content | Controlled Markdown pages, immutable revisions, draft/review/changes/publish/archive, restore, diff, categories, tags, and sanitized public rendering |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
-| Content | Typed sample data only in development/demo mode; production builds render empty states and no sample records |
+| Portal content | Typed sample data only in development/demo mode; production builds render empty states and no sample records |
 | Tests | Vitest unit tests, Jest + Supertest API tests, and Playwright/axe browser checks |
 | CI | GitHub Actions workflow with a PostgreSQL service for format, lint, typecheck, unit tests, API tests, build, and E2E |
 | Deployment | None. No DNS, hosting, production database, or production change has been made |
 
-The Stage 05 gate is waiting for owner review. Stage 06 has not started.
+The Stage 06 gate is waiting for owner review. Stage 07 has not started.
 
 ## Product statement
 
@@ -54,6 +58,7 @@ KUROHA is a multi-tenant platform where people and communities create, publish, 
 | Database | PostgreSQL 18, `pg` 8.23.1, hand-written SQL migrations |
 | Tenancy | Shared schema with explicit `wiki_id`, composite membership/role FKs, host-derived context, and audit triggers |
 | Identity | Better Auth 1.7.29, `@node-rs/argon2` 2.2.2, Resend 6.41.0, optional generic OIDC |
+| Content | Controlled Markdown with markdown-it 15.0.3, server-side sanitize-html 2.17.0, immutable PostgreSQL revisions |
 | Worker | Node.js 26, TypeScript, tsx |
 | Shared | pnpm 12.16.1 workspace, `@kuroha/ui`, `@kuroha/config`, `@kuroha/contracts` |
 | Tests | Vitest 5, Testing Library, Jest + Supertest for the API, Playwright 1.65 + axe-core |
@@ -86,6 +91,7 @@ Architecture decisions are recorded in:
 - `docs/adr/0004-better-auth-and-resend.md` — Better Auth, Resend, and optional generic OIDC
 - `docs/adr/0005-tenant-model-and-host-resolution.md` - tenant boundary, roles, and host resolution
 - `docs/adr/0006-wiki-workspace-and-theme-model.md` - Wiki identity, constrained themes, and local subdomain routing
+- `docs/adr/0007-content-model-and-safe-rendering.md` - pages, immutable revisions, Markdown sanitization, and lifecycle
 
 ## Local development
 
@@ -126,8 +132,9 @@ pnpm dev
 Migrations `001_identity.sql` and `002_better_auth.sql` cover the retired custom
 identity schema and the active Better Auth schema. `003_tenancy.sql` and
 `004_audit_fk_restrict.sql` add the tenant tables, role relationships, domains,
-and append-only audit events. No production data exists, so no user migration
-was required.
+and append-only audit events. `005_wiki_themes.sql` adds constrained Wiki themes.
+`006_content.sql` adds pages, immutable revisions, categories, and tags. No
+production data exists, so no user migration was required.
 
 Services:
 
@@ -174,14 +181,18 @@ Verified locally on 2026-12-04:
 - `pnpm lint` — clean.
 - `pnpm typecheck` — all 7 workspace projects pass.
 - `pnpm test` — 5 test files, 16 tests pass.
-- `pnpm test:api` — 2 API test suites, 9 tests pass, including cross-tenant
-  negative cases, theme isolation, and host-resolution fail-closed checks.
-- `pnpm build` — Next.js production build succeeds; API and worker compile.
-- `pnpm test:e2e` — 25 passed, 1 intentionally skipped (desktop run of the
+- `pnpm test:api` — 3 API test suites, 15 tests pass, including cross-tenant
+  negative cases, theme isolation, host-resolution fail-closed checks, the full
+  page lifecycle, revision immutability, sanitization, publish/restore, and
+  taxonomy.
+- `pnpm build` — Next.js production build succeeds with 31 routes; API and
+  worker compile.
+- `pnpm test:e2e` — 27 passed, 1 intentionally skipped (desktop run of the
   mobile-menu test). The flows cover registration, verification, login, profile
   update, session listing, API session introspection, Wiki creation and
   read-back, two independent Wiki themes, theme settings, local subdomain
-  routing, private-Wiki 404, sign-out, recovery, and password reset.
+  routing, private-Wiki 404, sign-out, recovery, password reset, page creation,
+  publishing, public reading, editing, republishing, and revision comparison.
 - Production smoke — `/`, `/discover`, and `/search?q=anime` return 200 without
   sample records when demo mode is disabled.
 
@@ -190,12 +201,13 @@ not been pushed. The local commands match the workflow steps.
 
 ## Security and accessibility baseline
 
-Stages 01–05 include:
+Stages 01–06 include:
 
 - Security headers on web responses, including a report-only Content Security
   Policy and production-only HSTS.
-- No `dangerouslySetInnerHTML`, no inline theme script, and no secrets in the
-  repository.
+- No inline theme script and no secrets in the repository. Article HTML reaches
+  the browser only after server-side Markdown rendering and sanitization; raw
+  HTML, scripts, event handlers, and unsafe URL schemes are rejected.
 - A preview `noindex, nofollow` policy, a disallow-all `robots.txt`, and a
   sitemap for the portal routes.
 - API Helmet headers, an explicit CORS origin, request validation, request IDs,
@@ -224,6 +236,18 @@ Stages 01–05 include:
   layout; arbitrary CSS/JS is not accepted, and the API checks accent contrast.
 - Public Wiki identity is available only for active public or unlisted Wikis;
   private, draft, and suspended Wikis return 404.
+- Public articles expose only the published revision of an active, non-private
+  Wiki. Drafts, review submissions, and unpublished edits stay private.
+- Page mutations are tenant-scoped and permission-checked. Non-members receive
+  404; members without the required page permission receive 403.
+- Page revisions are append-only at the database level: update attempts fail,
+  revision numbers are unique per page, and restore creates a new revision
+  without deleting history.
+- Published revisions remain public while a newer working revision is prepared;
+  publishing switches the public pointer only after an explicit action.
+- Markdown is rendered with HTML disabled, a fixed tag/attribute allowlist,
+  http/https/mailto links, escaped code, and size/nesting limits. The renderer
+  version is stored with every revision.
 - Local `{slug}.localhost` routing rewrites only the Wiki home path in
   non-production; settings remain on the canonical portal origin.
 - No PostgreSQL row-level security yet. Isolation currently relies on
@@ -238,9 +262,10 @@ Stages 01–05 include:
 
 Not implemented yet: PostgreSQL RLS, MFA, passkeys, a live provider-tested OIDC
 deployment, a verified production Resend sender, automated TLS issuance,
-Wiki invitations, Wiki deletion/retention, article content, live search, media,
-account deletion/export, audit retention, production secret management, and
-backups. These are mandatory before any multi-tenant production surface.
+Wiki invitations, Wiki deletion/retention, live search, media uploads,
+discussions, moderation, notifications, account deletion/export, audit
+retention, production secret management, and backups. These are mandatory
+before any multi-tenant production surface.
 
 ## Approved decisions
 
@@ -257,6 +282,7 @@ backups. These are mandatory before any multi-tenant production surface.
 - Identity: Better Auth email/password with optional generic OIDC; Resend for verification and recovery (D-09 resolved in Stage 03; see ADR 0004)
 - Tenancy: shared PostgreSQL schema with explicit `wiki_id`, host-derived tenant context, and a fixed role matrix (Stage 04; see ADR 0005)
 - Workspace: public Wiki identity, constrained theme palette, owner/admin settings, and non-production `{slug}.localhost` routing (Stage 05; see ADR 0006)
+- Content: controlled Markdown, immutable revisions, a separate published revision pointer, server-side sanitization, and tenant-scoped page permissions (Stage 06; see ADR 0007)
 
 ## Documentation map
 
@@ -295,8 +321,9 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 02:** portal experience — complete locally.
 - **Stage 03:** identity and account security with Better Auth, Resend, and optional OIDC — complete locally, awaiting owner review.
 - **Stage 04:** tenant and domain foundation - complete locally.
-- **Stage 05:** Wiki workspace, theming, and subdomain routing - complete locally, awaiting owner review.
-- **Stage 06:** content engine - not started.
+- **Stage 05:** Wiki workspace, theming, and subdomain routing - complete locally.
+- **Stage 06:** content engine - complete locally, awaiting owner review.
+- **Stage 07:** media and search - not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

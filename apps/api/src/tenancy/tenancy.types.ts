@@ -21,6 +21,13 @@ export const WIKI_PERMISSIONS = [
   'wiki:manage_domains',
   'wiki:manage_lifecycle',
   'wiki:audit_read',
+  'page:read',
+  'page:create',
+  'page:update',
+  'page:submit',
+  'page:review',
+  'page:publish',
+  'page:archive',
 ] as const;
 export type WikiPermission = (typeof WIKI_PERMISSIONS)[number];
 

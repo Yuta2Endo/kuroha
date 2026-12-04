@@ -76,3 +76,14 @@ This is a logical model, not a finalized Prisma schema. Exact fields, indexes, c
 - Take and verify backups before risky schema changes.
 - Define rollback or forward-fix strategy per migration.
 - Never edit production data manually without a recorded change plan.
+
+## 5. Stage 06 implementation note
+
+Migration `apps/api/db/migrations/006_content.sql` implements the content subset:
+`pages`, `page_revisions`, `wiki_categories`, `wiki_tags`, `page_categories`, and
+`page_tags`. Pages keep a working `current_revision_id` and a separate
+`published_revision_id`, so editing a published page does not replace public
+content until an explicit publish. Composite foreign keys enforce that revisions,
+taxonomy links, and page pointers stay inside one Wiki. A database trigger rejects
+updates to `page_revisions`; deletes remain available for retention and cascade
+handling. See `docs/adr/0007-content-model-and-safe-rendering.md`.

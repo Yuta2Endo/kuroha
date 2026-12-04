@@ -1,0 +1,387 @@
+'use client';
+
+import { Eye, History, Save, Send, Upload } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+
+import type { PageDetail, PageStatus } from '@kuroha/contracts';
+import { Alert, Badge, Button, Card, CardContent, Input, Textarea } from '@kuroha/ui';
+
+import {
+  createPage,
+  getPage,
+  listMyWikis,
+  previewPage,
+  publishPage,
+  submitPage,
+  updatePage,
+  WikiApiError,
+  type PageInput,
+} from '@/lib/wiki-api';
+
+type PageEditorProps = {
+  slug: string;
+  pageId?: string;
+};
+
+type Preview = { html: string } | null;
+
+function splitList(value: string): string[] {
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function pageStatusLabel(status: PageStatus | undefined): string {
+  switch (status) {
+    case 'review_pending':
+      return 'In review';
+    case 'changes_requested':
+      return 'Changes requested';
+    case 'published':
+      return 'Published';
+    case 'archived':
+      return 'Archived';
+    default:
+      return 'Draft';
+  }
+}
+
+export function PageEditor({ slug, pageId }: PageEditorProps) {
+  const router = useRouter();
+  const [wikiId, setWikiId] = useState<string | null>(null);
+  const [page, setPage] = useState<PageDetail | null>(null);
+  const [title, setTitle] = useState('');
+  const [pageSlug, setPageSlug] = useState('');
+  const [summary, setSummary] = useState('');
+  const [content, setContent] = useState('');
+  const [editSummary, setEditSummary] = useState('');
+  const [categoryText, setCategoryText] = useState('');
+  const [tagText, setTagText] = useState('');
+  const [preview, setPreview] = useState<Preview>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      try {
+        const wikis = await listMyWikis();
+        const wiki = wikis.find((candidate) => candidate.slug === slug);
+        if (!wiki) {
+          throw new Error('You do not have access to this Wiki.');
+        }
+        if (cancelled) {
+          return;
+        }
+        setWikiId(wiki.id);
+        if (pageId) {
+          const loaded = await getPage(wiki.id, pageId);
+          if (cancelled) {
+            return;
+          }
+          setPage(loaded);
+          setTitle(loaded.title);
+          setPageSlug(loaded.slug);
+          setSummary(loaded.summary);
+          setContent(loaded.currentRevision.contentSource);
+          setCategoryText(loaded.categories.map((category) => category.slug).join(', '));
+          setTagText(loaded.tags.map((tag) => tag.name).join(', '));
+        }
+      } catch (loadError) {
+        if (!cancelled) {
+          setError(loadError instanceof Error ? loadError.message : 'The editor could not load.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, pageId]);
+
+  const dirty = useMemo(() => {
+    if (!page) {
+      return Boolean(title || pageSlug || summary || content);
+    }
+    return (
+      title !== page.title ||
+      pageSlug !== page.slug ||
+      summary !== page.summary ||
+      content !== page.currentRevision.contentSource
+    );
+  }, [page, title, pageSlug, summary, content]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function payload(): PageInput {
+    return {
+      title: title.trim(),
+      slug: pageSlug.trim(),
+      summary: summary.trim(),
+      content,
+      editSummary: editSummary.trim() || undefined,
+      categorySlugs: splitList(categoryText),
+      tags: splitList(tagText),
+    };
+  }
+
+  async function saveDraft(): Promise<PageDetail | null> {
+    if (!wikiId) {
+      return null;
+    }
+    setBusy('save');
+    setError(null);
+    setNotice(null);
+    try {
+      const saved = page
+        ? await updatePage(wikiId, page.id, payload())
+        : await createPage(wikiId, payload());
+      setPage(saved);
+      setTitle(saved.title);
+      setPageSlug(saved.slug);
+      setSummary(saved.summary);
+      setContent(saved.currentRevision.contentSource);
+      setCategoryText(saved.categories.map((category) => category.slug).join(', '));
+      setTagText(saved.tags.map((tag) => tag.name).join(', '));
+      setEditSummary('');
+      setNotice(`Saved revision ${saved.revisionNumber}.`);
+      if (!pageId) {
+        router.replace(`/w/${slug}/pages/${saved.id}/edit`);
+      }
+      return saved;
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'The page could not be saved.');
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runAction(
+    action: 'submit' | 'publish',
+    request: (wiki: string, id: string) => Promise<PageDetail>,
+  ) {
+    if (!wikiId) {
+      return;
+    }
+    const target = !page || dirty ? await saveDraft() : page;
+    if (!target) {
+      return;
+    }
+    setBusy(action);
+    setError(null);
+    try {
+      const updated = await request(wikiId, target.id);
+      setPage(updated);
+      setNotice(
+        action === 'submit'
+          ? 'Submitted for review.'
+          : `Published revision ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.`,
+      );
+    } catch (actionError) {
+      setError(
+        actionError instanceof Error ? actionError.message : 'The page action could not complete.',
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function showPreview() {
+    if (!wikiId) {
+      return;
+    }
+    setBusy('preview');
+    setError(null);
+    try {
+      const result = await previewPage(wikiId, content);
+      setPreview({ html: result.html });
+    } catch (previewError) {
+      setError(previewError instanceof Error ? previewError.message : 'Preview failed.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-6" aria-busy="true" aria-live="polite">
+          <p className="text-sm text-text-muted">Loading the editor…</p>
+          <div className="h-11 animate-pulse rounded-[var(--radius-control)] bg-surface-2" />
+          <div className="h-48 animate-pulse rounded-[var(--radius-control)] bg-surface-2" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error && !wikiId) {
+    return <Alert variant="danger">{error}</Alert>;
+  }
+
+  const status = page?.status;
+  const canSubmit = status === 'draft' || status === 'changes_requested';
+  const canPublish = status === 'draft' || status === 'review_pending';
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardContent className="space-y-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="neutral">{pageStatusLabel(status)}</Badge>
+              {page ? <Badge variant="neutral">Revision {page.revisionNumber}</Badge> : null}
+              {dirty ? <Badge variant="warning">Unsaved changes</Badge> : null}
+            </div>
+            {page ? (
+              <Link
+                href={`/w/${slug}/pages/${page.id}/history`}
+                className="inline-flex items-center gap-2 text-sm text-text-muted underline-offset-4 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                <History className="size-4" aria-hidden="true" />
+                Revision history
+              </Link>
+            ) : null}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={200}
+              required
+            />
+            <Input
+              label="Page slug"
+              value={pageSlug}
+              onChange={(event) => setPageSlug(event.target.value)}
+              hint="Lowercase letters, numbers, and hyphens."
+              maxLength={80}
+              required
+            />
+          </div>
+          <Textarea
+            label="Short summary"
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+            maxLength={500}
+            className="min-h-20"
+            hint="Shown on the Wiki home and in article metadata."
+          />
+          <Input
+            label="Edit summary"
+            value={editSummary}
+            onChange={(event) => setEditSummary(event.target.value)}
+            maxLength={500}
+            hint="Optional note stored with the next revision."
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Categories"
+              value={categoryText}
+              onChange={(event) => setCategoryText(event.target.value)}
+              hint="Comma-separated slugs, for example reference, history."
+            />
+            <Input
+              label="Tags"
+              value={tagText}
+              onChange={(event) => setTagText(event.target.value)}
+              hint="Comma-separated labels, for example sources, research."
+            />
+          </div>
+          <Textarea
+            label="Article content"
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            hint="Controlled Markdown. Raw HTML is escaped; links and headings are sanitized."
+            className="min-h-80 font-mono text-sm"
+            required
+          />
+          {error ? <Alert variant="danger">{error}</Alert> : null}
+          {notice ? <Alert variant="success">{notice}</Alert> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void saveDraft()} isLoading={busy === 'save'}>
+              <Save className="size-4" aria-hidden="true" />
+              Save draft
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => void showPreview()}
+              isLoading={busy === 'preview'}
+            >
+              <Eye className="size-4" aria-hidden="true" />
+              Preview
+            </Button>
+            {canSubmit ? (
+              <Button
+                variant="secondary"
+                onClick={() => void runAction('submit', submitPage)}
+                isLoading={busy === 'submit'}
+              >
+                <Send className="size-4" aria-hidden="true" />
+                Submit for review
+              </Button>
+            ) : null}
+            {canPublish ? (
+              <Button
+                variant="primary"
+                onClick={() => void runAction('publish', publishPage)}
+                isLoading={busy === 'publish'}
+              >
+                <Upload className="size-4" aria-hidden="true" />
+                Publish
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-xs leading-relaxed text-text-subtle">
+            Published revisions stay public while you prepare a new draft. Restoring an older
+            revision creates a new revision instead of rewriting history.
+          </p>
+        </CardContent>
+      </Card>
+
+      {preview ? (
+        <Card>
+          <CardContent className="p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-semibold text-text">Sanitized preview</h2>
+              <Button variant="ghost" size="sm" onClick={() => setPreview(null)}>
+                Close preview
+              </Button>
+            </div>
+            <div
+              className="wiki-prose mt-4"
+              // Preview HTML comes from the API after the same controlled Markdown sanitizer as publish.
+              dangerouslySetInnerHTML={{ __html: preview.html }}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
+
+export function isPermissionError(error: unknown): boolean {
+  return error instanceof WikiApiError && (error.status === 401 || error.status === 403);
+}

@@ -44,6 +44,6 @@ import { WikisService } from './wikis.service';
       useValue: nodeDomainDnsResolver,
     },
   ],
-  exports: [WikisService, WikiAccessService],
+  exports: [AuditService, WikisService, WikiAccessService],
 })
 export class TenancyModule {}

@@ -95,7 +95,7 @@ export const WIKI_THEME_ACCENT_KEYS = ['crimson', 'indigo', 'teal', 'amber'] as 
 export type WikiThemeAccent = (typeof WIKI_THEME_ACCENT_KEYS)[number];
 
 export const WIKI_THEME_ACCENTS: Record<WikiThemeAccent, { light: string; dark: string }> = {
-  crimson: { light: '#B51F35', dark: '#D83A50' },
+  crimson: { light: '#B51F35', dark: '#E05A6E' },
   indigo: { light: '#4338CA', dark: '#818CF8' },
   teal: { light: '#0F766E', dark: '#5EEAD4' },
   amber: { light: '#92400E', dark: '#FBBF24' },
@@ -143,6 +143,134 @@ export const publicWikiSchema = z.object({
 });
 
 export type PublicWiki = z.infer<typeof publicWikiSchema>;
+
+export const PAGE_STATUSES = [
+  'draft',
+  'review_pending',
+  'changes_requested',
+  'published',
+  'archived',
+] as const;
+
+export type PageStatus = (typeof PAGE_STATUSES)[number];
+
+export const pageHeadingSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1),
+  level: z.number().int().min(1).max(6),
+});
+
+export type PageHeading = z.infer<typeof pageHeadingSchema>;
+
+export const wikiCategorySchema = z.object({
+  id: z.uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+});
+
+export type WikiCategory = z.infer<typeof wikiCategorySchema>;
+
+export const wikiTagSchema = z.object({
+  id: z.uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+});
+
+export type WikiTag = z.infer<typeof wikiTagSchema>;
+
+export const pageSummarySchema = z.object({
+  id: z.uuid(),
+  wikiId: z.uuid(),
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string(),
+  status: z.enum(PAGE_STATUSES),
+  language: z.string().min(2),
+  revisionNumber: z.number().int().positive(),
+  currentRevisionId: z.uuid(),
+  publishedRevisionId: z.uuid().nullable(),
+  publishedAt: isoDateSchema.nullable(),
+  createdAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+  categories: z.array(wikiCategorySchema),
+  tags: z.array(wikiTagSchema),
+});
+
+export type PageSummary = z.infer<typeof pageSummarySchema>;
+
+export const pageRevisionSummarySchema = z.object({
+  id: z.uuid(),
+  pageId: z.uuid(),
+  revisionNumber: z.number().int().positive(),
+  summary: z.string(),
+  authorId: z.uuid(),
+  authorName: z.string().min(1),
+  createdAt: isoDateSchema,
+  contentHash: z.string().min(1),
+});
+
+export type PageRevisionSummary = z.infer<typeof pageRevisionSummarySchema>;
+
+export const pageRevisionDetailSchema = pageRevisionSummarySchema.extend({
+  parentRevisionId: z.uuid().nullable(),
+  contentSource: z.string(),
+  contentHtml: z.string(),
+  headings: z.array(pageHeadingSchema),
+  rendererVersion: z.string().min(1),
+});
+
+export type PageRevisionDetail = z.infer<typeof pageRevisionDetailSchema>;
+
+export const pageDetailSchema = pageSummarySchema.extend({
+  currentRevision: pageRevisionDetailSchema,
+  publishedRevision: pageRevisionDetailSchema.nullable(),
+});
+
+export type PageDetail = z.infer<typeof pageDetailSchema>;
+
+export const publicPageSchema = z.object({
+  wikiSlug: z.string().min(1),
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string(),
+  language: z.string().min(2),
+  revisionNumber: z.number().int().positive(),
+  publishedAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+  contentHtml: z.string(),
+  headings: z.array(pageHeadingSchema),
+  categories: z.array(wikiCategorySchema),
+  tags: z.array(wikiTagSchema),
+  authorName: z.string().min(1),
+});
+
+export type PublicPage = z.infer<typeof publicPageSchema>;
+
+export const publicPageSummarySchema = z.object({
+  id: z.uuid(),
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string(),
+  publishedAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+});
+
+export type PublicPageSummary = z.infer<typeof publicPageSummarySchema>;
+
+export const pageDiffLineSchema = z.object({
+  type: z.enum(['same', 'added', 'removed']),
+  text: z.string(),
+});
+
+export type PageDiffLine = z.infer<typeof pageDiffLineSchema>;
+
+export const pageDiffSchema = z.object({
+  fromRevision: z.number().int().positive(),
+  toRevision: z.number().int().positive(),
+  lines: z.array(pageDiffLineSchema),
+});
+
+export type PageDiff = z.infer<typeof pageDiffSchema>;
 
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

@@ -1,3 +1,93 @@
 @import 'tailwindcss';
 @import '@kuroha/ui/styles.css';
 @source '../../../packages/ui/src';
+
+.wiki-prose {
+  max-width: 72ch;
+  color: var(--text);
+  font-family: var(--font-inter);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.wiki-prose :where(h1, h2, h3, h4, h5, h6) {
+  margin-top: 2em;
+  margin-bottom: 0.6em;
+  color: var(--text);
+  font-family: var(--font-exo);
+  font-weight: 600;
+  line-height: 1.25;
+  scroll-margin-top: 6rem;
+}
+
+.wiki-prose :where(h1) {
+  font-size: 1.9rem;
+}
+.wiki-prose :where(h2) {
+  font-size: 1.5rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+.wiki-prose :where(h3) {
+  font-size: 1.25rem;
+}
+.wiki-prose :where(p, ul, ol, blockquote, pre, table) {
+  margin-block: 1.1em;
+}
+.wiki-prose :where(ul, ol) {
+  padding-left: 1.5rem;
+}
+.wiki-prose :where(ul) {
+  list-style: disc;
+}
+.wiki-prose :where(ol) {
+  list-style: decimal;
+}
+.wiki-prose :where(li) {
+  margin-block: 0.35em;
+}
+.wiki-prose :where(a) {
+  color: var(--wiki-accent, var(--accent-text));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.wiki-prose :where(blockquote) {
+  border-left: 3px solid var(--wiki-accent, var(--accent));
+  padding-left: 1rem;
+  color: var(--text-muted);
+}
+.wiki-prose :where(code) {
+  border-radius: 0.35rem;
+  background: var(--surface-2);
+  padding: 0.15em 0.35em;
+  font-size: 0.9em;
+}
+.wiki-prose :where(pre) {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  padding: 1rem;
+}
+.wiki-prose :where(pre code) {
+  background: transparent;
+  padding: 0;
+}
+.wiki-prose :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.wiki-prose :where(th, td) {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+}
+.wiki-prose :where(th) {
+  background: var(--surface-2);
+}
+.wiki-prose :where(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+}
