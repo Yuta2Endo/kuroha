@@ -254,7 +254,8 @@ newest first. `total` is the number of matching events for the current filters a
 does not change when a cursor is supplied. It requires a session, reads only rows where `actor_user_id` is the
 caller, and includes only `auth.*` actions (password, passkey, OIDC, TOTP, and
 backup-code sign-ins; session ends; password changes and resets; factor changes;
-and step-up events). `auth.session_ended` is
+and step-up events). `auth.step_up` metadata is `{method, scope}`; the account UI
+names the permission the confirmation unlocked. `auth.session_ended` is
 deliberately generic: it records that a session row was deleted, not whether that
 came from sign-out, revocation, password-reset cleanup, or expiry. The default
 page size is 25 and no page exceeds 100; pass the returned `nextCursor` as

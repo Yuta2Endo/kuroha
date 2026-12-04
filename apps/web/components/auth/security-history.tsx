@@ -7,22 +7,8 @@ import type { SecurityEvent, SecurityEventCategory } from '@kuroha/contracts';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle } from '@kuroha/ui';
 
 import { listSecurityEvents } from '@/lib/security-api';
+import { describeSecurityEvent } from '@/lib/security-event-description';
 import { WikiApiError } from '@/lib/wiki-api';
-
-const ACTION_LABELS: Record<string, string> = {
-  'auth.signed_in': 'Signed in',
-  'auth.session_ended': 'Session ended',
-  'auth.password_changed': 'Password changed',
-  'auth.password_reset': 'Password reset',
-  'auth.mfa_enrolment_started': 'Two-factor enrolment started',
-  'auth.mfa_enabled': 'Two-factor authentication enabled',
-  'auth.mfa_disabled': 'Two-factor authentication disabled',
-  'auth.backup_codes_regenerated': 'Backup codes regenerated',
-  'auth.passkey_added': 'Passkey added',
-  'auth.passkey_removed': 'Passkey removed',
-  'auth.step_up': 'Sensitive action confirmed',
-  'auth.step_up_revoked': 'Sensitive actions locked',
-};
 
 const CATEGORY_OPTIONS: { value: SecurityEventCategory; label: string }[] = [
   { value: 'all', label: 'All activity' },
@@ -33,19 +19,6 @@ const CATEGORY_OPTIONS: { value: SecurityEventCategory; label: string }[] = [
   { value: 'passkey', label: 'Passkeys' },
   { value: 'step-up', label: 'Sensitive actions' },
 ];
-
-const METHOD_LABELS: Record<string, string> = {
-  'backup-code': 'backup code',
-  totp: 'authenticator app',
-};
-
-const REASON_LABELS: Record<string, string> = {
-  'auth.password_changed': 'password change',
-  'auth.password_reset': 'password reset',
-  'auth.mfa_disabled': 'two-factor disabled',
-  'auth.passkey_removed': 'passkey removed',
-  'auth.backup_codes_regenerated': 'backup codes regenerated',
-};
 
 type DateRange = {
   from: string | null;
@@ -75,27 +48,6 @@ function parseDateInput(value: string): Date | null {
   }
 
   return date;
-}
-
-function describe(event: SecurityEvent): string {
-  const label = ACTION_LABELS[event.action] ?? event.action.replaceAll('_', ' ');
-  const reason = event.metadataRedacted.reason;
-  const method = event.metadataRedacted.method;
-  const provider = event.metadataRedacted.provider;
-
-  if (event.action === 'auth.step_up_revoked' && typeof reason === 'string' && reason.length > 0) {
-    return `${label} (${REASON_LABELS[reason] ?? reason})`;
-  }
-
-  if (typeof method === 'string' && method.length > 0) {
-    if (method === 'oidc' && typeof provider === 'string' && provider.length > 0) {
-      return `${label} (${provider})`;
-    }
-
-    return `${label} (${METHOD_LABELS[method] ?? method})`;
-  }
-
-  return label;
 }
 
 function formatTimestamp(value: string): string {
@@ -341,7 +293,9 @@ export function SecurityHistory() {
                   key={event.id}
                   className="flex flex-wrap items-baseline justify-between gap-2 py-3"
                 >
-                  <span className="text-sm font-medium text-text">{describe(event)}</span>
+                  <span className="text-sm font-medium text-text">
+                    {describeSecurityEvent(event)}
+                  </span>
                   <time className="text-xs text-text-muted" dateTime={event.createdAt}>
                     {formatTimestamp(event.createdAt)}
                   </time>

@@ -1,4 +1,4 @@
-const STEP_UP_SCOPE_LABELS: Record<string, string> = {
+export const STEP_UP_SCOPE_LABELS: Record<string, string> = {
   'platform:tenants_read': 'view tenant details',
   'platform:tenants_manage': 'manage tenant lifecycle',
   'platform:support_access': 'manage support access',

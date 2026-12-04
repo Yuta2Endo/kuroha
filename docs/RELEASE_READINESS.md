@@ -29,7 +29,7 @@ before a production release. A checked local item is not a production guarantee.
       factor changes are audited, and the current account can review and filter
       its `auth.*` history by category and date range from account settings, sees
       the total matching count, and has pagination cursors bound to the active
-      filters.
+      filters. A step-up confirmation names the permission it unlocked.
 - [x] Platform audit history shows the total matching count, and its pagination
       cursors are bound to the active filters.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.

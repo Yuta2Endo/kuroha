@@ -285,6 +285,9 @@ test.describe('identity flows', () => {
 
     await page.goto('/account');
     await expect(page.getByText('Sensitive actions locked (password change)')).toBeVisible();
+    await expect(
+      page.getByText('Sensitive action confirmed: manage feature flags (password)'),
+    ).toBeVisible();
   });
 
   test('signs out other sessions from account settings', async ({ page, request }) => {

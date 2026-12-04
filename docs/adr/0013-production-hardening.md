@@ -86,7 +86,8 @@ the account's available methods, confirms that exact scope, and retries the
 original request once. Requests for the same scope share one dialog; different
 scopes are shown one at a time. Account settings no longer offer a broad unlock
 form: they show which actions are currently confirmed, when they expire, and a
-control that clears every confirmation for the session.
+control that clears every confirmation for the session. Security history names
+the permission each confirmation unlocked, along with the method.
 
 Credential changes and factor removals also revoke every step-up grant for the
 account, not only the current session: a password change or reset, disabling
@@ -170,8 +171,6 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Add scope to the security-history rows and filters so an account can see which
-  action each confirmation unlocked.
 - Add an end-to-end test of the confirmation dialog under step-up-enabled flags;
   the local Playwright environment currently leaves both flags off.
 - Verify CSP enforcement in a staging browser and review collected reports.
