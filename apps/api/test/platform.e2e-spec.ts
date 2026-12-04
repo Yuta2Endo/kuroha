@@ -256,6 +256,7 @@ describe('Platform administration (e2e)', () => {
       .set(as(admin))
       .expect(200);
     expect(audit.body.events).toHaveLength(1);
+    expect(audit.body.total).toBe(1);
     expect(audit.body.events[0].reason).toBe('Suspending for a security review.');
     expect(audit.body.events[0].sequence).toBeGreaterThan(0);
 
@@ -265,11 +266,48 @@ describe('Platform administration (e2e)', () => {
       .expect(200);
     expect(firstPage.body.events).toHaveLength(1);
     expect(firstPage.body.nextCursor).toBeTruthy();
+    expect(firstPage.body.total).toBeGreaterThan(1);
     const secondPage = await request(app.getHttpServer())
       .get(`/api/v1/platform/audit?limit=1&cursor=${firstPage.body.nextCursor}`)
       .set(as(admin))
       .expect(200);
     expect(secondPage.body.events[0].id).not.toBe(firstPage.body.events[0].id);
+    expect(secondPage.body.total).toBe(firstPage.body.total);
+
+    const changedFilter = await request(app.getHttpServer())
+      .get(
+        `/api/v1/platform/audit?limit=1&action=platform.tenant_suspended&cursor=${firstPage.body.nextCursor}`,
+      )
+      .set(as(admin))
+      .expect(400);
+    expect(changedFilter.body.error.code).toBe('AUDIT_CURSOR_MISMATCH');
+
+    const changedActor = await request(app.getHttpServer())
+      .get(
+        `/api/v1/platform/audit?limit=1&actorUserId=${owner.id}&cursor=${firstPage.body.nextCursor}`,
+      )
+      .set(as(admin))
+      .expect(400);
+    expect(changedActor.body.error.code).toBe('AUDIT_CURSOR_MISMATCH');
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/platform/audit?limit=2&cursor=${firstPage.body.nextCursor}`)
+      .set(as(admin))
+      .expect(200);
+
+    const invalidRange = await request(app.getHttpServer())
+      .get(
+        '/api/v1/platform/audit?from=2026-01-02T00%3A00%3A00.000Z&to=2026-01-01T00%3A00%3A00.000Z',
+      )
+      .set(as(admin))
+      .expect(400);
+    expect(invalidRange.body.error.code).toBe('AUDIT_FILTER_INVALID');
+
+    const invalidCursor = await request(app.getHttpServer())
+      .get('/api/v1/platform/audit?cursor=not-a-cursor')
+      .set(as(admin))
+      .expect(400);
+    expect(invalidCursor.body.error.code).toBe('AUDIT_CURSOR_INVALID');
 
     const actions = await request(app.getHttpServer())
       .get('/api/v1/platform/audit/actions')

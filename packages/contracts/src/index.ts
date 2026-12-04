@@ -723,6 +723,7 @@ export type PlatformAuditEvent = z.infer<typeof platformAuditEventSchema>;
 export const platformAuditListSchema = z.object({
   events: z.array(platformAuditEventSchema),
   nextCursor: z.string().nullable(),
+  total: z.number().int().nonnegative(),
 });
 export type PlatformAuditList = z.infer<typeof platformAuditListSchema>;
 

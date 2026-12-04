@@ -70,7 +70,8 @@ The identity E2E flow checks that `Showing X of Y events` is visible after sign-
 - The total is a point-in-time number. Events written between the first page and a
   later page change the total reported on the later page.
 - There is no free-text search, multi-category selection, or timezone selector.
-- Platform audit history has its own pagination and no equivalent visible total.
+- Platform audit history now has the same visible total and filter-bound cursor
+  behavior; see `docs/reports/STAGE_11_PLATFORM_AUDIT_PAGINATION.md`.
 - There is no independent security or accessibility review of the new count.
 
 ## Reproduce

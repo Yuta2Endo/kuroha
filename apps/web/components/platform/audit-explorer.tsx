@@ -28,6 +28,7 @@ import {
 export function AuditExplorer() {
   const [events, setEvents] = useState<PlatformAuditEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
   const [actions, setActions] = useState<PlatformAuditAction[]>([]);
   const [verification, setVerification] = useState<PlatformAuditVerification | null>(null);
   const [action, setAction] = useState('');
@@ -57,6 +58,7 @@ export function AuditExplorer() {
       });
       setEvents((current) => (reset ? page.events : [...current, ...page.events]));
       setCursor(page.nextCursor);
+      setTotal(page.total);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Audit events could not be loaded.');
     } finally {
@@ -256,11 +258,20 @@ export function AuditExplorer() {
             </p>
           ) : null}
           {loading ? <p className="p-6 text-sm text-text-muted">Loading audit events.</p> : null}
-          {cursor ? (
-            <div className="border-t border-border p-4">
-              <Button variant="secondary" onClick={() => void load(false)} isLoading={loading}>
-                Load older events
-              </Button>
+          {events.length > 0 || cursor ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+              {events.length > 0 ? (
+                <p className="text-xs text-text-muted" aria-live="polite">
+                  Showing {events.length} of {total} {total === 1 ? 'event' : 'events'}
+                </p>
+              ) : (
+                <span />
+              )}
+              {cursor ? (
+                <Button variant="secondary" onClick={() => void load(false)} isLoading={loading}>
+                  Load older events
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </CardContent>

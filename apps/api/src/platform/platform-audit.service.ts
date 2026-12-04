@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
 import type {
@@ -38,7 +40,15 @@ type AuditRow = {
   created_at: Date;
 };
 
+type AuditCursor = {
+  createdAt: string;
+  id: string;
+  fingerprint: string;
+};
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CURSOR_VERSION = 'v1';
+const FINGERPRINT_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
 @Injectable()
 export class PlatformAuditService {
@@ -76,21 +86,45 @@ export class PlatformAuditService {
     if (filters.targetType) {
       clauses.push(`a.target_type = ${parameter(filters.targetType)}`);
     }
-    if (filters.from) {
-      const from = this.parseDate(filters.from);
+
+    const from = filters.from ? this.parseDate(filters.from) : null;
+    const to = filters.to ? this.parseDate(filters.to) : null;
+
+    if (from && to && from.getTime() > to.getTime()) {
+      throw new BadRequestException({
+        code: 'AUDIT_FILTER_INVALID',
+        message: 'The audit date range is not valid.',
+      });
+    }
+
+    if (from) {
       clauses.push(`a.created_at >= ${parameter(from)}`);
     }
-    if (filters.to) {
-      const to = this.parseDate(filters.to);
+    if (to) {
       clauses.push(`a.created_at <= ${parameter(to)}`);
     }
+
+    const fingerprint = this.fingerprint({
+      action: filters.action ?? null,
+      actorUserId: filters.actorUserId ?? null,
+      wikiId: filters.wikiId ?? null,
+      targetType: filters.targetType ?? null,
+      from: from?.toISOString() ?? null,
+      to: to?.toISOString() ?? null,
+    });
+
+    const pageValues = [...values];
+    let cursorClause = '';
     if (filters.cursor) {
       const cursor = this.decodeCursor(filters.cursor);
-      clauses.push(
-        `(a.created_at, a.id) < (${parameter(cursor.createdAt)}::timestamptz, ${parameter(
-          cursor.id,
-        )}::uuid)`,
-      );
+      if (cursor.fingerprint !== fingerprint) {
+        throw new BadRequestException({
+          code: 'AUDIT_CURSOR_MISMATCH',
+          message: 'The audit cursor does not match the current filters.',
+        });
+      }
+      pageValues.push(cursor.createdAt, cursor.id);
+      cursorClause = `and (a.created_at, a.id) < ($${pageValues.length - 1}::timestamptz, $${pageValues.length}::uuid)`;
     }
 
     const requestedLimit = filters.limit ?? 50;
@@ -101,30 +135,39 @@ export class PlatformAuditService {
       });
     }
     const limit = Math.min(Math.max(Math.trunc(requestedLimit), 1), 200);
-    const limitParameter = parameter(limit + 1);
-    const result = await this.database.query<AuditRow>(
-      `select a.id, a.chain_sequence, a.actor_user_id, u.email as actor_email,
-              u.name as actor_name, a.wiki_id, w.slug as wiki_slug, a.action,
-              a.target_type, a.target_id, a.reason, a.metadata_redacted,
-              a.prev_hash, a.event_hash, a.created_at
-         from audit_events a
-         left join "user" u on u.id = a.actor_user_id
-         left join wikis w on w.id = a.wiki_id
-        where ${clauses.length > 0 ? clauses.join(' and ') : 'true'}
-        order by a.created_at desc, a.id desc
-        limit ${limitParameter}`,
-      values,
-    );
+    const limitParameter = `$${pageValues.length + 1}`;
+    pageValues.push(limit + 1);
+
+    const where = clauses.length > 0 ? clauses.join(' and ') : 'true';
+    const [result, countResult] = await Promise.all([
+      this.database.query<AuditRow>(
+        `select a.id, a.chain_sequence, a.actor_user_id, u.email as actor_email,
+                u.name as actor_name, a.wiki_id, w.slug as wiki_slug, a.action,
+                a.target_type, a.target_id, a.reason, a.metadata_redacted,
+                a.prev_hash, a.event_hash, a.created_at
+           from audit_events a
+           left join "user" u on u.id = a.actor_user_id
+           left join wikis w on w.id = a.wiki_id
+          where ${where} ${cursorClause}
+          order by a.created_at desc, a.id desc
+          limit ${limitParameter}`,
+        pageValues,
+      ),
+      this.database.query<{ count: string }>(
+        `select count(*)::text as count
+           from audit_events a
+          where ${where}`,
+        values,
+      ),
+    ]);
 
     const hasMore = result.rows.length > limit;
     const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
     const last = rows[rows.length - 1];
     return {
       events: rows.map((row) => this.map(row)),
-      nextCursor:
-        hasMore && last
-          ? Buffer.from(`${last.created_at.toISOString()}|${last.id}`, 'utf8').toString('base64url')
-          : null,
+      nextCursor: hasMore && last ? this.encodeCursor(last, fingerprint) : null,
+      total: Number(countResult.rows[0]?.count ?? 0),
     };
   }
 
@@ -192,20 +235,50 @@ export class PlatformAuditService {
     return date;
   }
 
-  private decodeCursor(value: string): { createdAt: string; id: string } {
+  private encodeCursor(row: AuditRow, fingerprint: string): string {
+    return Buffer.from(
+      `${CURSOR_VERSION}|${row.created_at.toISOString()}|${row.id}|${fingerprint}`,
+      'utf8',
+    ).toString('base64url');
+  }
+
+  private fingerprint(filters: {
+    action: string | null;
+    actorUserId: string | null;
+    wikiId: string | null;
+    targetType: string | null;
+    from: string | null;
+    to: string | null;
+  }): string {
+    const normalized = [
+      filters.action,
+      filters.actorUserId,
+      filters.wikiId,
+      filters.targetType,
+      filters.from,
+      filters.to,
+    ];
+    return createHash('sha256').update(JSON.stringify(normalized)).digest('base64url').slice(0, 22);
+  }
+
+  private decodeCursor(value: string): AuditCursor {
     try {
       const decoded = Buffer.from(value, 'base64url').toString('utf8');
-      const separator = decoded.indexOf('|');
-      if (separator <= 0) {
-        throw new Error('missing separator');
+      const parts = decoded.split('|');
+      if (parts.length !== 4 || parts[0] !== CURSOR_VERSION) {
+        throw new Error('invalid cursor shape');
       }
-      const createdAt = decoded.slice(0, separator);
-      const id = decoded.slice(separator + 1);
+      const createdAt = parts[1];
+      const id = parts[2];
+      const fingerprint = parts[3];
+      if (!createdAt || !id || !fingerprint) {
+        throw new Error('missing cursor field');
+      }
       this.parseDate(createdAt);
-      if (!UUID_PATTERN.test(id)) {
-        throw new Error('invalid identifier');
+      if (!UUID_PATTERN.test(id) || !FINGERPRINT_PATTERN.test(fingerprint)) {
+        throw new Error('invalid cursor field');
       }
-      return { createdAt, id };
+      return { createdAt, id, fingerprint };
     } catch {
       throw new BadRequestException({
         code: 'AUDIT_CURSOR_INVALID',
