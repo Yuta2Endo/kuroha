@@ -98,9 +98,10 @@ When at least one grant was removed, the revocation is audited as
 `auth.step_up_revoked` with the triggering action and the removed count.
 
 The password path verifies the argon2id hash with the same parameters as
-sign-in. The TOTP path forwards the raw session cookie to Better Auth's
-`/two-factor/verify-totp` endpoint, so the API does not decrypt or duplicate
-storage of the TOTP secret. The passkey path is verified by the API with
+sign-in. The TOTP path forwards the raw session cookie and the web origin to
+Better Auth's `/two-factor/verify-totp` endpoint, so the API does not decrypt or
+duplicate storage of the TOTP secret; Better Auth rejects an unsafe request
+without an `Origin`. The passkey path is verified by the API with
 `@simplewebauthn/server`: a one-time challenge is stored per session, user
 verification is required, the credential must belong to the authenticated user,
 and the signature counter is updated after a successful assertion. All paths
@@ -108,8 +109,8 @@ share the existing per-user rate limit.
 
 TOTP confirmation proves possession of a second factor, but it is not a
 phishing-resistant assertion. Passkey confirmation is phishing-resistant because
-it is bound to the RP ID and origin, but the resulting step-up grant is still
-session-wide rather than bound to the specific mutation.
+it is bound to the RP ID and origin; the resulting grant is bound to the
+confirmed permission, not to one individual request.
 
 ### Nonce-based Content Security Policy
 

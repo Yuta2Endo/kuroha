@@ -20,6 +20,21 @@ export async function expectNoSeriousAxeViolations(page: Page) {
   expect(seriousViolations).toEqual([]);
 }
 
+export async function addVirtualAuthenticator(page: Page) {
+  const client = await page.context().newCDPSession(page);
+  await client.send('WebAuthn.enable');
+  await client.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
 export async function registerAndVerify(page: Page, email: string, displayName: string) {
   await page.goto('/register');
   const submit = page.getByRole('button', { name: 'Create account' });

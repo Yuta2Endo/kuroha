@@ -38,6 +38,11 @@ export default defineConfig({
       testMatch: /step-up-dialog\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3002' },
     },
+    {
+      name: 'step-up-dialog-mobile',
+      testMatch: /step-up-dialog\.spec\.ts$/,
+      use: { ...devices['Pixel 7'], baseURL: 'http://localhost:3002' },
+    },
   ],
   // Always start dedicated servers against kuroha_test. Reusing a developer's
   // running server would point the API at the development database and produce
@@ -71,6 +76,7 @@ export default defineConfig({
         AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
         AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
         AUTH_RESET_RATE_LIMIT_MAX: '1000',
+        AUTH_TWO_FACTOR_RATE_LIMIT_MAX: '1000',
         AUTH_GENERAL_RATE_LIMIT_MAX: '100000',
       },
     },
@@ -112,6 +118,7 @@ export default defineConfig({
         AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
         AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
         AUTH_RESET_RATE_LIMIT_MAX: '1000',
+        AUTH_TWO_FACTOR_RATE_LIMIT_MAX: '1000',
         AUTH_GENERAL_RATE_LIMIT_MAX: '100000',
       },
     },

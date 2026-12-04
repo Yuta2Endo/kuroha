@@ -519,6 +519,7 @@ describe('Step-up confirmation (e2e)', () => {
       expect.objectContaining({
         accept: 'application/json',
         'content-type': 'application/json',
+        origin: 'http://localhost:3000',
         cookie: 'test-cookie',
       }),
     );

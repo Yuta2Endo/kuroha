@@ -29,7 +29,7 @@
 |---|---|---|
 | PostgreSQL RLS needs production review | A wrongly permissive policy could leak data | Local enforcement, a non-owner runtime role, app-role suites, and a restore drill pass; review policies against the managed database and real data before launch |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
-| Step-up grants are not independently reviewed | The scope model is local and has no external review | Guards require an exact permission, the wildcard is removed, history names the confirmed action, and the dialog has end-to-end coverage under enabled flags; independent review remains |
+| Step-up grants are not independently reviewed | The scope model is local and has no external review | Guards require an exact permission, the wildcard is removed, history names the confirmed action, and password, authenticator, and passkey confirmations have end-to-end coverage on desktop and mobile under enabled flags; independent review remains |
 | Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Local API cache bounds the hop (30s TTL, 300s outage grace) and checks the shared session table before serving a cached entry; production still needs multi-instance coherence testing |
 | No production secret manager | Secret sprawl and slow rotation | Adopt the platform secret manager and rotation runbook |
 | No independent pentest | Unknown unknowns | Commission before launch |

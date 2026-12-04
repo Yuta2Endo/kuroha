@@ -414,6 +414,7 @@ export class StepUpService {
         headers: {
           accept: 'application/json',
           'content-type': 'application/json',
+          origin: this.env.WEB_ORIGIN,
           cookie,
         },
         body: JSON.stringify({ code }),

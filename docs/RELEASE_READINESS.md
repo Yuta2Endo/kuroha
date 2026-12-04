@@ -59,7 +59,8 @@ before a production release. A checked local item is not a production guarantee.
       confirmation dialog that requests the exact platform/Wiki permission,
       retries once, and stores a grant for that permission only; unscoped and
       wildcard confirmations are rejected. The dialog is exercised end to end by
-      a Playwright project that runs against a step-up-enabled API.
+      Playwright projects on desktop and mobile that run against a step-up-enabled
+      API, including password, authenticator-code, and passkey confirmation.
 - [x] Account settings list active sessions, revoke an individual session, and
       sign out every other session after an inline confirmation that shows how
       many sessions will end. A signed-in account can also change its password
