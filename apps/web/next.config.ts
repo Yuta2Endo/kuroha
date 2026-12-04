@@ -16,6 +16,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // Playwright starts a second web server against the step-up-enabled API.
+  // Each dev server needs its own build directory so Turbopack does not share
+  // a lock with the default server.
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   transpilePackages: ['@kuroha/config', '@kuroha/contracts', '@kuroha/ui'],
   // Do not add serverExternalPackages here. Next 16.5's Turbopack build rewrites
   // external package ids with a hash suffix (for example `pg-ad45...`), and the

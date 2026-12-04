@@ -171,8 +171,6 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Add an end-to-end test of the confirmation dialog under step-up-enabled flags;
-  the local Playwright environment currently leaves both flags off.
 - Verify CSP enforcement in a staging browser and review collected reports.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.

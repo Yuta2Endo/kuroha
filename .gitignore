@@ -4,6 +4,7 @@ node_modules/
 
 # build output
 .next/
+.next-step-up/
 out/
 dist/
 build/

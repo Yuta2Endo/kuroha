@@ -11,6 +11,7 @@ export default defineConfig([
   globalIgnores([
     '**/node_modules/**',
     '**/.next/**',
+    '**/.next-step-up/**',
     '**/dist/**',
     '**/coverage/**',
     '**/playwright-report/**',
