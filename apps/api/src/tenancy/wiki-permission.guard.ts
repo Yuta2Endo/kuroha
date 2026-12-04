@@ -97,6 +97,6 @@ export class WikiPermissionGuard implements CanActivate {
     if (!this.env.REQUIRE_WIKI_STEP_UP || !STEP_UP_PERMISSIONS.has(permission)) {
       return;
     }
-    await this.stepUp.requireGrant(auth.user.id, auth.sessionId);
+    await this.stepUp.requireGrant(auth.user.id, auth.sessionId, permission);
   }
 }

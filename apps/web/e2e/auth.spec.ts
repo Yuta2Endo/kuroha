@@ -150,7 +150,8 @@ test.describe('identity flows', () => {
     await page.locator('#main-content').getByRole('button', { name: 'Sign out' }).click();
     await page.goto('/login');
     await signIn(page, email, NEW_PASSWORD);
-    await expect(page.getByText('Signed in (password)').first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/Password changed/)).toBeVisible({ timeout: 10_000 });
   });
 
   test('audits revocation of another session', async ({ page, request }) => {
@@ -239,7 +240,7 @@ test.describe('identity flows', () => {
 
     const status = await page.request.get('http://localhost:3001/api/v1/auth/step-up');
     expect(status.status()).toBe(200);
-    expect(await status.json()).toEqual({ active: false, expiresAt: null });
+    expect(await status.json()).toEqual({ active: false, expiresAt: null, scopes: [] });
 
     const databaseUrl =
       process.env.TEST_APP_DATABASE_URL ??

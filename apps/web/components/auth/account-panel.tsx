@@ -173,12 +173,7 @@ export function AccountPanel() {
         newPassword,
         revokeOtherSessions: revokeOthersOnChange,
       });
-      const [current, sessionList] = await Promise.all([getCurrentSession(), listSessions()]);
-      if (current) {
-        setUser(current.user);
-        setCurrentSession(current.session);
-        setSessions(sessionList);
-      }
+
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -187,6 +182,18 @@ export function AccountPanel() {
           ? 'Password changed. Other sessions were signed out.'
           : 'Password changed.',
       );
+
+      try {
+        const [current, sessionList] = await Promise.all([getCurrentSession(), listSessions()]);
+        if (current) {
+          setUser(current.user);
+          setCurrentSession(current.session);
+          setSessions(sessionList);
+        }
+      } catch {
+        // The credential change already succeeded; a session refresh must not
+        // turn it into a visible failure.
+      }
     } catch (caught) {
       if (caught instanceof AuthApiError && caught.code === 'INVALID_PASSWORD') {
         setPasswordError('The current password is incorrect.');

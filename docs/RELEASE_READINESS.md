@@ -55,7 +55,9 @@ before a production release. A checked local item is not a production guarantee.
       session from account settings, and the settings advertise only the methods
       configured for the account. A password change or reset, second-factor
       disable, passkey removal, or backup-code regeneration revokes every
-      step-up grant for the account.
+      step-up grant for the account. Grants can be bound to a platform/Wiki
+      permission scope; unscoped confirmations still write the `*` wildcard
+      until the account UI sends a scope.
 - [x] Account settings list active sessions, revoke an individual session, and
       sign out every other session after an inline confirmation that shows how
       many sessions will end. A signed-in account can also change its password

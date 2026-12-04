@@ -20,10 +20,14 @@ import type { ApiEnv } from '@kuroha/contracts';
 
 import { API_ENV } from '../config/config.module';
 import { DatabaseService } from '../database/database.service';
+import { isStepUpScope, STEP_UP_WILDCARD_SCOPE, type StepUpScope } from './step-up.scope';
+
+export type StepUpGrantScope = StepUpScope | typeof STEP_UP_WILDCARD_SCOPE;
 
 export type StepUpStatus = {
   active: boolean;
   expiresAt: string | null;
+  scopes: StepUpGrantScope[];
 };
 
 export type StepUpMethod = 'password' | 'totp' | 'passkey';
@@ -36,6 +40,7 @@ export type StepUpConfirmation = {
   password?: string;
   code?: string;
   cookie?: string;
+  scope?: string;
 };
 
 type PasskeyRow = {
@@ -57,6 +62,16 @@ const TOTP_TIMEOUT_MS = 10_000;
 const PASSKEY_TIMEOUT_MS = 60_000;
 const PASSKEY_CHALLENGE_TTL_SECONDS = 300;
 
+type ActiveGrantRow = {
+  expires_at: Date | null;
+  scopes: string[] | null;
+};
+
+const ACTIVE_GRANTS_SQL = `select max(expires_at) as expires_at,
+                                  array_agg(scope order by scope) as scopes
+                             from step_up_grants
+                            where user_id = $1 and session_id = $2 and expires_at > now()`;
+
 @Injectable()
 export class StepUpService {
   constructor(
@@ -70,19 +85,12 @@ export class StepUpService {
       [sessionId],
     );
 
-    const result = await this.database.query<{ expires_at: Date }>(
-      `select expires_at
-         from step_up_grants
-        where user_id = $1 and session_id = $2 and expires_at > now()
-        limit 1`,
-      [userId, sessionId],
-    );
+    const result = await this.database.query<ActiveGrantRow>(ACTIVE_GRANTS_SQL, [
+      userId,
+      sessionId,
+    ]);
 
-    if (result.rows.length === 0) {
-      return { active: false, expiresAt: null };
-    }
-
-    return { active: true, expiresAt: result.rows[0]!.expires_at.toISOString() };
+    return this.toStatus(result.rows[0]);
   }
 
   async methods(userId: string): Promise<StepUpMethods> {
@@ -136,20 +144,32 @@ export class StepUpService {
         );
       }
 
-      return { active: false, expiresAt: null };
+      return { active: false, expiresAt: null, scopes: [] };
     });
   }
 
-  async requireGrant(userId: string, sessionId: string): Promise<void> {
+  async requireGrant(userId: string, sessionId: string, scope?: StepUpScope): Promise<void> {
     const status = await this.status(userId, sessionId);
 
     if (!status.active) {
-      throw new ForbiddenException({
-        code: 'STEP_UP_REQUIRED',
-        message:
-          'Confirm with your password, authenticator code, or passkey before performing this action.',
-      });
+      throw this.stepUpRequired();
     }
+
+    if (
+      scope &&
+      !status.scopes.includes(scope) &&
+      !status.scopes.includes(STEP_UP_WILDCARD_SCOPE)
+    ) {
+      throw this.stepUpRequired();
+    }
+  }
+
+  private stepUpRequired(): ForbiddenException {
+    return new ForbiddenException({
+      code: 'STEP_UP_REQUIRED',
+      message:
+        'Confirm with your password, authenticator code, or passkey before performing this action.',
+    });
   }
 
   async confirm(
@@ -158,6 +178,7 @@ export class StepUpService {
     input: StepUpConfirmation,
   ): Promise<StepUpStatus> {
     await this.enforceRateLimit(userId);
+    const scope = this.resolveScope(input.scope);
 
     const hasPassword = typeof input.password === 'string' && input.password.length > 0;
     const hasCode = typeof input.code === 'string' && input.code.length > 0;
@@ -170,16 +191,18 @@ export class StepUpService {
     }
 
     if (hasCode) {
-      return this.confirmTotp(userId, sessionId, input.code!, input.cookie);
+      return this.confirmTotp(userId, sessionId, input.code!, input.cookie, scope);
     }
 
-    return this.confirmPassword(userId, sessionId, input.password!);
+    return this.confirmPassword(userId, sessionId, input.password!, scope);
   }
 
   async passkeyOptions(
     userId: string,
     sessionId: string,
+    scopeInput?: string,
   ): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    const scope = this.resolveScope(scopeInput);
     await this.database.query('delete from step_up_passkey_challenges where expires_at <= now()');
 
     const passkeys = await this.database.query<PasskeyRow>(
@@ -211,14 +234,15 @@ export class StepUpService {
     });
 
     await this.database.query(
-      `insert into step_up_passkey_challenges (user_id, session_id, challenge, expires_at)
-       values ($1, $2, $3, now() + make_interval(secs => $4))
+      `insert into step_up_passkey_challenges (user_id, session_id, challenge, scope, expires_at)
+       values ($1, $2, $3, $4, now() + make_interval(secs => $5))
        on conflict (session_id) do update
          set user_id = excluded.user_id,
              challenge = excluded.challenge,
+             scope = excluded.scope,
              expires_at = excluded.expires_at,
              created_at = now()`,
-      [userId, sessionId, options.challenge, PASSKEY_CHALLENGE_TTL_SECONDS],
+      [userId, sessionId, options.challenge, scope, PASSKEY_CHALLENGE_TTL_SECONDS],
     );
 
     return options;
@@ -231,10 +255,10 @@ export class StepUpService {
   ): Promise<StepUpStatus> {
     await this.enforceRateLimit(userId);
 
-    const challenge = await this.database.query<{ challenge: string }>(
+    const challenge = await this.database.query<{ challenge: string; scope: string }>(
       `delete from step_up_passkey_challenges
         where user_id = $1 and session_id = $2 and expires_at > now()
-        returning challenge`,
+        returning challenge, scope`,
       [userId, sessionId],
     );
 
@@ -316,7 +340,7 @@ export class StepUpService {
         userId,
       ]);
 
-      return this.writeGrant(client, userId, sessionId, 'passkey');
+      return this.writeGrant(client, userId, sessionId, 'passkey', challenge.rows[0]!.scope);
     });
   }
 
@@ -332,6 +356,7 @@ export class StepUpService {
     userId: string,
     sessionId: string,
     password: string,
+    scope: StepUpGrantScope,
   ): Promise<StepUpStatus> {
     const account = await this.database.query<{ password: string }>(
       `select password
@@ -363,7 +388,7 @@ export class StepUpService {
       });
     }
 
-    return this.grant(userId, sessionId, 'password');
+    return this.grant(userId, sessionId, 'password', scope);
   }
 
   private async confirmTotp(
@@ -371,6 +396,7 @@ export class StepUpService {
     sessionId: string,
     code: string,
     cookie: string | undefined,
+    scope: StepUpGrantScope,
   ): Promise<StepUpStatus> {
     if (!cookie) {
       throw new HttpException(
@@ -445,16 +471,17 @@ export class StepUpService {
       );
     }
 
-    return this.grant(userId, sessionId, 'totp');
+    return this.grant(userId, sessionId, 'totp', scope);
   }
 
   private async grant(
     userId: string,
     sessionId: string,
     method: StepUpMethod,
+    scope: StepUpGrantScope,
   ): Promise<StepUpStatus> {
     return this.database.withTransaction((client) =>
-      this.writeGrant(client, userId, sessionId, method),
+      this.writeGrant(client, userId, sessionId, method, scope),
     );
   }
 
@@ -463,27 +490,63 @@ export class StepUpService {
     userId: string,
     sessionId: string,
     method: StepUpMethod,
+    scope: string,
   ): Promise<StepUpStatus> {
     const ttlSeconds = this.env.STEP_UP_TTL_SECONDS;
-    const granted = await client.query<{ expires_at: Date }>(
-      `insert into step_up_grants (user_id, session_id, expires_at)
-       values ($1, $2, now() + make_interval(secs => $3))
-       on conflict (session_id) do update
+    await client.query(
+      `insert into step_up_grants (user_id, session_id, scope, expires_at)
+       values ($1, $2, $3, now() + make_interval(secs => $4))
+       on conflict (session_id, scope) do update
          set user_id = excluded.user_id,
              expires_at = excluded.expires_at,
-             created_at = now()
-       returning expires_at`,
-      [userId, sessionId, ttlSeconds],
+             created_at = now()`,
+      [userId, sessionId, scope, ttlSeconds],
     );
 
     await client.query(
       `insert into audit_events
          (actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted)
        values ($1::uuid, null, 'auth.step_up', 'user', $1::text, null, $2::jsonb)`,
-      [userId, JSON.stringify({ method })],
+      [userId, JSON.stringify(scope === STEP_UP_WILDCARD_SCOPE ? { method } : { method, scope })],
     );
 
-    return { active: true, expiresAt: granted.rows[0]!.expires_at.toISOString() };
+    const active = await client.query<ActiveGrantRow>(ACTIVE_GRANTS_SQL, [userId, sessionId]);
+
+    return this.toStatus(active.rows[0]);
+  }
+
+  private resolveScope(value?: string): StepUpGrantScope {
+    if (value === undefined) {
+      return STEP_UP_WILDCARD_SCOPE;
+    }
+
+    const scope = value.trim();
+
+    if (!isStepUpScope(scope)) {
+      throw new BadRequestException({
+        code: 'STEP_UP_SCOPE_INVALID',
+        message: 'The step-up scope is not valid.',
+      });
+    }
+
+    return scope;
+  }
+
+  private toStatus(row: ActiveGrantRow | undefined): StepUpStatus {
+    if (!row?.expires_at) {
+      return { active: false, expiresAt: null, scopes: [] };
+    }
+
+    const scopes = (row.scopes ?? []).filter(
+      (scope): scope is StepUpGrantScope =>
+        scope === STEP_UP_WILDCARD_SCOPE || isStepUpScope(scope),
+    );
+
+    return {
+      active: true,
+      expiresAt: row.expires_at.toISOString(),
+      scopes,
+    };
   }
 
   private async enforceRateLimit(userId: string): Promise<void> {

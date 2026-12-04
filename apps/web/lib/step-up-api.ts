@@ -8,6 +8,7 @@ import { API_BASE_URL, WikiApiError } from './wiki-api';
 export type StepUpStatus = {
   active: boolean;
   expiresAt: string | null;
+  scopes: string[];
 };
 
 export type StepUpMethod = 'password' | 'totp' | 'passkey';
@@ -19,6 +20,7 @@ export type StepUpMethods = {
 export type StepUpConfirmation = {
   password?: string;
   code?: string;
+  scope?: string;
 };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -65,8 +67,13 @@ export function confirmStepUp(input: StepUpConfirmation): Promise<StepUpStatus> 
   });
 }
 
-export function getPasskeyStepUpOptions(): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  return request('/auth/step-up/passkey/options', { method: 'POST' });
+export function getPasskeyStepUpOptions(
+  scope?: string,
+): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return request('/auth/step-up/passkey/options', {
+    method: 'POST',
+    ...(scope ? { body: JSON.stringify({ scope }) } : {}),
+  });
 }
 
 export function confirmPasskeyStepUp(response: AuthenticationResponseJSON): Promise<StepUpStatus> {

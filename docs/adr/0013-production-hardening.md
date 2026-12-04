@@ -64,13 +64,22 @@ enabled. `POST /api/v1/auth/step-up` accepts exactly one of the account password
 or a fresh authenticator (TOTP) code. Passkey confirmation uses
 `POST /api/v1/auth/step-up/passkey/options` followed by
 `POST /api/v1/auth/step-up/passkey/verify`. Any successful method writes a grant
-to `step_up_grants`, unique per session and expiring after
+to `step_up_grants`, unique per session and scope and expiring after
 `STEP_UP_TTL_SECONDS` (default 600). The guards reject unsafe requests with 403
 `STEP_UP_REQUIRED` until a grant exists. Confirmations are rate limited and
 audited as `auth.step_up`, including which method was used; neither the password,
 the code, nor the assertion is logged. An active grant can be revoked for its
 session from account settings; the revocation is audited as
 `auth.step_up_revoked`.
+
+A confirmation accepts an optional `scope` from the platform/Wiki permission
+catalog. Without one, the grant is stored as the wildcard `*`, preserving the
+existing session-wide behavior. Platform and Wiki guards pass their required
+permission as the scope, so an explicitly scoped grant unlocks only that
+permission while a wildcard grant still unlocks any. Passkey challenges carry the
+requested scope. The account UI does not send a scope yet, so normal confirmations
+remain wildcard; removing the wildcard and adding the 403 challenge/retry flow is
+the follow-up.
 
 Credential changes and factor removals also revoke every step-up grant for the
 account, not only the current session: a password change or reset, disabling
@@ -154,8 +163,9 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Bind the step-up confirmation to the specific privileged action; passkey
-  assertion is now accepted but the grant remains session-wide.
+- Make the account UI request exact step-up scopes, reject unscoped grants, and
+  add the 403 challenge/retry flow; the schema and API plumbing already support
+  scoped grants while wildcard confirmations remain for compatibility.
 - Verify CSP enforcement in a staging browser and review collected reports.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.

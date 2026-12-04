@@ -70,7 +70,7 @@ export class PlatformPermissionGuard implements CanActivate {
     request.platformAccess = await this.requestContext.run({ system: true }, async () => {
       const access = await this.access.assertPermission(auth.user.id, permission);
       this.assertSessionAge(auth);
-      await this.enforceStepUp(request, auth);
+      await this.enforceStepUp(request, auth, permission);
       return access;
     });
     return true;
@@ -94,7 +94,11 @@ export class PlatformPermissionGuard implements CanActivate {
     }
   }
 
-  private async enforceStepUp(request: PlatformGuardRequest, auth: AuthContext): Promise<void> {
+  private async enforceStepUp(
+    request: PlatformGuardRequest,
+    auth: AuthContext,
+    scope?: PlatformPermission,
+  ): Promise<void> {
     const method = request.method.toUpperCase();
     if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
       return;
@@ -102,6 +106,6 @@ export class PlatformPermissionGuard implements CanActivate {
     if (!this.env.REQUIRE_PLATFORM_STEP_UP) {
       return;
     }
-    await this.stepUp.requireGrant(auth.user.id, auth.sessionId);
+    await this.stepUp.requireGrant(auth.user.id, auth.sessionId, scope);
   }
 }

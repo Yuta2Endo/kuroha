@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { CurrentAuth } from '../auth/current-auth.decorator';
 import { SessionGuard } from '../auth/session.guard';
 import { StepUpPasskeyDto } from './step-up-passkey.dto';
+import { StepUpPasskeyOptionsDto } from './step-up-passkey-options.dto';
 import { StepUpDto } from './step-up.dto';
 import { StepUpService, type StepUpMethods, type StepUpStatus } from './step-up.service';
 
@@ -45,13 +46,17 @@ export class StepUpController {
       password: body.password,
       code: body.code,
       cookie: auth.cookie,
+      scope: body.scope,
     });
   }
 
   @Post('passkey/options')
   @HttpCode(200)
-  passkeyOptions(@CurrentAuth() auth: AuthContext) {
-    return this.stepUp.passkeyOptions(auth.user.id, auth.sessionId);
+  passkeyOptions(
+    @CurrentAuth() auth: AuthContext,
+    @Body(bodyPipe(StepUpPasskeyOptionsDto)) body: StepUpPasskeyOptionsDto,
+  ) {
+    return this.stepUp.passkeyOptions(auth.user.id, auth.sessionId, body.scope);
   }
 
   @Post('passkey/verify')

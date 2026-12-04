@@ -266,7 +266,7 @@ describe('Step-up confirmation (e2e)', () => {
       .get('/api/v1/auth/step-up')
       .set(as(admin))
       .expect(200);
-    expect(status.body).toEqual({ active: false, expiresAt: null });
+    expect(status.body).toEqual({ active: false, expiresAt: null, scopes: [] });
 
     const wrong = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
@@ -296,6 +296,71 @@ describe('Step-up confirmation (e2e)', () => {
     expect(active.body.active).toBe(true);
   });
 
+  it('binds a scoped grant to the confirmed permission', async () => {
+    const admin = await createUser();
+    await createPassword(admin);
+    await database.query(
+      `insert into platform_staff (user_id, role, status) values ($1, 'platform_admin', 'active')`,
+      [admin.id],
+    );
+
+    const confirmed = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(admin))
+      .send({ password: PASSWORD, scope: 'platform:flags_manage' })
+      .expect(201);
+    expect(confirmed.body.active).toBe(true);
+    expect(confirmed.body.scopes).toEqual(['platform:flags_manage']);
+    expect(await lastAuditMethod(admin.id)).toEqual({
+      method: 'password',
+      scope: 'platform:flags_manage',
+    });
+
+    const status = await request(app.getHttpServer())
+      .get('/api/v1/auth/step-up')
+      .set(as(admin))
+      .expect(200);
+    expect(status.body.scopes).toEqual(['platform:flags_manage']);
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/platform/feature-flags/stepup.test')
+      .set(as(admin))
+      .send({ enabled: false })
+      .expect(200);
+
+    const wrongScope = await request(app.getHttpServer())
+      .post('/api/v1/platform/staff')
+      .set(as(admin))
+      .send({})
+      .expect(403);
+    expect(wrongScope.body.error.code).toBe('STEP_UP_REQUIRED');
+
+    const second = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(admin))
+      .send({ password: PASSWORD, scope: 'platform:staff_manage' })
+      .expect(201);
+    expect(second.body.scopes).toEqual(['platform:flags_manage', 'platform:staff_manage']);
+
+    const rows = await database.query<{ count: string }>(
+      `select count(*)::text as count from step_up_grants where user_id = $1`,
+      [admin.id],
+    );
+    expect(rows.rows[0]?.count).toBe('2');
+  });
+
+  it('rejects an unknown step-up scope', async () => {
+    const user = await createUser();
+    await createPassword(user);
+
+    const rejected = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up')
+      .set(as(user))
+      .send({ password: PASSWORD, scope: 'not:a:scope' })
+      .expect(400);
+    expect(rejected.body.error.code).toBe('STEP_UP_SCOPE_INVALID');
+  });
+
   it('locks an active grant and audits the revocation', async () => {
     const admin = await createUser();
     await createPassword(admin);
@@ -314,7 +379,7 @@ describe('Step-up confirmation (e2e)', () => {
       .delete('/api/v1/auth/step-up')
       .set(as(admin))
       .expect(200);
-    expect(revoked.body).toEqual({ active: false, expiresAt: null });
+    expect(revoked.body).toEqual({ active: false, expiresAt: null, scopes: [] });
     expect(await stepUpAuditCount(admin.id, 'auth.step_up_revoked')).toBe(1);
 
     const denied = await request(app.getHttpServer())
@@ -332,7 +397,7 @@ describe('Step-up confirmation (e2e)', () => {
       .delete('/api/v1/auth/step-up')
       .set(as(user))
       .expect(200);
-    expect(revoked.body).toEqual({ active: false, expiresAt: null });
+    expect(revoked.body).toEqual({ active: false, expiresAt: null, scopes: [] });
     expect(await stepUpAuditCount(user.id, 'auth.step_up_revoked')).toBe(0);
   });
 
@@ -533,6 +598,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up/passkey/options')
       .set(asSession(user, 'passkey-session'))
+      .send({ scope: 'platform:flags_manage' })
       .expect(200);
 
     expect(response.body.rpId).toBe('localhost');
@@ -542,13 +608,14 @@ describe('Step-up confirmation (e2e)', () => {
     ]);
     expect(typeof response.body.challenge).toBe('string');
 
-    const stored = await database.query<{ challenge: string }>(
-      `select challenge
+    const stored = await database.query<{ challenge: string; scope: string }>(
+      `select challenge, scope
          from step_up_passkey_challenges
         where user_id = $1 and session_id = 'passkey-session'`,
       [user.id],
     );
     expect(stored.rows[0]?.challenge).toBe(response.body.challenge);
+    expect(stored.rows[0]?.scope).toBe('platform:flags_manage');
   });
 
   it('rejects passkey verification without an unexpired challenge', async () => {

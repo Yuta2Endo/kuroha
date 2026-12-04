@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsString, Length, Matches, ValidateIf } from 'class-validator';
+import { IsOptional, IsString, Length, Matches, MaxLength, ValidateIf } from 'class-validator';
 
 export class StepUpDto {
   @ValidateIf((input: StepUpDto) => input.code === undefined)
@@ -18,4 +18,10 @@ export class StepUpDto {
   @IsString()
   @Matches(/^\d{6,8}$/)
   code?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(80)
+  scope?: string;
 }
