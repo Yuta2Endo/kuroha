@@ -112,6 +112,19 @@ export function listMyWikis(): Promise<WikiSummary[]> {
   return request<WikiSummary[]>('/wikis');
 }
 
+export type WikiCreateInput = {
+  name: string;
+  slug: string;
+  description?: string;
+};
+
+export function createWiki(input: WikiCreateInput): Promise<WikiSummary> {
+  return request<WikiSummary>('/wikis', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export function getWiki(wikiId: string): Promise<WikiSummary> {
   return request<WikiSummary>(`/wikis/${encodeURIComponent(wikiId)}`);
 }

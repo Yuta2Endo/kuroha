@@ -16,8 +16,14 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[
     'platform:flags_manage',
     'platform:staff_manage',
     'platform:access_review',
+    'platform:feedback_manage',
   ],
-  support: ['platform:tenants_read', 'platform:support_access', 'platform:audit_read'],
+  support: [
+    'platform:tenants_read',
+    'platform:support_access',
+    'platform:audit_read',
+    'platform:feedback_manage',
+  ],
   auditor: ['platform:audit_read', 'platform:access_review'],
 };
 

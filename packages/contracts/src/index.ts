@@ -28,6 +28,7 @@ export const apiEnvSchema = z
     DATABASE_URL: z.string().min(1),
     MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
     METRICS_TOKEN: z.string().min(16).optional(),
+    TRUSTED_ORIGINS: z.string().optional(),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === 'production' && !env.METRICS_TOKEN) {
@@ -488,6 +489,7 @@ export const PLATFORM_PERMISSIONS = [
   'platform:flags_manage',
   'platform:staff_manage',
   'platform:access_review',
+  'platform:feedback_manage',
 ] as const;
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 
@@ -763,6 +765,46 @@ export const publicFeaturesSchema = z.object({
   features: z.record(z.string(), z.boolean()),
 });
 export type PublicFeatures = z.infer<typeof publicFeaturesSchema>;
+
+export const FEEDBACK_CATEGORIES = [
+  'bug',
+  'usability',
+  'accessibility',
+  'performance',
+  'content',
+  'other',
+] as const;
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+
+export const FEEDBACK_STATUSES = ['open', 'triaged', 'resolved', 'dismissed'] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export const betaFeedbackSchema = z.object({
+  id: z.uuid(),
+  category: z.enum(FEEDBACK_CATEGORIES),
+  message: z.string().min(10).max(4000),
+  pagePath: z.string().nullable(),
+  status: z.enum(FEEDBACK_STATUSES),
+  triageNotes: z.string().nullable(),
+  reporterUserId: z.uuid(),
+  reporterEmail: z.email(),
+  reporterName: z.string().min(1),
+  createdAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+  triagedAt: isoDateSchema.nullable(),
+});
+export type BetaFeedback = z.infer<typeof betaFeedbackSchema>;
+
+export const betaFeedbackListSchema = z.object({
+  items: z.array(betaFeedbackSchema),
+  counts: z.object({
+    open: z.number().int().nonnegative(),
+    triaged: z.number().int().nonnegative(),
+    resolved: z.number().int().nonnegative(),
+    dismissed: z.number().int().nonnegative(),
+  }),
+});
+export type BetaFeedbackList = z.infer<typeof betaFeedbackListSchema>;
 
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

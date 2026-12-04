@@ -138,3 +138,9 @@ Platform: `GET /api/v1/platform/session`, `GET /api/v1/platform/overview`, `GET 
 ## 3e. Stage 10 implementation note
 
 Operations endpoints: `GET /api/v1/health` is liveness; `GET /api/v1/health/ready` checks the database and returns 503 when unavailable; `GET /api/v1/metrics` returns Prometheus text and requires `Authorization: Bearer <METRICS_TOKEN>` when the token is configured. Request logs are JSON lines with request ID, method, route pattern, status, and duration; they omit query strings, cookies, bodies, and content. See `docs/adr/0011-enterprise-operations.md`.
+
+## 3f. Stage 11 implementation note
+
+Beta feedback: `POST /api/v1/feedback` accepts `{category, message, pagePath?}` from a signed-in user and is limited to five reports per rolling hour. Categories are `bug`, `usability`, `accessibility`, `performance`, `content`, and `other`; messages are plain text of 10-4000 characters. Platform triage: `GET /api/v1/platform/feedback?status=` and `PATCH /api/v1/platform/feedback/{feedbackId}` with `{status, triageNotes?}` require `platform:feedback_manage`. Triage writes `platform.feedback_triaged` without copying the message. See `docs/adr/0012-beta-operations.md`.
+
+Request origin rule: `POST`, `PUT`, `PATCH`, and `DELETE` requests whose `Origin` header is present must match `WEB_ORIGIN` or one of `TRUSTED_ORIGINS`; otherwise the API returns 403 `CSRF_ORIGIN_REJECTED`. Requests without an `Origin` still require a valid session. Local `*.localhost` origins are accepted only outside production. Production web responses send an enforcing Content Security Policy; development sends it report-only.

@@ -1,0 +1,33 @@
+{
+  "event": "load.test",
+  "baseUrl": "http://localhost:3001/api/v1",
+  "durationSeconds": 10,
+  "concurrency": 25,
+  "paths": [
+    "/public/search?q=anime",
+    "/public/features",
+    "/health/ready"
+  ],
+  "total": 34360,
+  "errors": 0,
+  "errorRate": 0,
+  "requestsPerSecond": 3434.63,
+  "latencyMs": {
+    "min": 2.94,
+    "p50": 6.09,
+    "p95": 10.99,
+    "p99": 13.22,
+    "max": 101.69
+  },
+  "statuses": {
+    "200 /health/ready": 11452,
+    "200 /public/features": 11454,
+    "200 /public/search": 11454
+  },
+  "thresholds": {
+    "maxErrorRate": 0.05,
+    "maxP95Ms": 1000
+  },
+  "passed": true,
+  "completedAt": "2026-12-04T14:14:56.965Z"
+}

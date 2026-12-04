@@ -25,6 +25,7 @@ export const footerNav = [
     title: 'Help',
     links: [
       { href: '/help', label: 'Help center' },
+      { href: '/feedback', label: 'Beta feedback' },
       { href: '/about', label: 'About KUROHA' },
       { href: '/community', label: 'Community' },
     ],

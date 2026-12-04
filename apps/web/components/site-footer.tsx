@@ -40,7 +40,7 @@ export function SiteFooter() {
       <div className="border-t border-border">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-text-subtle sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} KUROHA. All rights reserved.</p>
-          <p>Preview foundation build · No accounts or publishing yet.</p>
+          <p>KUROHA beta · Accounts, publishing, and moderation are in controlled testing.</p>
         </div>
       </div>
     </footer>

@@ -1,8 +1,8 @@
 # Release Readiness Review
 
 - Date: 2026-12-04
-- Scope: local Stage 10 release readiness
-- Decision: **local evidence complete; production release not approved**
+- Scope: local Stage 11 beta readiness
+- Decision: **local beta evidence complete; public launch not approved**
 - Owner sign-off: pending
 
 This checklist separates what is verified locally from what remains mandatory
@@ -27,6 +27,11 @@ before a production release. A checked local item is not a production guarantee.
       verification are implemented.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.
 - [x] Metrics can be protected with `METRICS_TOKEN`.
+- [x] Unsafe API requests with a foreign `Origin` are rejected.
+- [x] Production builds send an enforcing CSP with a derived API origin and no
+      `unsafe-eval`; development keeps report-only.
+- [x] Beta feedback is rate-limited and readable only by platform staff with
+      `platform:feedback_manage`.
 - [ ] MFA and step-up authentication for platform staff.
 - [ ] PostgreSQL row-level security as defense in depth.
 - [ ] Production secret manager and rotation procedure.
@@ -59,6 +64,8 @@ before a production release. A checked local item is not a production guarantee.
       suspension, domain/TLS failure, search rebuild, queue poison, incident
       communication, and rollback/forward fix.
 - [x] Capacity report with reproducible local load-test evidence.
+- [x] Beta feedback intake and a permissioned triage queue with audit records.
+- [x] Beta program document with scope, triage priorities, and exit criteria.
 - [ ] Staging environment with production-like data and traffic.
 - [ ] On-call rotation and escalation contacts.
 - [ ] TLS automation, DNS runbook ownership, and certificate monitoring.
@@ -66,13 +73,14 @@ before a production release. A checked local item is not a production guarantee.
 
 ## Known production blockers
 
-1. MFA/step-up for platform staff.
+1. MFA/step-up for platform staff and Wiki owners.
 2. PostgreSQL RLS.
 3. Managed backups with approved RPO/RTO and a production restore drill.
 4. Object storage/CDN and production media antivirus.
 5. Verified production email sender and TLS automation.
 6. Staging deployment, alerting, and on-call ownership.
-7. Security review and accessibility audit beyond automated axe checks.
+7. Independent security review and manual accessibility audit.
+8. Feedback retention/deletion policy and a nonce-based CSP.
 
 ## Sign-off
 

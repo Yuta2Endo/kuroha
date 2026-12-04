@@ -6,6 +6,7 @@ import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { ContentModule } from './content/content.module';
 import { FeaturesModule } from './features/features.module';
+import { FeedbackModule } from './feedback/feedback.module';
 import { MediaModule } from './media/media.module';
 import { PlatformModule } from './platform/platform.module';
 import { SearchModule } from './search/search.module';
@@ -25,6 +26,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     CommunityModule,
     FeaturesModule,
     PlatformModule,
+    FeedbackModule,
   ],
   controllers: [HealthController, MetricsController],
 })

@@ -78,7 +78,7 @@ test.describe('content engine', () => {
     await page.goto(`/w/${slug}/wiki/${pageSlug}`);
     await expect(page.getByRole('heading', { name: `A first article ${suffix}` })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Opening' })).toBeVisible();
-    await expect(page.getByText('Controlled')).toBeVisible();
+    await expect(page.locator('article').getByText('Controlled Markdown with a')).toBeVisible();
     await expect(page.getByRole('link', { name: 'source' })).toHaveAttribute(
       'href',
       'https://example.com',

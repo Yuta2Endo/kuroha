@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
   { href: '/platform/tenants', label: 'Tenants', permission: 'platform:tenants_read' },
   { href: '/platform/audit', label: 'Audit', permission: 'platform:audit_read' },
   { href: '/platform/access-review', label: 'Access review', permission: 'platform:access_review' },
+  { href: '/platform/feedback', label: 'Feedback', permission: 'platform:feedback_manage' },
   { href: '/platform/flags', label: 'Feature flags', permission: 'platform:flags_manage' },
   { href: '/platform/support', label: 'Support access', permission: 'platform:support_access' },
 ];

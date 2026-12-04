@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 10 enterprise operations complete locally: structured logs and metrics, readiness checks, backup/restore tooling and a verified restore drill, load-test evidence, CI security gates, incident runbooks, and a release-readiness review. Production release is not approved. Not deployed.
+**Status:** Stage 11 beta and stabilization complete locally: a working Wiki creation flow, in-product beta feedback with platform triage, request origin checks, an enforced production CSP, performance indexes, and a security review. Public launch is not approved. Not deployed.
 
 ## Current implementation status
 
@@ -35,16 +35,20 @@ feature flags with deterministic rollouts and tenant overrides. Stage 10 added
 enterprise operations: structured request logs, Prometheus metrics, separate
 liveness and database readiness, backup and guarded restore tooling, a verified
 restore drill, reproducible load-test evidence, CI dependency and secret checks,
-incident runbooks, and a release-readiness review.
+incident runbooks, and a release-readiness review. Stage 11 added beta and
+stabilization work: a working `/create` flow, `/feedback` intake with a
+permissioned platform triage queue, unsafe-request origin checks, an enforcing
+production CSP with a derived API origin, performance indexes, an internal
+security review, and updated beta-readiness documentation.
 
 Email notifications, MFA, staging/production deployment, and managed backups
-with approved RPO/RTO are not implemented. The Stage 10 release-readiness review
-records production blockers; production release is not approved.
+with approved RPO/RTO are not implemented. The beta gate records production
+blockers; public launch is not approved.
 
 | Area | Current state |
 |---|---|
 | Web | Next.js 16 App Router portal, `/w/[slug]` Wiki home/settings/search, public article reader, page editor, and revision history |
-| API | NestJS 11 service with health, session-aware `/users/me`, Wiki lifecycle, members, domains, audit, tenant context, themes, public Wiki identity, pages, revisions, taxonomy, media, search, community, and platform administration |
+| API | NestJS 11 service with health, session-aware `/users/me`, Wiki lifecycle, members, domains, audit, tenant context, themes, public Wiki identity, pages, revisions, taxonomy, media, search, community, feedback, and platform administration |
 | Worker | Node.js process with a typed heartbeat and graceful shutdown |
 | Identity | Better Auth 1.7.29 on PostgreSQL 18: Argon2id credentials, signed opaque sessions, verification, recovery, rate limits, profiles, and session revocation |
 | Tenancy | Host-derived tenant context, Wiki lifecycle, membership and role matrix, custom-domain challenge verification, append-only audit |
@@ -62,6 +66,9 @@ records production blockers; production release is not approved.
 | Observability | Structured JSON request logs, Prometheus metrics with optional bearer protection, liveness, and database readiness |
 | Recovery | Custom-format backups, guarded restore, automated restore drill with count and audit-chain verification |
 | Operations | Reproducible load tests, capacity report, incident runbooks, and release-readiness checklist |
+| Beta feedback | Authenticated `/feedback` intake with categories and page paths, rate limiting, and a permissioned platform triage queue with audited status changes |
+| Request security | Origin allowlist for unsafe API methods, `SameSite=Lax` session cookies, Helmet headers, and an enforcing production CSP |
+| Beta program | Named-cohort plan, triage priorities, disclosed limitations, and public-launch exit criteria |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
@@ -70,8 +77,8 @@ records production blockers; production release is not approved.
 | CI | GitHub Actions on Node 26.13.0 with PostgreSQL 18, dependency audit, secret scan, and E2E |
 | Deployment | None. No DNS, hosting, production database, or production change has been made |
 
-The Stage 10 release-readiness review is waiting for owner review. Production
-release is not approved.
+The Stage 11 beta review is waiting for the owner decision on public launch.
+Public launch is not approved.
 
 ## Product statement
 
@@ -127,6 +134,7 @@ Architecture decisions are recorded in:
 - `docs/adr/0009-community-and-moderation.md` - discussions, reports, moderation actions, notifications, and abuse limits
 - `docs/adr/0010-platform-administration.md` - platform roles, support access, audit chain, access reviews, and feature flags
 - `docs/adr/0011-enterprise-operations.md` - logs, metrics, readiness, backups, load tests, CI security, and release review
+- `docs/adr/0012-beta-operations.md` - feedback, origin checks, production CSP, and performance indexes
 
 ## Local development
 
@@ -239,31 +247,34 @@ Verified locally on 2026-12-04:
 - `pnpm lint` — clean.
 - `pnpm typecheck` — all 7 workspace projects pass.
 - `pnpm test` — 5 test files, 16 tests pass.
-- `pnpm test:api` - 7 API test suites, 31 tests pass, including cross-tenant
+- `pnpm test:api` - 9 API test suites, 45 tests pass, including cross-tenant
   negative cases, theme isolation, host-resolution fail-closed checks, the full
   page lifecycle, revision immutability, sanitization, publish/restore,
   taxonomy, media access control, upload rejection, search leakage checks,
   discussion/report/moderation flows, notification ownership, rate limits,
   platform role boundaries, tenant lifecycle audit, support access expiry and
   revocation, audit-chain verification and tamper detection, access review
-  findings, feature-flag kill switches, readiness, and protected metrics.
+  findings, feature-flag kill switches, readiness, protected metrics, beta
+  feedback permissions and rate limits, and request-origin rejection.
 - `pnpm audit --prod --audit-level high` - passes; five moderate advisories
   remain and are not release blockers at the configured threshold.
-- `pnpm security:secrets` - passes for 341 tracked files.
-- `pnpm build` - Next.js production build succeeds with 43 routes; API and
+- `pnpm security:secrets` - passes for tracked files (count reported by the
+  command).
+- `pnpm build` - Next.js production build succeeds with 45 routes; API and
   worker compile.
-- `pnpm test:e2e` - 33 passed, 1 intentionally skipped (desktop run of the
+- `pnpm test:e2e` - 39 passed, 1 intentionally skipped (desktop run of the
   mobile-menu test). The flows cover registration, verification, login, profile
-  update, session listing, API session introspection, Wiki creation and
-  read-back, two independent Wiki themes, theme settings, local subdomain
-  routing, private-Wiki 404, sign-out, recovery, password reset, page creation,
-  publishing, public reading, editing, republishing, revision comparison,
-  global and Wiki search, image upload, media rendering, talk threads, replies,
-  moderation queue loading, notification centre, platform denial and axe checks.
+  update, session listing, API session introspection, Wiki creation from the
+  form and read-back, two independent Wiki themes, theme settings, local
+  subdomain routing, private-Wiki 404, sign-out, recovery, password reset, page
+  creation, publishing, public reading, editing, republishing, revision
+  comparison, global and Wiki search, image upload, media rendering, talk
+  threads, replies, moderation queue loading, notification centre, beta feedback
+  submission, beta-page axe checks, platform denial, and axe checks.
 - `pnpm --filter @kuroha/api db:drill` - restored migrations, Wiki, and user
   counts match the source; audit chain valid.
-- `pnpm load:test` - two local runs passed the configured error and p95
-  thresholds; see `docs/reports/STAGE_10_CAPACITY_REPORT.md`.
+- `pnpm load:test` - the Stage 11 local run passed the configured error and p95
+  thresholds; see `docs/reports/STAGE_11_PERFORMANCE_REPORT.md`.
 - Production smoke — `/`, `/discover`, and `/search?q=anime` return 200 without
   sample records when demo mode is disabled.
 
@@ -272,10 +283,11 @@ not been pushed. The local commands match the workflow steps.
 
 ## Security and accessibility baseline
 
-Stages 01-10 include:
+Stages 01-11 include:
 
-- Security headers on web responses, including a report-only Content Security
-  Policy and production-only HSTS.
+- Security headers on web responses, including an enforcing production Content
+  Security Policy with a derived API origin and production-only HSTS;
+  development keeps a report-only policy so HMR works.
 - No inline theme script and no secrets in the repository. Article HTML reaches
   the browser only after server-side Markdown rendering and sanitization; raw
   HTML, scripts, event handlers, and unsafe URL schemes are rejected.
@@ -362,6 +374,11 @@ Stages 01-10 include:
   liveness and fails closed when the database is unavailable.
 - Backup and restore scripts refuse unsafe targets; the restore drill verifies
   row counts and the audit hash chain.
+- State-changing API requests with a foreign `Origin` are rejected; requests
+  without an `Origin`, such as test clients, still require a session.
+- Beta feedback is rate-limited, stored as plain text, rendered as text, and
+  readable only by platform staff with `platform:feedback_manage`; triage status
+  changes are audited without copying the message.
 - Local `{slug}.localhost` routing rewrites only the Wiki home path in
   non-production; settings remain on the canonical portal origin.
 - No PostgreSQL row-level security yet. Isolation currently relies on
@@ -379,9 +396,10 @@ provider-tested OIDC deployment, a verified production Resend sender, automated
 TLS issuance, Wiki invitations, Wiki deletion/retention, object storage/CDN
 media delivery, production antivirus, outbox/worker search indexing, email or
 push community notifications, moderation appeals/SLAs/bulk actions, thread
-editing or deletion, audit retention/export, account deletion/export, production
-secret management, managed backup schedules with approved RPO/RTO, staging and
-production deployment, distributed tracing, alerting, and on-call ownership.
+editing or deletion, audit retention/export, account deletion/export, feedback
+retention/deletion, a nonce-based CSP, production secret management, managed
+backup schedules with approved RPO/RTO, staging and production deployment,
+distributed tracing, alerting, and on-call ownership.
 These are mandatory before any multi-tenant production surface.
 
 ## Approved decisions
@@ -404,6 +422,7 @@ These are mandatory before any multi-tenant production surface.
 - Community and moderation: page talk threads, sanitized Markdown, reason-coded reports, audited moderation actions, in-app notifications, and per-Wiki policy (Stage 08; see ADR 0009)
 - Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
 - Enterprise operations: structured logs and metrics, readiness, backup/restore drills, load tests, incident runbooks, and release readiness (Stage 10; see ADR 0011)
+- Beta operations: Wiki creation form, feedback intake and triage, origin-checked unsafe requests, enforcing production CSP, performance indexes, and security review (Stage 11; see ADR 0012)
 
 ## Documentation map
 
@@ -422,6 +441,8 @@ These are mandatory before any multi-tenant production surface.
 | `docs/11_SEARCH_AND_DISCOVERY.md` | Indexing, search, ranking |
 | `docs/12_OPERATIONS_AND_DEPLOYMENT.md` | Environments, CI/CD, backups, observability |
 | `docs/RELEASE_READINESS.md` | Release checklist and production blockers |
+| `docs/BETA_PROGRAM.md` | Beta scope, feedback process, and public-launch exit criteria |
+| `docs/security/STAGE_11_SECURITY_REVIEW.md` | Internal security review findings and residual risk |
 | `docs/runbooks/README.md` | Incident and recovery runbook index |
 | `docs/13_QA_AND_ACCEPTANCE.md` | Test strategy and acceptance criteria |
 | `docs/14_ROADMAP.md` | Staged delivery plan |
@@ -449,8 +470,9 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 07:** media and search - complete locally.
 - **Stage 08:** community and moderation - complete locally.
 - **Stage 09:** platform administration - complete locally.
-- **Stage 10:** enterprise operations - complete locally, awaiting release-readiness review.
-- **Stage 11:** not started.
+- **Stage 10:** enterprise operations - complete locally.
+- **Stage 11:** beta and stabilization - complete locally, awaiting owner decision on public launch.
+- **Stage 12:** not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

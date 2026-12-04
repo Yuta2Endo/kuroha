@@ -15,6 +15,7 @@ await client.connect();
 try {
   await client.query(`
     TRUNCATE TABLE
+      beta_feedback,
       platform_access_reviews,
       support_access_grants,
       platform_staff,
