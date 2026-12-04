@@ -7,6 +7,7 @@ import { AuditService } from './audit.service';
 import type { WikiSummary } from './tenancy.types';
 
 const PAGE_LIMIT = 1000;
+const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
 
 type TaxonomyRow = {
   slug: string;
@@ -186,25 +187,10 @@ export class WikiExportService {
             ),
     }));
 
-    const exportedAt = new Date().toISOString();
-
-    await this.audit.record({
-      actorUserId,
-      wikiId: wiki.id,
-      action: 'wiki.exported',
-      targetType: 'wiki',
-      targetId: wiki.id,
-      metadataRedacted: {
-        formatVersion: 1,
-        pageCount: archivePages.length,
-        includesDrafts: true,
-      },
-    });
-
-    return {
+    const archive: WikiArchive = {
       format: 'kuroha.wiki-archive',
       formatVersion: 1,
-      exportedAt,
+      exportedAt: new Date().toISOString(),
       pageCount: archivePages.length,
       wiki: {
         slug: wiki.slug,
@@ -220,5 +206,27 @@ export class WikiExportService {
       tags: tags.rows,
       pages: archivePages,
     };
+
+    if (Buffer.byteLength(JSON.stringify(archive), 'utf8') > MAX_ARCHIVE_BYTES) {
+      throw new PayloadTooLargeException({
+        code: 'WIKI_EXPORT_TOO_LARGE',
+        message: `This Wiki archive is larger than ${MAX_ARCHIVE_BYTES} bytes and cannot be exported in one file.`,
+      });
+    }
+
+    await this.audit.record({
+      actorUserId,
+      wikiId: wiki.id,
+      action: 'wiki.exported',
+      targetType: 'wiki',
+      targetId: wiki.id,
+      metadataRedacted: {
+        formatVersion: 1,
+        pageCount: archivePages.length,
+        includesDrafts: true,
+      },
+    });
+
+    return archive;
   }
 }

@@ -81,8 +81,13 @@ A Wiki may have at most 1,000 non-deleted pages in one archive. The query reads
 `WIKI_EXPORT_TOO_LARGE` instead of building an unbounded response. A Wiki with
 exactly 1,000 pages succeeds.
 
+The serialized archive is also capped at 10 MiB of UTF-8 JSON. Above that size
+the API returns the same 413 code and writes no successful-export audit row. This
+is a local safety bound, not a production-sized or owner-approved limit.
+
 The response sets `Content-Disposition: attachment` with the Wiki slug and export
-date, and `Cache-Control: private, no-store`.
+date, and `Cache-Control: private, no-store`. `Content-Disposition` is exposed
+through CORS so the web client can apply the server-provided filename.
 
 ### Import is deferred
 
@@ -100,8 +105,8 @@ input without re-rendering or re-sanitizing.
   tags, and pages in separate queries, so a concurrent edit can appear in one
   part and not another. The archive remains valid and self-consistent as a
   document, but not as a database backup.
-- The 1,000-page limit is a local safety bound, not an owner-approved product
-  limit.
+- The 1,000-page and 10 MiB limits are local safety bounds, not owner-approved
+  product limits.
 - Archive files are plaintext and unsigned. Operators must store and transfer
   them accordingly.
 
@@ -110,4 +115,5 @@ input without re-rendering or re-sanitizing.
 - Decide whether import is in scope and which conflicts it must resolve.
 - Add media and full revision history in a later format version if needed.
 - Consider a signed or encrypted archive if exports leave trusted storage.
-- Revisit the page cap with measured content sizes.
+- Revisit the page and byte caps with measured content sizes, and decide whether
+  the byte cap should be configurable.

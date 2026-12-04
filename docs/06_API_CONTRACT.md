@@ -118,9 +118,10 @@ revision and, when published, its published revision. Markdown source and
 sanitized HTML are included, as are author display names. Internal UUIDs and
 binary media are omitted.
 
-The response is bounded to 1,000 pages and returns 413 `WIKI_EXPORT_TOO_LARGE`
-above that limit. It sets an attachment filename based on the Wiki slug and
-export date plus `Cache-Control: private, no-store`. A successful export writes
+The response is bounded to 1,000 pages and 10 MiB of UTF-8 JSON; either limit
+returns 413 `WIKI_EXPORT_TOO_LARGE`. It sets an attachment filename based on the
+Wiki slug and export date plus `Cache-Control: private, no-store`, and exposes
+`Content-Disposition` through CORS. A successful export writes
 `wiki.exported` with the format version, page count, and `includesDrafts: true`.
 Non-members receive 404; members without the permission receive 403. Import is
 not implemented. See `docs/adr/0014-wiki-archive-format.md`.

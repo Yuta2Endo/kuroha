@@ -222,6 +222,50 @@ describe('Wiki export (e2e)', () => {
     });
   });
 
+  it('rejects an archive above the byte limit without recording a successful export', async () => {
+    const owner = await createUser();
+    const wiki = await createWiki(owner, 'export-too-large');
+
+    await database.query(
+      `insert into pages (wiki_id, slug, title, created_by, updated_by)
+       select $1, 'large-' || n, 'Large ' || n, $2, $2
+         from generate_series(1, 53) as n`,
+      [wiki.id, owner.id],
+    );
+    await database.query(
+      `insert into page_revisions
+         (wiki_id, page_id, revision_number, content_source, rendered_content,
+          content_hash, renderer_version, summary, author_id)
+       select p.wiki_id, p.id, 1, repeat('x', 200000), '<p>large</p>',
+              repeat('a', 64), 'test', '', $2
+         from pages p
+        where p.wiki_id = $1`,
+      [wiki.id, owner.id],
+    );
+    await database.query(
+      `update pages p
+          set current_revision_id = r.id,
+              revision_seq = 1
+         from page_revisions r
+        where r.page_id = p.id and p.wiki_id = $1`,
+      [wiki.id],
+    );
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/wikis/${wiki.id}/export`)
+      .set(as(owner))
+      .expect(413);
+    expect(response.body.error.code).toBe('WIKI_EXPORT_TOO_LARGE');
+
+    const audit = await database.query<{ count: string }>(
+      `select count(*)::text as count
+         from audit_events
+        where wiki_id = $1 and action = 'wiki.exported'`,
+      [wiki.id],
+    );
+    expect(Number(audit.rows[0]?.count ?? 0)).toBe(0);
+  });
+
   it('allows admins and denies editors and members', async () => {
     const owner = await createUser();
     const admin = await createUser();

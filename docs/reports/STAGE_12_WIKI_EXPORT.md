@@ -41,10 +41,13 @@ domains, themes, and community content are not in the archive. See
 - Successful exports write `wiki.exported` to the hash-chained audit log with
   `{formatVersion, pageCount, includesDrafts: true}`. Titles and content are not
   audited.
-- The response is bounded to 1,000 pages. Above that limit the API returns 413
-  `WIKI_EXPORT_TOO_LARGE` before building the archive.
+- The response is bounded to 1,000 pages and 10 MiB of UTF-8 JSON. Above either
+  limit the API returns 413 `WIKI_EXPORT_TOO_LARGE` without recording a
+  successful export.
 - Download headers set an attachment filename from the Wiki slug and export
-  date, plus `Cache-Control: private, no-store`.
+  date, plus `Cache-Control: private, no-store`. The API exposes
+  `Content-Disposition` through CORS so the browser can use the server-provided
+  filename.
 - The archive is plaintext and unsigned. It contains all page source and
   rendered content, so the operator must store and transfer it accordingly.
 
@@ -58,7 +61,7 @@ pattern.
 
 ## Tests
 
-`apps/api/test/wiki-export.e2e-spec.ts` adds 3 tests:
+`apps/api/test/wiki-export.e2e-spec.ts` adds 4 tests:
 
 1. Owner export returns the versioned archive with both a draft and a published
    page, categories, tags, revision source and HTML, author display name,
@@ -67,10 +70,17 @@ pattern.
    `WIKI_PERMISSION_DENIED`.
 3. A different tenant receives 404 `WIKI_NOT_FOUND`; a soft-deleted page is
    excluded.
+4. An archive above 10 MiB returns 413 `WIKI_EXPORT_TOO_LARGE` and writes no
+   successful-export audit row.
 
-The suite uses the existing test app override for sessions and the trusted test
-database. MFA enforcement is configured through the same permission set but is
-not separately exercised in this suite.
+`apps/web/e2e/workspace.spec.ts` adds a desktop and mobile Playwright test that
+creates a Wiki and a draft page through the API, downloads the archive from the
+settings page, checks the server-provided filename, and parses the downloaded
+JSON.
+
+The API suite uses the existing test app override for sessions and the trusted
+test database. MFA enforcement is configured through the same permission set but
+is not separately exercised in this suite.
 
 ## Gates
 
@@ -79,10 +89,10 @@ not separately exercised in this suite.
   rule warning.
 - `pnpm typecheck`: 7/7 packages.
 - `pnpm test`: 7 files, 27 tests.
-- `pnpm test:api`: 15 suites, 77 tests. The intentional 503 log is from the
+- `pnpm test:api`: 15 suites, 81 tests. The intentional 503 log is from the
   existing mocked TOTP outage test.
 - `pnpm build`: production build succeeds; 47 web routes plus API and worker.
-- `pnpm test:e2e`: 41 passed, 1 skipped on desktop and mobile Chromium.
+- `pnpm test:e2e`: 43 passed, 1 skipped on desktop and mobile Chromium.
 - `pnpm security:secrets`: clean.
 
 ## Residual gaps
@@ -90,16 +100,16 @@ not separately exercised in this suite.
 - Import is not implemented and needs a separate decision.
 - The archive excludes media, full revision history, memberships, domains,
   themes, and community content.
-- The 1,000-page cap bounds page count, not total bytes. Very large pages or
-  rendered HTML can still produce a large response.
+- The 1,000-page and 10 MiB caps are local safety bounds, not owner-approved
+  product limits, and the byte cap is not configurable.
+- The archive is serialized in memory and measured before the response, so a
+  near-limit export temporarily holds the document more than once.
 - The export is not a transactional point-in-time snapshot: categories, tags,
   and pages are read in separate queries, so concurrent edits can cross the
   boundary.
 - Archived sanitized HTML must not be trusted as import input without
   re-rendering or re-sanitizing.
 - Exports are plaintext and unsigned.
-- The web download has no dedicated E2E test; it is covered by typecheck, build,
-  and the existing settings-page E2E regression.
 - No scheduled or recurring export exists.
 
 ## Reproduce
