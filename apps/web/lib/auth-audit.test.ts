@@ -4,10 +4,12 @@ import {
   auditAuthRequest,
   auditPasswordReset,
   auditSessionEnded,
+  auditStepUpRevocation,
   recordAuthAudit,
   resolveAuthAudit,
   resolvePasswordResetAudit,
   resolveSessionEndedAudit,
+  resolveStepUpRevocationAudit,
 } from './auth-audit';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -309,7 +311,12 @@ describe('resolvePasswordResetAudit', () => {
 describe('auditPasswordReset', () => {
   it('writes a best-effort event and swallows a writer failure', async () => {
     const write = vi.fn(async () => undefined);
-    await auditPasswordReset(USER_ID, write);
+    const entry = await auditPasswordReset(USER_ID, write);
+    expect(entry).toEqual({
+      userId: USER_ID,
+      action: 'auth.password_reset',
+      metadata: {},
+    });
     expect(write).toHaveBeenCalledWith({
       userId: USER_ID,
       action: 'auth.password_reset',
@@ -318,14 +325,60 @@ describe('auditPasswordReset', () => {
 
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      await expect(
-        auditPasswordReset(USER_ID, async () => {
-          throw new Error('audit warehouse offline');
-        }),
-      ).resolves.toBeUndefined();
+      const failed = await auditPasswordReset(USER_ID, async () => {
+        throw new Error('audit warehouse offline');
+      });
+      expect(failed).toEqual({
+        userId: USER_ID,
+        action: 'auth.password_reset',
+        metadata: {},
+      });
       expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
         action: 'auth.password_reset',
         path: '/reset-password',
+        message: 'audit warehouse offline',
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe('resolveStepUpRevocationAudit', () => {
+  it('records the reason and the number of removed grants', () => {
+    expect(resolveStepUpRevocationAudit(USER_ID, 'auth.password_changed', 3)).toEqual({
+      userId: USER_ID,
+      action: 'auth.step_up_revoked',
+      metadata: { reason: 'auth.password_changed', count: 3 },
+    });
+  });
+
+  it('skips a revocation without a user', () => {
+    expect(resolveStepUpRevocationAudit(null, 'auth.password_changed', 1)).toBeNull();
+    expect(resolveStepUpRevocationAudit(undefined, 'auth.password_changed', 1)).toBeNull();
+  });
+});
+
+describe('auditStepUpRevocation', () => {
+  it('writes a best-effort event and swallows a writer failure', async () => {
+    const write = vi.fn(async () => undefined);
+    const entry = await auditStepUpRevocation(USER_ID, 'auth.password_changed', 2, write);
+    expect(entry).toEqual({
+      userId: USER_ID,
+      action: 'auth.step_up_revoked',
+      metadata: { reason: 'auth.password_changed', count: 2 },
+    });
+    expect(write).toHaveBeenCalledWith(entry);
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const failed = await auditStepUpRevocation(USER_ID, 'auth.password_changed', 2, async () => {
+        throw new Error('audit warehouse offline');
+      });
+      expect(failed).toEqual(entry);
+      expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
+        action: 'auth.step_up_revoked',
+        path: '/step-up-grants-revoked',
         message: 'audit warehouse offline',
       });
     } finally {
@@ -428,14 +481,16 @@ describe('auditAuthRequest', () => {
   it('does not write for a failed request', async () => {
     const write = vi.fn(async () => undefined);
 
-    await auditAuthRequest(
-      {
-        path: '/two-factor/disable',
-        userId: USER_ID,
-        returned: new Error('invalid password'),
-      },
-      write,
-    );
+    await expect(
+      auditAuthRequest(
+        {
+          path: '/two-factor/disable',
+          userId: USER_ID,
+          returned: new Error('invalid password'),
+        },
+        write,
+      ),
+    ).resolves.toBeNull();
 
     expect(write).not.toHaveBeenCalled();
   });
@@ -455,7 +510,11 @@ describe('auditAuthRequest', () => {
         },
         write,
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({
+      userId: USER_ID,
+      action: 'auth.mfa_disabled',
+      metadata: { method: 'totp' },
+    });
 
     expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
       action: 'auth.mfa_disabled',

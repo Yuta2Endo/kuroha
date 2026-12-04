@@ -10,7 +10,8 @@ export type AuthAuditAction =
   | 'auth.mfa_disabled'
   | 'auth.backup_codes_regenerated'
   | 'auth.passkey_added'
-  | 'auth.passkey_removed';
+  | 'auth.passkey_removed'
+  | 'auth.step_up_revoked';
 
 export type AuthAuditEntry = {
   userId: string;
@@ -231,10 +232,10 @@ export function resolvePasswordResetAudit(
 export async function auditPasswordReset(
   userId: string | null | undefined,
   write: (entry: AuthAuditEntry) => Promise<void>,
-): Promise<void> {
+): Promise<AuthAuditEntry | null> {
   const entry = resolvePasswordResetAudit(userId);
   if (!entry) {
-    return;
+    return null;
   }
 
   try {
@@ -246,6 +247,62 @@ export async function auditPasswordReset(
       message: error instanceof Error ? error.message : 'unknown error',
     });
   }
+
+  return entry;
+}
+
+/**
+ * Maps the automatic revocation of step-up grants to an audit entry.
+ *
+ * `reason` is the authentication action that invalidated the confirmation, for
+ * example a password change. `count` is the number of removed grants and never
+ * includes a session token or grant id.
+ */
+export function resolveStepUpRevocationAudit(
+  userId: string | null | undefined,
+  reason: AuthAuditAction,
+  count: number,
+): AuthAuditEntry | null {
+  if (!userId) {
+    return null;
+  }
+
+  return {
+    userId,
+    action: 'auth.step_up_revoked',
+    metadata: { reason, count },
+  };
+}
+
+/**
+ * Writes a step-up grant revocation best-effort.
+ *
+ * The credential change or factor removal has already succeeded. An audit
+ * failure must not turn it into a failed request, so the failure is logged
+ * without any credential material.
+ */
+export async function auditStepUpRevocation(
+  userId: string | null | undefined,
+  reason: AuthAuditAction,
+  count: number,
+  write: (entry: AuthAuditEntry) => Promise<void>,
+): Promise<AuthAuditEntry | null> {
+  const entry = resolveStepUpRevocationAudit(userId, reason, count);
+  if (!entry) {
+    return null;
+  }
+
+  try {
+    await write(entry);
+  } catch (error) {
+    console.error('Authentication audit write failed.', {
+      action: entry.action,
+      path: '/step-up-grants-revoked',
+      message: error instanceof Error ? error.message : 'unknown error',
+    });
+  }
+
+  return entry;
 }
 
 /**
@@ -339,10 +396,10 @@ export async function auditSessionEnded(
 export async function auditAuthRequest(
   input: AuthAuditInput,
   write: (entry: AuthAuditEntry) => Promise<void>,
-): Promise<void> {
+): Promise<AuthAuditEntry | null> {
   const entry = resolveAuthAudit(input);
   if (!entry) {
-    return;
+    return null;
   }
 
   try {
@@ -354,4 +411,6 @@ export async function auditAuthRequest(
       message: error instanceof Error ? error.message : 'unknown error',
     });
   }
+
+  return entry;
 }

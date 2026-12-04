@@ -71,9 +71,9 @@ The API suite runs with both step-up requirement flags enabled.
 - The web button is not covered by a dedicated Playwright test because the
   existing E2E suite does not enrol TOTP and the step-up flags are off in that
   environment.
-- Changing a password or disabling a second factor does not explicitly revoke
-  existing step-up grants; Better Auth's own session and factor behaviour still
-  applies.
+- Changing a password, resetting it, disabling a second factor, removing a
+  passkey, or regenerating backup codes now revokes every step-up grant for the
+  account; see `STAGE_11_STEP_UP_FACTOR_REVOCATION.md`.
 - Revocation is audited only when a grant existed, so repeated clicks are not
   recorded.
 - The grant TTL remains a local default, not an owner-approved production

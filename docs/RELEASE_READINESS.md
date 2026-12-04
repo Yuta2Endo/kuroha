@@ -53,7 +53,9 @@ before a production release. A checked local item is not a production guarantee.
       fresh authenticator (TOTP) code, or a passkey assertion before privileged
       platform and Wiki mutations; an active grant can be revoked for the current
       session from account settings, and the settings advertise only the methods
-      configured for the account.
+      configured for the account. A password change or reset, second-factor
+      disable, passkey removal, or backup-code regeneration revokes every
+      step-up grant for the account.
 - [x] Account settings list active sessions, revoke an individual session, and
       sign out every other session after an inline confirmation that shows how
       many sessions will end.

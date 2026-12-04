@@ -185,6 +185,78 @@ test.describe('identity flows', () => {
     }
   });
 
+  test('revokes step-up grants when the password changes', async ({ page }) => {
+    const email = uniqueEmail('e2e-step-up-revoke');
+
+    await registerAndVerify(page, email, 'Step-Up Revoke Tester');
+    await signIn(page, email, PASSWORD);
+
+    const apiResponse = await page.request.get('http://localhost:3001/api/v1/users/me');
+    expect(apiResponse.status()).toBe(200);
+    const apiUser = (await apiResponse.json()) as { id: string };
+
+    const confirmed = await page.request.post('http://localhost:3001/api/v1/auth/step-up', {
+      data: { password: PASSWORD },
+    });
+    expect(confirmed.status()).toBe(201);
+    expect((await confirmed.json()) as { active: boolean }).toMatchObject({ active: true });
+
+    const changed = await page.request.post('http://localhost:3000/api/auth/change-password', {
+      headers: { origin: 'http://localhost:3000' },
+      data: {
+        currentPassword: PASSWORD,
+        newPassword: NEW_PASSWORD,
+        revokeOtherSessions: false,
+      },
+    });
+    expect(changed.status()).toBe(200);
+
+    const status = await page.request.get('http://localhost:3001/api/v1/auth/step-up');
+    expect(status.status()).toBe(200);
+    expect(await status.json()).toEqual({ active: false, expiresAt: null });
+
+    const databaseUrl =
+      process.env.TEST_APP_DATABASE_URL ??
+      'postgresql://kuroha_app:kuroha_app_local_dev@localhost:5432/kuroha_test';
+    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+    const client = await pool.connect();
+
+    try {
+      await client.query('begin');
+      await client.query("select set_config('app.user_id', $1, true)", [apiUser.id]);
+      await expect
+        .poll(async () => {
+          const result = await client.query<{ count: string }>(
+            `select count(*)::text as count
+               from audit_events
+              where actor_user_id = $1 and action = 'auth.step_up_revoked'`,
+            [apiUser.id],
+          );
+          return Number(result.rows[0]?.count ?? 0);
+        })
+        .toBe(1);
+      const audit = await client.query<{ metadata_redacted: Record<string, unknown> }>(
+        `select metadata_redacted
+           from audit_events
+          where actor_user_id = $1 and action = 'auth.step_up_revoked'
+          order by created_at desc
+          limit 1`,
+        [apiUser.id],
+      );
+      expect(audit.rows[0]?.metadata_redacted).toEqual({
+        reason: 'auth.password_changed',
+        count: 1,
+      });
+    } finally {
+      await client.query('rollback').catch(() => undefined);
+      client.release();
+      await pool.end();
+    }
+
+    await page.goto('/account');
+    await expect(page.getByText('Sensitive actions locked (password change)')).toBeVisible();
+  });
+
   test('signs out other sessions from account settings', async ({ page, request }) => {
     const email = uniqueEmail('e2e-session-revoke-others');
 

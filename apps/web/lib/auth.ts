@@ -10,10 +10,13 @@ import {
   auditAuthRequest,
   auditPasswordReset,
   auditSessionEnded,
+  auditStepUpRevocation,
   recordAuthAudit,
+  type AuthAuditEntry,
 } from './auth-audit';
 import { pool } from './database';
 import { sendAuthEmail } from './email';
+import { revokeStepUpGrantsForAuthEntry, revokeStepUpGrantsForUser } from './step-up-grants';
 
 const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret || secret.length < 32) {
@@ -52,6 +55,22 @@ const signUpLimit = positiveLimit(process.env.AUTH_SIGNUP_RATE_LIMIT_MAX, 5);
 const signInLimit = positiveLimit(process.env.AUTH_SIGNIN_RATE_LIMIT_MAX, 10);
 const resetLimit = positiveLimit(process.env.AUTH_RESET_RATE_LIMIT_MAX, 5);
 const generalLimit = positiveLimit(process.env.AUTH_GENERAL_RATE_LIMIT_MAX, 100);
+
+async function afterAuthAudit(entry: AuthAuditEntry | null): Promise<void> {
+  if (!entry) {
+    return;
+  }
+
+  const revoked = await revokeStepUpGrantsForAuthEntry(entry, (userId) =>
+    revokeStepUpGrantsForUser(userId, pool),
+  );
+
+  if (revoked > 0) {
+    await auditStepUpRevocation(entry.userId, entry.action, revoked, (auditEntry) =>
+      recordAuthAudit(auditEntry, pool),
+    );
+  }
+}
 
 const plugins = [
   passkey({
@@ -116,7 +135,10 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     resetPasswordTokenExpiresIn: 60 * 60,
     onPasswordReset: async ({ user }) => {
-      await auditPasswordReset(user.id, (entry) => recordAuthAudit(entry, pool));
+      const entry = await auditPasswordReset(user.id, (auditEntry) =>
+        recordAuthAudit(auditEntry, pool),
+      );
+      await afterAuthAudit(entry);
     },
   },
   emailVerification: {
@@ -179,7 +201,7 @@ export const auth = betterAuth({
       if (returned === undefined && !newSessionUserId) {
         return;
       }
-      await auditAuthRequest(
+      const entry = await auditAuthRequest(
         {
           path: ctx.path,
           userId: ctx.context.session?.user?.id,
@@ -189,8 +211,9 @@ export const auth = betterAuth({
             ? ctx.context.session.user.twoFactorEnabled === true
             : null,
         },
-        (entry) => recordAuthAudit(entry, pool),
+        (auditEntry) => recordAuthAudit(auditEntry, pool),
       );
+      await afterAuthAudit(entry);
     }),
   },
   databaseHooks: {

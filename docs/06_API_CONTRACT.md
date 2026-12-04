@@ -204,7 +204,12 @@ the account can use: `password`, `totp`, and/or `passkey`, in that order.
 eight-digit authenticator (TOTP) code, and creates a grant for
 `STEP_UP_TTL_SECONDS` (60–3600, default 600). `DELETE` revokes only the current
 session's grant, is idempotent, and writes `auth.step_up_revoked` when a grant
-existed. The code path forwards the raw session cookie to Better Auth
+existed. A password change or reset, disabling two-factor authentication,
+removing a passkey, or regenerating backup codes also deletes every step-up
+grant for the account, not only the current session. The cleanup and its
+`auth.step_up_revoked` audit row (with the triggering action and removed count)
+are best-effort and never fail the credential change. The code path forwards the
+raw session cookie to Better Auth
 `POST /api/auth/two-factor/verify-totp`; the API never decrypts or stores the
 TOTP secret. Passkey confirmation uses
 `POST /api/v1/auth/step-up/passkey/options` to create a one-time challenge bound

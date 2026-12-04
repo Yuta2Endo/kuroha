@@ -72,6 +72,14 @@ the code, nor the assertion is logged. An active grant can be revoked for its
 session from account settings; the revocation is audited as
 `auth.step_up_revoked`.
 
+Credential changes and factor removals also revoke every step-up grant for the
+account, not only the current session: a password change or reset, disabling
+two-factor authentication, removing a passkey, or regenerating backup codes. The
+cleanup is best-effort, so a database failure cannot turn a completed credential
+change into a failed request, and the grant TTL still bounds any stale grant.
+When at least one grant was removed, the revocation is audited as
+`auth.step_up_revoked` with the triggering action and the removed count.
+
 The password path verifies the argon2id hash with the same parameters as
 sign-in. The TOTP path forwards the raw session cookie to Better Auth's
 `/two-factor/verify-totp` endpoint, so the API does not decrypt or duplicate
