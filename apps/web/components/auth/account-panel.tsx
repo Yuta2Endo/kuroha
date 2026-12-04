@@ -2,7 +2,7 @@
 
 import { Bell, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { PlatformAccess } from '@kuroha/contracts';
 import {
@@ -60,7 +60,9 @@ export function AccountPanel() {
 
   const [revokingToken, setRevokingToken] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
+  const [confirmingOthers, setConfirmingOthers] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const cancelOthersRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +109,12 @@ export function AccountPanel() {
       active = false;
     };
   }, [router]);
+
+  useEffect(() => {
+    if (confirmingOthers) {
+      cancelOthersRef.current?.focus();
+    }
+  }, [confirmingOthers]);
 
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -168,6 +176,7 @@ export function AccountPanel() {
       );
     } finally {
       setRevokingOthers(false);
+      setConfirmingOthers(false);
     }
   }
 
@@ -198,6 +207,10 @@ export function AccountPanel() {
   if (!user) {
     return error ? <Alert variant="danger">{error}</Alert> : null;
   }
+
+  const otherSessionCount = sessions.filter(
+    (session) => session.token !== currentSession?.token,
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -341,19 +354,51 @@ export function AccountPanel() {
           <CardTitle>Sessions</CardTitle>
         </CardHeader>
         <CardContent>
-          {sessions.some((session) => session.token !== currentSession?.token) ? (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-2 p-3">
-              <p className="text-sm text-text-muted">Sign out every session except this one.</p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                isLoading={revokingOthers}
-                disabled={revokingToken !== null}
-                onClick={handleRevokeOtherSessions}
-              >
-                Sign out other sessions
-              </Button>
+          {otherSessionCount > 0 ? (
+            <div className="mb-4 rounded-md border border-border bg-surface-2 p-3">
+              {confirmingOthers ? (
+                <div className="flex flex-col gap-3" aria-live="polite">
+                  <p className="text-sm text-text">
+                    Sign out {otherSessionCount} other{' '}
+                    {otherSessionCount === 1 ? 'session' : 'sessions'}? They will need to sign in
+                    again.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      isLoading={revokingOthers}
+                      onClick={handleRevokeOtherSessions}
+                    >
+                      Confirm sign-out
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      ref={cancelOthersRef}
+                      disabled={revokingOthers}
+                      onClick={() => setConfirmingOthers(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-text-muted">Sign out every session except this one.</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={revokingToken !== null}
+                    onClick={() => setConfirmingOthers(true)}
+                  >
+                    Sign out other sessions ({otherSessionCount})
+                  </Button>
+                </div>
+              )}
             </div>
           ) : null}
           {sessions.length === 0 ? (
@@ -383,7 +428,7 @@ export function AccountPanel() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      disabled={isCurrent || revokingOthers}
+                      disabled={isCurrent || revokingOthers || confirmingOthers}
                       isLoading={revokingToken === session.token}
                       onClick={() => handleRevoke(session.token)}
                     >

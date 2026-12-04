@@ -77,8 +77,9 @@ The test runs on desktop and mobile Chromium.
   from single revocation, sign-out, expiry, or password-reset cleanup.
 - Bulk revocation writes one row per deleted session, which can add several
   similar entries to the newest-25 security history.
-- There is no confirmation dialog, session count in the button, or per-device
-  details beyond the existing session list.
+- Bulk sign-out now shows the number of other sessions and asks for inline
+  confirmation; see `STAGE_11_SESSION_CONFIRMATION.md`. Per-device details beyond
+  the existing session list are still absent.
 - The action has no IP address, device fingerprint, or geolocation evidence.
 - Audit writes remain best-effort, not fail-closed.
 - No independent security review has validated the control.

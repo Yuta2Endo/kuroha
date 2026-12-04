@@ -198,7 +198,21 @@ test.describe('identity flows', () => {
 
     await page.reload();
     await expect(page.getByRole('button', { name: 'Revoke' })).toHaveCount(1);
-    await page.getByRole('button', { name: 'Sign out other sessions' }).click();
+    await page.getByRole('button', { name: 'Sign out other sessions (1)', exact: true }).click();
+    await expect(
+      page.getByText('Sign out 1 other session? They will need to sign in again.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: 'Revoke' })).toHaveCount(1);
+
+    const keptSession = await request.get('http://localhost:3000/api/auth/get-session');
+    expect(keptSession.status()).toBe(200);
+    expect((await keptSession.json()) as { user?: { email?: string } }).toMatchObject({
+      user: { email },
+    });
+
+    await page.getByRole('button', { name: 'Sign out other sessions (1)', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm sign-out' }).click();
     await expect(page.getByText('Other sessions were signed out.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Revoke' })).toHaveCount(0);
 
