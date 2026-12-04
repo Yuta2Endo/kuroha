@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
 import type { SecurityEvent, SecurityEventCategory, SecurityEventList } from '@kuroha/contracts';
@@ -6,6 +8,8 @@ import { DatabaseService } from '../database/database.service';
 
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
+const CURSOR_VERSION = 'v1';
+const FINGERPRINT_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CATEGORY_ACTIONS: Record<Exclude<SecurityEventCategory, 'all'>, string[]> = {
@@ -27,6 +31,7 @@ type SecurityEventRow = {
 type SecurityEventCursor = {
   createdAt: Date;
   id: string;
+  fingerprint: string;
 };
 
 export type SecurityEventPageOptions = {
@@ -37,32 +42,62 @@ export type SecurityEventPageOptions = {
   to?: string;
 };
 
-function encodeCursor(row: SecurityEventRow): string {
-  return Buffer.from(`${row.created_at.toISOString()}|${row.id}`, 'utf8').toString('base64url');
+function filterFingerprint(
+  userId: string,
+  actions: string[] | null,
+  from: Date | null,
+  to: Date | null,
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([userId, actions, from?.toISOString() ?? null, to?.toISOString() ?? null]),
+    )
+    .digest('base64url')
+    .slice(0, 22);
+}
+
+function encodeCursor(row: SecurityEventRow, fingerprint: string): string {
+  return Buffer.from(
+    `${CURSOR_VERSION}|${row.created_at.toISOString()}|${row.id}|${fingerprint}`,
+    'utf8',
+  ).toString('base64url');
 }
 
 function decodeCursor(token: string): SecurityEventCursor {
   const decoded = Buffer.from(token, 'base64url').toString('utf8');
-  const separator = decoded.indexOf('|');
+  const [version, timestamp, id, fingerprint, ...rest] = decoded.split('|');
 
-  if (separator <= 0) {
+  if (
+    version !== CURSOR_VERSION ||
+    !timestamp ||
+    !id ||
+    !fingerprint ||
+    rest.length > 0 ||
+    !FINGERPRINT_PATTERN.test(fingerprint)
+  ) {
     throw invalidCursor();
   }
 
-  const createdAt = new Date(decoded.slice(0, separator));
-  const id = decoded.slice(separator + 1);
+  const createdAt = new Date(timestamp);
 
   if (Number.isNaN(createdAt.getTime()) || !UUID_PATTERN.test(id)) {
     throw invalidCursor();
   }
 
-  return { createdAt, id };
+  return { createdAt, id, fingerprint };
 }
 
 function invalidCursor(): BadRequestException {
   return new BadRequestException({
     code: 'SECURITY_EVENT_CURSOR_INVALID',
     message: 'The security event cursor is not valid.',
+  });
+}
+
+function cursorMismatch(): BadRequestException {
+  return new BadRequestException({
+    code: 'SECURITY_EVENT_CURSOR_MISMATCH',
+    message: 'The security event cursor does not match the current filters.',
   });
 }
 
@@ -86,6 +121,12 @@ export class SecurityEventsService {
         code: 'SECURITY_EVENT_RANGE_INVALID',
         message: 'The security event date range is not valid.',
       });
+    }
+
+    const fingerprint = filterFingerprint(userId, actions, from, to);
+
+    if (cursor && cursor.fingerprint !== fingerprint) {
+      throw cursorMismatch();
     }
 
     const parameters: unknown[] = [userId, limit + 1, actions, from, to];
@@ -121,7 +162,7 @@ export class SecurityEventsService {
         metadataRedacted: row.metadata_redacted ?? {},
         createdAt: row.created_at.toISOString(),
       })),
-      nextCursor: hasMore && lastRow ? encodeCursor(lastRow) : null,
+      nextCursor: hasMore && lastRow ? encodeCursor(lastRow, fingerprint) : null,
     };
   }
 }

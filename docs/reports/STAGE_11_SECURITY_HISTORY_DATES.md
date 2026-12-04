@@ -21,9 +21,10 @@ Both compose with `category` and `cursor`. The service parses the values and
 returns 400 `SECURITY_EVENT_RANGE_INVALID` when `from` is not before `to`. Invalid
 timestamps are rejected by DTO validation as 400.
 
-The cursor is still an opaque `(created_at, id)` pair. It carries no copy of the
-filters, so a client that changes category or range must discard the cursor and
-start from the first page. The web UI does that.
+The cursor is an opaque `(created_at, id)` position bound to the caller and the
+effective category and range. A cursor presented with different filters returns
+400 `SECURITY_EVENT_CURSOR_MISMATCH`; see
+`STAGE_11_SECURITY_HISTORY_CURSOR.md`.
 
 ## Web
 
@@ -65,9 +66,7 @@ clears the range, and sees the recorded sign-in again.
 
 ## Residual gaps
 
-- The cursor is not bound to the category or date range. A client that keeps a
-  cursor while changing filters can receive a page computed with different
-  filters. The account UI resets the cursor, but the API does not enforce it.
+- Cursor binding was added in `STAGE_11_SECURITY_HISTORY_CURSOR.md`.
 - Date inputs use the browser's local timezone. There is no timezone selector or
   display of the instant actually queried.
 - There is no free-text search, multi-category selection, or total count.

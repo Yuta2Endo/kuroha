@@ -27,7 +27,8 @@ before a production release. A checked local item is not a production guarantee.
       verification are implemented. Password, passkey, OIDC, authenticator-app,
       and backup-code sign-ins, session ends, password changes and resets, and
       factor changes are audited, and the current account can review and filter
-      its `auth.*` history by category and date range from account settings.
+      its `auth.*` history by category and date range from account settings, with
+      pagination cursors bound to the active filters.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.
 - [x] Metrics can be protected with `METRICS_TOKEN`.
 - [x] Unsafe API requests with a foreign `Origin` are rejected.

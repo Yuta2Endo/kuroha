@@ -284,6 +284,70 @@ describe('Account security history (e2e)', () => {
       .expect(400);
   });
 
+  it('binds the cursor to the current user and filters', async () => {
+    const user = await createUser();
+    const other = await createUser();
+
+    await recordEvent(user.id, 'auth.signed_in', '2026-12-05T10:00:00.000Z');
+    await recordEvent(user.id, 'auth.signed_in', '2026-12-05T10:01:00.000Z');
+    await recordEvent(user.id, 'auth.password_changed', '2026-12-05T10:02:00.000Z');
+
+    const firstPage = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'sign-in', limit: 1 })
+      .set(as(user))
+      .expect(200);
+
+    const cursor = firstPage.body.nextCursor as string;
+    expect(typeof cursor).toBe('string');
+
+    const secondPage = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'sign-in', limit: 1, cursor })
+      .set(as(user))
+      .expect(200);
+
+    expect(secondPage.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.signed_in',
+    ]);
+    expect(secondPage.body.events[0].createdAt).toBe('2026-12-05T10:00:00.000Z');
+    expect(secondPage.body.nextCursor).toBeNull();
+
+    const wrongCategory = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'password', cursor })
+      .set(as(user))
+      .expect(400);
+
+    expect(wrongCategory.body.error.code).toBe('SECURITY_EVENT_CURSOR_MISMATCH');
+
+    const wrongRange = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'sign-in', from: '2026-12-05T10:00:30.000Z', cursor })
+      .set(as(user))
+      .expect(400);
+
+    expect(wrongRange.body.error.code).toBe('SECURITY_EVENT_CURSOR_MISMATCH');
+
+    const wrongUser = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'sign-in', cursor })
+      .set(as(other))
+      .expect(400);
+
+    expect(wrongUser.body.error.code).toBe('SECURITY_EVENT_CURSOR_MISMATCH');
+
+    const differentPageSize = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'sign-in', limit: 2, cursor })
+      .set(as(user))
+      .expect(200);
+
+    expect(differentPageSize.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.signed_in',
+    ]);
+  });
+
   it('rejects an invalid cursor', async () => {
     const user = await createUser();
 
