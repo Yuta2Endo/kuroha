@@ -126,6 +126,7 @@ export type SecurityEvent = z.infer<typeof securityEventSchema>;
 
 export const securityEventListSchema = z.object({
   events: z.array(securityEventSchema),
+  nextCursor: z.string().nullable(),
 });
 
 export type SecurityEventList = z.infer<typeof securityEventListSchema>;

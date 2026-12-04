@@ -43,13 +43,17 @@ function formatTimestamp(value: string): string {
 
 export function SecurityHistory() {
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
     setBusy(true);
     try {
-      setEvents((await listSecurityEvents()).events);
+      const page = await listSecurityEvents();
+      setEvents(page.events);
+      setNextCursor(page.nextCursor);
       setError(null);
     } catch (caught) {
       setError(
@@ -59,6 +63,28 @@ export function SecurityHistory() {
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function loadMore() {
+    if (!nextCursor) {
+      return;
+    }
+
+    setLoadingMore(true);
+    try {
+      const page = await listSecurityEvents({ cursor: nextCursor });
+      setEvents((current) => [...(current ?? []), ...page.events]);
+      setNextCursor(page.nextCursor);
+      setError(null);
+    } catch (caught) {
+      setError(
+        caught instanceof WikiApiError
+          ? caught.message
+          : 'More security activity could not be loaded.',
+      );
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -79,6 +105,7 @@ export function SecurityHistory() {
           variant="secondary"
           size="sm"
           isLoading={busy}
+          disabled={loadingMore}
           onClick={() => void load()}
         >
           <RefreshCw className="size-4" aria-hidden="true" />
@@ -105,19 +132,34 @@ export function SecurityHistory() {
             No authentication changes have been recorded yet.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-border">
-            {events.map((event) => (
-              <li
-                key={event.id}
-                className="flex flex-wrap items-baseline justify-between gap-2 py-3"
+          <div>
+            <ul className="mt-4 divide-y divide-border">
+              {events.map((event) => (
+                <li
+                  key={event.id}
+                  className="flex flex-wrap items-baseline justify-between gap-2 py-3"
+                >
+                  <span className="text-sm font-medium text-text">{describe(event)}</span>
+                  <time className="text-xs text-text-muted" dateTime={event.createdAt}>
+                    {formatTimestamp(event.createdAt)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+            {nextCursor ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="mt-3"
+                isLoading={loadingMore}
+                disabled={busy}
+                onClick={() => void loadMore()}
               >
-                <span className="text-sm font-medium text-text">{describe(event)}</span>
-                <time className="text-xs text-text-muted" dateTime={event.createdAt}>
-                  {formatTimestamp(event.createdAt)}
-                </time>
-              </li>
-            ))}
-          </ul>
+                Load more
+              </Button>
+            ) : null}
+          </div>
         )}
       </CardContent>
     </Card>

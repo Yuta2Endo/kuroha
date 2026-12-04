@@ -138,6 +138,52 @@ describe('Account security history (e2e)', () => {
     expect(otherResponse.body.events.map((event: { action: string }) => event.action)).toEqual([
       'auth.passkey_added',
     ]);
+    expect(otherResponse.body.nextCursor).toBeNull();
+  });
+
+  it('paginates through auth events without duplicates', async () => {
+    const user = await createUser();
+
+    await recordEvent(user.id, 'auth.mfa_enabled', '2026-12-05T10:00:00.000Z');
+    await recordEvent(user.id, 'auth.signed_in', '2026-12-05T10:05:00.000Z', {
+      method: 'password',
+    });
+    await recordEvent(user.id, 'auth.session_ended', '2026-12-05T10:06:00.000Z');
+
+    const firstPage = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ limit: 2 })
+      .set(as(user))
+      .expect(200);
+
+    expect(firstPage.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.session_ended',
+      'auth.signed_in',
+    ]);
+    expect(typeof firstPage.body.nextCursor).toBe('string');
+
+    const secondPage = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ limit: 2, cursor: firstPage.body.nextCursor })
+      .set(as(user))
+      .expect(200);
+
+    expect(secondPage.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.mfa_enabled',
+    ]);
+    expect(secondPage.body.nextCursor).toBeNull();
+  });
+
+  it('rejects an invalid cursor', async () => {
+    const user = await createUser();
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ cursor: 'not-a-cursor' })
+      .set(as(user))
+      .expect(400);
+
+    expect(response.body.error.code).toBe('SECURITY_EVENT_CURSOR_INVALID');
   });
 
   it('returns an empty list when no auth events exist', async () => {
@@ -148,7 +194,7 @@ describe('Account security history (e2e)', () => {
       .set(as(user))
       .expect(200);
 
-    expect(response.body).toEqual({ events: [] });
+    expect(response.body).toEqual({ events: [], nextCursor: null });
   });
 
   it('requires an authenticated session', async () => {

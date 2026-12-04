@@ -32,9 +32,12 @@ query or body parameter. The service selects only `auth.*` actions where
 }
 ```
 
-The default limit is 25 and the service never returns more than 100. The endpoint is
-read-only and does not write an audit event, so viewing the history cannot recurse
-or alter the chain.
+The default page size is 25 and the service never returns more than 100 per
+request. A `nextCursor` allows older events to be loaded without duplicates; the
+cursor is an opaque base64url value over `(createdAt, id)`, and an invalid cursor
+returns 400 `SECURITY_EVENT_CURSOR_INVALID`. The endpoint is read-only and does
+not write an audit event, so viewing the history cannot recurse or alter the
+chain.
 
 `metadataRedacted` is returned as stored. Factor and step-up writers only record
 safe values such as `{"method":"totp"}`, `{"method":"password"}`, or
@@ -105,8 +108,10 @@ best-effort writer.
   reliably visible to the user as a gap.
 - The history is limited to `auth.*` actions. Wiki and platform activity stay in
   their own audit views.
-- There is no pagination cursor, date range, or action filter; the newest 25
-  events are returned by default and the hard cap is 100.
+- There is no date range or action filter; the newest 25 events are returned by
+  default and each page is capped at 100.
+- Pagination is forward-only from newest to oldest; there is no jump-to-page or
+  total-count view.
 - Events are read-only in the UI. The card does not verify the hash chain; that
   remains the `audit:verify` script and platform tooling.
 - No independent security review has validated the scoping or presentation.

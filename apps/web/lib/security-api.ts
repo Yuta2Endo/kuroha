@@ -21,6 +21,21 @@ async function request<T>(path: string): Promise<T> {
   return payload as T;
 }
 
-export function listSecurityEvents(): Promise<SecurityEventList> {
-  return request('/auth/security-events');
+export type SecurityEventPageOptions = {
+  limit?: number;
+  cursor?: string | null;
+};
+
+export function listSecurityEvents(
+  options: SecurityEventPageOptions = {},
+): Promise<SecurityEventList> {
+  const params = new URLSearchParams();
+  if (options.limit !== undefined) {
+    params.set('limit', String(options.limit));
+  }
+  if (options.cursor) {
+    params.set('cursor', options.cursor);
+  }
+  const query = params.toString();
+  return request(`/auth/security-events${query ? `?${query}` : ''}`);
 }
