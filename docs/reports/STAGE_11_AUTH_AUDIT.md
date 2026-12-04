@@ -86,8 +86,9 @@ the audit writer, avoiding a second pool in the web process.
 `apps/web/e2e/auth.spec.ts` adds a desktop and mobile browser test. It signs in,
 starts MFA enrolment through the authenticated Better Auth endpoint, then reads
 `audit_events` under the actor's transaction-local RLS context and asserts one
-`auth.mfa_enrolment_started` row. Reading without that context returns zero rows
-because of RLS, so the test sets it explicitly.
+`auth.mfa_enrolment_started` row. It then opens the account page and asserts the
+same event appears in the `Security activity` card. Reading without that RLS
+context returns zero rows because of RLS, so the test sets it explicitly.
 
 The other mapped actions are covered by unit tests, not by browser end-to-end
 tests. No live TOTP enrolment, backup-code replacement, or passkey ceremony is
@@ -115,7 +116,9 @@ exercised by the new E2E test.
 - `auth.mfa_enabled` depends on Better Auth returning a session whose previous
   `twoFactorEnabled` value is still `false`; the unit test fixes this contract but
   a future Better Auth upgrade must preserve it.
-- Audit rows are not yet exposed in a dedicated account-security history UI.
+- Audit rows are read-only and exposed only to the current account through
+  `GET /api/v1/auth/security-events` and the account `Security activity` card;
+  see `docs/reports/STAGE_11_SECURITY_HISTORY.md`.
 - No independent review has validated this control.
 
 ## Files

@@ -31,6 +31,7 @@ import {
 import { getPlatformSession } from '@/lib/platform-api';
 import { TwoFactorSettings } from './two-factor-settings';
 import { PasskeySettings } from './passkey-settings';
+import { SecurityHistory } from './security-history';
 import { StepUpSettings } from './step-up-settings';
 
 function formatTimestamp(value: string | Date): string {
@@ -270,6 +271,8 @@ export function AccountPanel() {
       <PasskeySettings />
 
       <StepUpSettings />
+
+      <SecurityHistory />
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">

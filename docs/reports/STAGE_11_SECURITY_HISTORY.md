@@ -1,0 +1,130 @@
+# Stage 11: Account Security History
+
+- Date: 2026-12-05
+- Status: implemented locally; not deployed
+- Scope: read-only authentication history for the signed-in account
+
+## Why
+
+Authentication factor changes were written to the append-only `audit_events`
+table, but account settings had no way to show them. The residual was recorded in
+`docs/reports/STAGE_11_AUTH_AUDIT.md`. Users and support staff could only inspect
+audit rows through database access, which is not acceptable for routine account
+security review.
+
+## What changed
+
+The API exposes `GET /api/v1/auth/security-events`. It is guarded by
+`SessionGuard` and takes the user from the authenticated session, never from a
+query or body parameter. The service selects only `auth.*` actions where
+`actor_user_id` is that user, newest first, and returns:
+
+```json
+{
+  "events": [
+    {
+      "id": "…",
+      "action": "auth.mfa_enabled",
+      "metadataRedacted": { "method": "totp" },
+      "createdAt": "2026-12-05T10:05:00.000Z"
+    }
+  ]
+}
+```
+
+The default limit is 25 and the service never returns more than 100. The endpoint is
+read-only and does not write an audit event, so viewing the history cannot recurse
+or alter the chain.
+
+`metadataRedacted` is returned as stored. Factor and step-up writers only record
+safe values such as `{"method":"totp"}`, `{"method":"password"}`, or
+`{"count":10}`; passwords, TOTP secrets, backup codes, and credential material are
+never stored in these events.
+
+The account page now renders a `Security activity` card. It loads the endpoint on
+mount, shows a refresh action, maps known actions to readable labels, and appends
+the method when present:
+
+- Two-factor enrolment started
+- Two-factor authentication enabled / disabled
+- Backup codes regenerated
+- Passkey added / removed
+- Sensitive action confirmed / locked
+
+Unknown `auth.*` actions fall back to the raw action name. The card shows loading,
+empty, and error states; failures do not block the other account controls.
+
+## Tenant and RLS behavior
+
+The query is scoped in application code to `actor_user_id = $1` with the session
+user id. It is also covered by the existing `audit_events` select policy:
+`actor_user_id = app_tenant_user_id()` is allowed, and `app.user_id` is set by
+`RequestContextInterceptor` from the authenticated request. There is no path for
+a caller to request another user's history or Wiki audit rows. No schema change
+was required.
+
+## Tests
+
+`apps/api/test/security-events.e2e-spec.ts` adds 3 API tests:
+
+1. Returns only the caller's `auth.*` events, newest first, with metadata and ISO
+   timestamps, while excluding `wiki.exported` and another user's events.
+2. Returns `{events:[]}` when the account has no matching events.
+3. Rejects an unauthenticated request with 401.
+
+`apps/web/e2e/auth.spec.ts` extends the MFA-enrolment audit test. After confirming
+the audit row through the actor-scoped RLS context, it opens `/account` and
+asserts the `Security activity` card shows `Two-factor enrolment started`. The
+test runs on desktop and mobile Chromium.
+
+Unit tests are unchanged; the existing 9 auth-audit tests still cover event
+mapping and the best-effort writer.
+
+## Gates
+
+- Formatting: clean.
+- Lint: clean except the known Next.js `Pages directory cannot be found` warning.
+- Typecheck: 7/7 packages.
+- Unit tests: 8 files / 36 tests.
+- API tests: 16 suites / 84 tests (the intentional 503 log comes from the mocked
+  TOTP outage test).
+- Build: web, API, and worker compile; 47 web routes.
+- E2E: 45 passed, 1 skipped (desktop and mobile Chromium).
+- Secret scan: clean.
+
+## Residual gaps
+
+- Audit writes remain best-effort, not fail-closed. A missing audit row is not
+  reliably visible to the user as a gap.
+- The history is limited to `auth.*` actions. Wiki and platform activity stay in
+  their own audit views.
+- There is no pagination cursor, date range, or action filter; the newest 25
+  events are returned by default and the hard cap is 100.
+- Events are read-only in the UI. The card does not verify the hash chain; that
+  remains the `audit:verify` script and platform tooling.
+- No independent security review has validated the scoping or presentation.
+- The E2E test covers the MFA-enrolment event only; other event types rely on API
+  and unit coverage.
+
+## Reproduce
+
+```powershell
+pnpm --filter @kuroha/api exec jest --runInBand security-events
+pnpm exec playwright test apps/web/e2e/auth.spec.ts -g "audits the start of MFA enrolment"
+```
+
+## Files
+
+- `packages/contracts/src/index.ts`
+- `apps/api/src/auth/security-events.service.ts`
+- `apps/api/src/auth/security-events.controller.ts`
+- `apps/api/src/auth/auth.module.ts`
+- `apps/api/test/security-events.e2e-spec.ts`
+- `apps/web/lib/security-api.ts`
+- `apps/web/components/auth/security-history.tsx`
+- `apps/web/components/auth/account-panel.tsx`
+- `apps/web/e2e/auth.spec.ts`
+- `docs/06_API_CONTRACT.md`
+- `docs/RELEASE_READINESS.md`
+- `docs/reports/STAGE_11_AUTH_AUDIT.md`
+- `docs/reports/STAGE_11_SECURITY_HISTORY.md`

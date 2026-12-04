@@ -24,7 +24,8 @@ before a production release. A checked local item is not a production guarantee.
 ## Security
 
 - [x] Tenant roles, platform roles, append-only audit, and audit hash-chain
-      verification are implemented.
+      verification are implemented. Authentication factor changes are audited, and
+      the current account can review its `auth.*` history from account settings.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.
 - [x] Metrics can be protected with `METRICS_TOKEN`.
 - [x] Unsafe API requests with a foreign `Origin` are rejected.

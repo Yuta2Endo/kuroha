@@ -113,6 +113,21 @@ export const authSessionSchema = z.object({
 
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
+export const securityEventSchema = z.object({
+  id: z.uuid(),
+  action: z.string().min(1),
+  metadataRedacted: z.record(z.string(), z.unknown()),
+  createdAt: isoDateSchema,
+});
+
+export type SecurityEvent = z.infer<typeof securityEventSchema>;
+
+export const securityEventListSchema = z.object({
+  events: z.array(securityEventSchema),
+});
+
+export type SecurityEventList = z.infer<typeof securityEventListSchema>;
+
 export const csrfResponseSchema = z.object({
   csrfToken: z.string().min(1),
 });

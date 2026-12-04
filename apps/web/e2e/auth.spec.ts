@@ -116,6 +116,10 @@ test.describe('identity flows', () => {
       client.release();
       await pool.end();
     }
+
+    await page.goto('/account');
+    await expect(page.getByRole('heading', { name: 'Security activity' })).toBeVisible();
+    await expect(page.getByText('Two-factor enrolment started')).toBeVisible();
   });
 
   test('login and registration pages have no critical axe violations', async ({ page }) => {

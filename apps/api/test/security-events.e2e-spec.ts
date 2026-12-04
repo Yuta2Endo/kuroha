@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  UnauthorizedException,
+  type ExecutionContext,
+  type INestApplication,
+} from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { SessionGuard } from '../src/auth/session.guard';
+import type { DatabaseService } from '../src/database/database.service';
+import { loadApiEnv } from '../src/env';
+import { trustedTestDatabase } from './test-database';
+
+type TestUser = { id: string; email: string; name: string };
+
+describe('Account security history (e2e)', () => {
+  let app: INestApplication;
+  let database: DatabaseService;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideGuard(SessionGuard)
+      .useValue({
+        canActivate: (context: ExecutionContext) => {
+          const req = context.switchToHttp().getRequest();
+          const userId = req.headers['x-test-user'];
+          if (!userId || typeof userId !== 'string') {
+            throw new UnauthorizedException({
+              code: 'UNAUTHENTICATED',
+              message: 'Test user header is required.',
+            });
+          }
+          req.auth = {
+            user: {
+              id: userId,
+              email: `${userId}@example.test`,
+              displayName: 'Test User',
+              locale: 'en',
+              preferences: {},
+              emailVerified: true,
+              createdAt: new Date().toISOString(),
+            },
+            sessionId: `test-session-${userId}`,
+            sessionToken: 'test-session-token',
+          };
+          return true;
+        },
+      })
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    configureApp(app, loadApiEnv());
+    await app.init();
+    database = trustedTestDatabase(app);
+  });
+
+  beforeEach(async () => {
+    await database.query('truncate table audit_events, "user" restart identity cascade');
+    await database.query(
+      `update audit_chain_state set last_sequence = 0, last_hash = repeat('0', 64) where id = true`,
+    );
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function createUser(): Promise<TestUser> {
+    const id = randomUUID();
+    const email = `${id}@example.test`;
+    const name = `User ${id.slice(0, 8)}`;
+    await database.query(
+      `insert into "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+       values ($1, $2, $3, true, now(), now())`,
+      [id, name, email],
+    );
+    return { id, email, name };
+  }
+
+  function as(user: TestUser) {
+    return { 'x-test-user': user.id };
+  }
+
+  async function recordEvent(
+    userId: string,
+    action: string,
+    createdAt: string,
+    metadata: Record<string, unknown> = {},
+  ): Promise<void> {
+    await database.query(
+      `insert into audit_events
+         (actor_user_id, wiki_id, action, target_type, target_id, reason, metadata_redacted, created_at)
+       values ($1::uuid, null, $2, 'user', $1::text, null, $3::jsonb, $4)`,
+      [userId, action, JSON.stringify(metadata), createdAt],
+    );
+  }
+
+  it('returns only the current user’s auth events, newest first', async () => {
+    const user = await createUser();
+    const other = await createUser();
+
+    await recordEvent(user.id, 'auth.mfa_enabled', '2026-12-05T10:00:00.000Z', {
+      method: 'totp',
+    });
+    await recordEvent(user.id, 'auth.step_up', '2026-12-05T10:05:00.000Z', {
+      method: 'totp',
+    });
+    await recordEvent(user.id, 'wiki.exported', '2026-12-05T10:06:00.000Z');
+    await recordEvent(other.id, 'auth.passkey_added', '2026-12-05T10:07:00.000Z', {
+      method: 'passkey',
+    });
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .set(as(user))
+      .expect(200);
+
+    expect(response.body.events).toHaveLength(2);
+    expect(response.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.step_up',
+      'auth.mfa_enabled',
+    ]);
+    expect(response.body.events[0]).toMatchObject({
+      action: 'auth.step_up',
+      metadataRedacted: { method: 'totp' },
+      createdAt: '2026-12-05T10:05:00.000Z',
+    });
+
+    const otherResponse = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .set(as(other))
+      .expect(200);
+
+    expect(otherResponse.body.events.map((event: { action: string }) => event.action)).toEqual([
+      'auth.passkey_added',
+    ]);
+  });
+
+  it('returns an empty list when no auth events exist', async () => {
+    const user = await createUser();
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .set(as(user))
+      .expect(200);
+
+    expect(response.body).toEqual({ events: [] });
+  });
+
+  it('requires an authenticated session', async () => {
+    await request(app.getHttpServer()).get('/api/v1/auth/security-events').expect(401);
+  });
+});
