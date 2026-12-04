@@ -23,6 +23,9 @@
     "test:watch": "vitest",
     "pretest:e2e": "pnpm --filter @kuroha/config --filter @kuroha/contracts build && pnpm --filter @kuroha/api db:reset-test",
     "test:e2e": "playwright test",
+    "audit:prod": "pnpm audit --prod --audit-level high",
+    "security:secrets": "node scripts/check-secrets.mjs",
+    "load:test": "node scripts/load-test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

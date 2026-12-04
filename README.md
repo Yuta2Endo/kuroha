@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 09 platform administration complete locally: tenant operations, time-boxed support access with break-glass controls, an append-only hash-chained audit explorer, access reviews, and feature flags; awaiting owner review. Not deployed.
+**Status:** Stage 10 enterprise operations complete locally: structured logs and metrics, readiness checks, backup/restore tooling and a verified restore drill, load-test evidence, CI security gates, incident runbooks, and a release-readiness review. Production release is not approved. Not deployed.
 
 ## Current implementation status
 
@@ -31,10 +31,15 @@ hide/restore/lock/resolve actions, in-app notifications with preferences, and
 per-Wiki discussion/report switches. Stage 09 added platform administration:
 tenant lifecycle operations, time-boxed support access with break-glass alerts,
 a hash-chained audit explorer with verification, privileged access reviews, and
-feature flags with deterministic rollouts and tenant overrides.
+feature flags with deterministic rollouts and tenant overrides. Stage 10 added
+enterprise operations: structured request logs, Prometheus metrics, separate
+liveness and database readiness, backup and guarded restore tooling, a verified
+restore drill, reproducible load-test evidence, CI dependency and secret checks,
+incident runbooks, and a release-readiness review.
 
-Email notifications, MFA, and production deployment are not implemented. The
-Stage 09 gate is waiting for owner review.
+Email notifications, MFA, staging/production deployment, and managed backups
+with approved RPO/RTO are not implemented. The Stage 10 release-readiness review
+records production blockers; production release is not approved.
 
 | Area | Current state |
 |---|---|
@@ -54,15 +59,19 @@ Stage 09 gate is waiting for owner review.
 | Support access | Reason-coded, time-boxed standard and break-glass grants, read-only support view, break-glass notifications |
 | Audit integrity | SHA-256 hash chain with sequence, previous hash, event hash, and a verification endpoint |
 | Feature flags | Global flags, deterministic percentage rollouts, public flag projection, and per-tenant overrides |
+| Observability | Structured JSON request logs, Prometheus metrics with optional bearer protection, liveness, and database readiness |
+| Recovery | Custom-format backups, guarded restore, automated restore drill with count and audit-chain verification |
+| Operations | Reproducible load tests, capacity report, incident runbooks, and release-readiness checklist |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
 | Portal content | Typed sample data only in development/demo mode; production builds render empty states and no sample records |
 | Tests | Vitest unit tests, Jest + Supertest API tests, and Playwright/axe browser checks |
-| CI | GitHub Actions workflow with a PostgreSQL service for format, lint, typecheck, unit tests, API tests, build, and E2E |
+| CI | GitHub Actions on Node 26.13.0 with PostgreSQL 18, dependency audit, secret scan, and E2E |
 | Deployment | None. No DNS, hosting, production database, or production change has been made |
 
-The Stage 09 gate is waiting for owner review.
+The Stage 10 release-readiness review is waiting for owner review. Production
+release is not approved.
 
 ## Product statement
 
@@ -117,6 +126,7 @@ Architecture decisions are recorded in:
 - `docs/adr/0008-media-and-search.md` - media storage, upload lifecycle, tenant-checked delivery, and search projection
 - `docs/adr/0009-community-and-moderation.md` - discussions, reports, moderation actions, notifications, and abuse limits
 - `docs/adr/0010-platform-administration.md` - platform roles, support access, audit chain, access reviews, and feature flags
+- `docs/adr/0011-enterprise-operations.md` - logs, metrics, readiness, backups, load tests, CI security, and release review
 
 ## Local development
 
@@ -171,7 +181,20 @@ Services:
 
 - Web: <http://localhost:3000>
 - API health: <http://localhost:3001/api/v1/health>
+- API readiness: <http://localhost:3001/api/v1/health/ready>
+- API metrics: <http://localhost:3001/api/v1/metrics> (set `METRICS_TOKEN` to require a bearer token)
 - Worker: logs a heartbeat every 30 seconds
+
+Operational tooling:
+
+```bash
+pnpm --filter @kuroha/api db:backup
+pnpm --filter @kuroha/api db:restore --file <backup.dump>
+pnpm --filter @kuroha/api db:drill
+pnpm audit:prod
+pnpm security:secrets
+pnpm load:test
+```
 
 Environment files are documented in `.env.example`. Local secrets belong in
 `apps/api/.env` and `apps/web/.env.local`, both ignored by Git. Do not commit
@@ -193,7 +216,9 @@ development. A live Resend sender has not been configured or tested. See
 
 ## Quality gates
 
-Run the same gates locally that CI runs:
+Run the same gates locally that CI runs. Stop any running `pnpm dev` servers
+first: Playwright starts its own API and web servers against `kuroha_test` and
+refuses to reuse an existing process.
 
 ```bash
 pnpm format:check
@@ -201,6 +226,8 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:api
+pnpm audit --prod --audit-level high
+pnpm security:secrets
 pnpm build
 pnpm exec playwright install chromium
 pnpm test:e2e
@@ -212,14 +239,17 @@ Verified locally on 2026-12-04:
 - `pnpm lint` — clean.
 - `pnpm typecheck` — all 7 workspace projects pass.
 - `pnpm test` — 5 test files, 16 tests pass.
-- `pnpm test:api` - 6 API test suites, 28 tests pass, including cross-tenant
+- `pnpm test:api` - 7 API test suites, 31 tests pass, including cross-tenant
   negative cases, theme isolation, host-resolution fail-closed checks, the full
   page lifecycle, revision immutability, sanitization, publish/restore,
   taxonomy, media access control, upload rejection, search leakage checks,
   discussion/report/moderation flows, notification ownership, rate limits,
   platform role boundaries, tenant lifecycle audit, support access expiry and
   revocation, audit-chain verification and tamper detection, access review
-  findings, and feature-flag kill switches.
+  findings, feature-flag kill switches, readiness, and protected metrics.
+- `pnpm audit --prod --audit-level high` - passes; five moderate advisories
+  remain and are not release blockers at the configured threshold.
+- `pnpm security:secrets` - passes for 341 tracked files.
 - `pnpm build` - Next.js production build succeeds with 43 routes; API and
   worker compile.
 - `pnpm test:e2e` - 33 passed, 1 intentionally skipped (desktop run of the
@@ -230,6 +260,10 @@ Verified locally on 2026-12-04:
   publishing, public reading, editing, republishing, revision comparison,
   global and Wiki search, image upload, media rendering, talk threads, replies,
   moderation queue loading, notification centre, platform denial and axe checks.
+- `pnpm --filter @kuroha/api db:drill` - restored migrations, Wiki, and user
+  counts match the source; audit chain valid.
+- `pnpm load:test` - two local runs passed the configured error and p95
+  thresholds; see `docs/reports/STAGE_10_CAPACITY_REPORT.md`.
 - Production smoke — `/`, `/discover`, and `/search?q=anime` return 200 without
   sample records when demo mode is disabled.
 
@@ -238,7 +272,7 @@ not been pushed. The local commands match the workflow steps.
 
 ## Security and accessibility baseline
 
-Stages 01-09 include:
+Stages 01-10 include:
 
 - Security headers on web responses, including a report-only Content Security
   Policy and production-only HSTS.
@@ -322,6 +356,12 @@ Stages 01-09 include:
   forum and discussion write APIs.
 - Platform administration, support, audit, access review, and flag mutations
   are recorded in the same append-only audit trail.
+- API request logs contain request ID, method, route pattern, status, and
+  duration; they omit query strings, cookies, request bodies, and content.
+- Prometheus metrics can require `METRICS_TOKEN`; readiness is separate from
+  liveness and fails closed when the database is unavailable.
+- Backup and restore scripts refuse unsafe targets; the restore drill verifies
+  row counts and the audit hash chain.
 - Local `{slug}.localhost` routing rewrites only the Wiki home path in
   non-production; settings remain on the canonical portal origin.
 - No PostgreSQL row-level security yet. Isolation currently relies on
@@ -340,8 +380,9 @@ TLS issuance, Wiki invitations, Wiki deletion/retention, object storage/CDN
 media delivery, production antivirus, outbox/worker search indexing, email or
 push community notifications, moderation appeals/SLAs/bulk actions, thread
 editing or deletion, audit retention/export, account deletion/export, production
-secret management, and backups. These are mandatory before any multi-tenant
-production surface.
+secret management, managed backup schedules with approved RPO/RTO, staging and
+production deployment, distributed tracing, alerting, and on-call ownership.
+These are mandatory before any multi-tenant production surface.
 
 ## Approved decisions
 
@@ -362,6 +403,7 @@ production surface.
 - Media and search: scoped upload intents, WebP normalization, tenant-checked delivery, PostgreSQL FTS with authoritative joins, and reindex tooling (Stage 07; see ADR 0008)
 - Community and moderation: page talk threads, sanitized Markdown, reason-coded reports, audited moderation actions, in-app notifications, and per-Wiki policy (Stage 08; see ADR 0009)
 - Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
+- Enterprise operations: structured logs and metrics, readiness, backup/restore drills, load tests, incident runbooks, and release readiness (Stage 10; see ADR 0011)
 
 ## Documentation map
 
@@ -379,6 +421,8 @@ production surface.
 | `docs/10_CONTENT_AND_EDITOR.md` | Editor, revisions, publishing workflow |
 | `docs/11_SEARCH_AND_DISCOVERY.md` | Indexing, search, ranking |
 | `docs/12_OPERATIONS_AND_DEPLOYMENT.md` | Environments, CI/CD, backups, observability |
+| `docs/RELEASE_READINESS.md` | Release checklist and production blockers |
+| `docs/runbooks/README.md` | Incident and recovery runbook index |
 | `docs/13_QA_AND_ACCEPTANCE.md` | Test strategy and acceptance criteria |
 | `docs/14_ROADMAP.md` | Staged delivery plan |
 | `docs/opencode/MASTER_PROMPT.md` | Persistent instructions for OpenCode |
@@ -404,8 +448,9 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 06:** content engine - complete locally.
 - **Stage 07:** media and search - complete locally.
 - **Stage 08:** community and moderation - complete locally.
-- **Stage 09:** platform administration - complete locally, awaiting owner review.
-- **Stage 10:** not started.
+- **Stage 09:** platform administration - complete locally.
+- **Stage 10:** enterprise operations - complete locally, awaiting release-readiness review.
+- **Stage 11:** not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

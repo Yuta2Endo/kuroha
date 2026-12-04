@@ -34,6 +34,25 @@ describe('Health (e2e)', () => {
     expect(response.headers['x-content-type-options']).toBe('nosniff');
   });
 
+  it('GET /api/v1/health/ready checks the database', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(200);
+
+    expect(response.body.status).toBe('ok');
+    expect(response.body.checks.database).toBe('ok');
+    expect(response.body.timestamp).toBeTruthy();
+  });
+
+  it('GET /api/v1/metrics exposes Prometheus text metrics', async () => {
+    await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+    const response = await request(app.getHttpServer()).get('/api/v1/metrics').expect(200);
+
+    expect(response.headers['content-type']).toContain('text/plain');
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.text).toContain('kuroha_http_requests_total');
+    expect(response.text).toContain('kuroha_http_request_duration_seconds_bucket');
+    expect(response.text).toContain('kuroha_process_uptime_seconds');
+  });
+
   it('returns 404 for an unknown API route', async () => {
     await request(app.getHttpServer()).get('/api/v1/unknown').expect(404);
   });

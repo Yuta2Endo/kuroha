@@ -4,6 +4,7 @@ import express from 'express';
 import helmet from 'helmet';
 
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { httpObservabilityMiddleware } from './common/http-observability.middleware';
 import { noStoreMiddleware } from './common/no-store.middleware';
 import { requestIdMiddleware } from './common/request-id.middleware';
 
@@ -11,6 +12,7 @@ export function configureApp(app: INestApplication, env: ApiEnv): void {
   app.setGlobalPrefix('api/v1');
 
   app.use(requestIdMiddleware);
+  app.use(httpObservabilityMiddleware);
   app.use('/api/v1/media/uploads', express.raw({ type: 'application/octet-stream', limit: '6mb' }));
   app.use(helmet());
   app.use('/api/v1/users', noStoreMiddleware);
@@ -18,6 +20,7 @@ export function configureApp(app: INestApplication, env: ApiEnv): void {
   app.use('/api/v1/reports', noStoreMiddleware);
   app.use('/api/v1/wikis', noStoreMiddleware);
   app.use('/api/v1/platform', noStoreMiddleware);
+  app.use('/api/v1/metrics', noStoreMiddleware);
   app.useGlobalFilters(new AllExceptionsFilter());
 
   app.enableCors({

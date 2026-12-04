@@ -1,0 +1,70 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+try {
+  process.loadEnvFile(path.join(process.cwd(), '.env'));
+} catch {
+  // Environment variables may be supplied by the shell.
+}
+
+const databaseUrl = process.env.BACKUP_DATABASE_URL ?? process.env.DATABASE_URL;
+if (!databaseUrl) {
+  console.error('DATABASE_URL or BACKUP_DATABASE_URL is required.');
+  process.exit(1);
+}
+
+const parsed = new URL(databaseUrl);
+const database = parsed.pathname.replace(/^\//, '');
+const user = decodeURIComponent(parsed.username);
+const password = decodeURIComponent(parsed.password);
+const container = process.env.PG_DOCKER_CONTAINER;
+const outputDirectory = path.resolve(process.env.BACKUP_DIR ?? 'var/backups');
+const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+const outputFile = path.join(outputDirectory, `${database}-${timestamp}.dump`);
+
+mkdirSync(outputDirectory, { recursive: true });
+
+const dumpArguments = ['--format=custom', '--no-owner', '--no-privileges', '--compress=9'];
+
+if (container) {
+  const buffer = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `PGPASSWORD=${password}`,
+      container,
+      'pg_dump',
+      '-U',
+      user,
+      '-d',
+      database,
+      ...dumpArguments,
+    ],
+    { maxBuffer: 1024 * 1024 * 1024 },
+  );
+  writeFileSync(outputFile, buffer);
+} else {
+  const pgDump = process.env.PG_DUMP ?? 'pg_dump';
+  execFileSync(pgDump, ['--dbname', databaseUrl, ...dumpArguments, '--file', outputFile], {
+    stdio: 'inherit',
+  });
+}
+
+const bytes = statSync(outputFile).size;
+if (bytes === 0) {
+  console.error('Backup file is empty.');
+  process.exit(1);
+}
+
+console.log(
+  JSON.stringify({
+    event: 'backup.completed',
+    database,
+    file: outputFile,
+    bytes,
+    method: container ? 'docker' : 'local',
+    createdAt: new Date().toISOString(),
+  }),
+);

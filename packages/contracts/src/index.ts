@@ -8,15 +8,36 @@ export const healthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
-const isoDateSchema = z.string().min(1);
-export const apiEnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(3001),
-  WEB_ORIGIN: z.url().default('http://localhost:3000'),
-  AUTH_INTERNAL_URL: z.url().default('http://localhost:3000/api/auth'),
-  DATABASE_URL: z.string().min(1),
-  MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
+export const readinessResponseSchema = z.object({
+  status: z.enum(['ok', 'error']),
+  checks: z.object({
+    database: z.enum(['ok', 'error']),
+  }),
+  timestamp: z.string().min(1),
 });
+
+export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;
+
+const isoDateSchema = z.string().min(1);
+export const apiEnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3001),
+    WEB_ORIGIN: z.url().default('http://localhost:3000'),
+    AUTH_INTERNAL_URL: z.url().default('http://localhost:3000/api/auth'),
+    DATABASE_URL: z.string().min(1),
+    MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
+    METRICS_TOKEN: z.string().min(16).optional(),
+  })
+  .superRefine((env, context) => {
+    if (env.NODE_ENV === 'production' && !env.METRICS_TOKEN) {
+      context.addIssue({
+        code: 'custom',
+        path: ['METRICS_TOKEN'],
+        message: 'METRICS_TOKEN is required in production.',
+      });
+    }
+  });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 

@@ -26,11 +26,14 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
   ],
+  // Always start dedicated servers against kuroha_test. Reusing a developer's
+  // running server would point the API at the development database and produce
+  // misleading failures (for example a foreign-key error on Wiki creation).
   webServer: [
     {
       command: 'pnpm --filter @kuroha/api dev',
       url: 'http://localhost:3001/api/v1/health',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         DATABASE_URL: 'postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test',
@@ -43,7 +46,7 @@ export default defineConfig({
     {
       command: 'pnpm --filter @kuroha/web dev',
       url: 'http://localhost:3000',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         DATABASE_URL: 'postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test',

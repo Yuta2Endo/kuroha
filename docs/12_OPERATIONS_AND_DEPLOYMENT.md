@@ -85,3 +85,23 @@ investigate before continuing. Support access is time-boxed and read-only;
 break-glass requires a reason, is capped at 60 minutes, and notifies other
 platform administrators. MFA for platform staff is still required before
 production use.
+
+## 9. Stage 10 operations note
+
+Implemented local operations:
+
+- structured JSON request logs with request IDs and route patterns;
+- Prometheus metrics at `/api/v1/metrics`, protected by `METRICS_TOKEN` when set;
+- liveness at `/api/v1/health` and database readiness at
+  `/api/v1/health/ready`;
+- backup, guarded restore, and restore-drill scripts:
+  `db:backup`, `db:restore`, `db:drill`;
+- reproducible load testing with `pnpm load:test`;
+- CI dependency audit and secret scan;
+- runbooks under `docs/runbooks/` and a release-readiness checklist in
+  `docs/RELEASE_READINESS.md`.
+
+Production still requires a staging environment, managed backups with approved
+RPO/RTO, alerting, on-call ownership, MFA, RLS, object storage, antivirus, and
+TLS automation. The local load-test numbers are not production capacity.
+

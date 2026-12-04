@@ -10,6 +10,7 @@ import { MediaModule } from './media/media.module';
 import { PlatformModule } from './platform/platform.module';
 import { SearchModule } from './search/search.module';
 import { HealthController } from './health/health.controller';
+import { MetricsController } from './observability/metrics.controller';
 import { TenancyModule } from './tenancy/tenancy.module';
 
 @Module({
@@ -25,6 +26,6 @@ import { TenancyModule } from './tenancy/tenancy.module';
     FeaturesModule,
     PlatformModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, MetricsController],
 })
 export class AppModule {}

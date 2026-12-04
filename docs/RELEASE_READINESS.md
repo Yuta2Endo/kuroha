@@ -1,0 +1,81 @@
+# Release Readiness Review
+
+- Date: 2026-12-04
+- Scope: local Stage 10 release readiness
+- Decision: **local evidence complete; production release not approved**
+- Owner sign-off: pending
+
+This checklist separates what is verified locally from what remains mandatory
+before a production release. A checked local item is not a production guarantee.
+
+## Quality and change control
+
+- [x] Formatting, lint, typecheck, unit tests, API integration tests, production
+      build, and Playwright pass locally.
+- [x] CI runs the same quality gates on Node 26 and PostgreSQL 18.
+- [x] Dependency audit blocks high/critical production vulnerabilities.
+- [x] Repository secret scan blocks tracked secret-bearing files and common key
+      patterns.
+- [x] Dependabot proposes weekly npm and GitHub Actions updates.
+- [ ] Branch protection and required-check enforcement are configured on the
+      remote. No remote is configured yet.
+- [ ] Release approvals and immutable artifact retention are configured.
+
+## Security
+
+- [x] Tenant roles, platform roles, append-only audit, and audit hash-chain
+      verification are implemented.
+- [x] Support access is time-boxed, read-only, reason-coded, and audited.
+- [x] Metrics can be protected with `METRICS_TOKEN`.
+- [ ] MFA and step-up authentication for platform staff.
+- [ ] PostgreSQL row-level security as defense in depth.
+- [ ] Production secret manager and rotation procedure.
+- [ ] Production antivirus for uploaded media.
+- [ ] Independent security review and penetration test.
+
+## Data recovery
+
+- [x] Custom-format backup tooling exists.
+- [x] Restore is refused unless the target is a disposable restore database.
+- [x] A restore drill preserved migration, Wiki, and user counts and a valid audit
+      chain.
+- [ ] Managed backup schedule, encryption, retention, and off-site copies.
+- [ ] Owner-approved RPO/RTO.
+- [ ] Production-sized restore drill and measured restore time.
+
+## Observability
+
+- [x] Structured JSON request logs with request IDs and durations.
+- [x] Prometheus metrics for request counts, latency histogram, uptime, and
+      memory.
+- [x] Liveness and database readiness endpoints.
+- [ ] Dashboards, alert rules, paging, and on-call ownership.
+- [ ] Distributed tracing across web, API, and worker.
+- [ ] Queue and worker job metrics (no production queue exists yet).
+
+## Operations
+
+- [x] Incident runbooks for restore, compromised account, leaked secret, tenant
+      suspension, domain/TLS failure, search rebuild, queue poison, incident
+      communication, and rollback/forward fix.
+- [x] Capacity report with reproducible local load-test evidence.
+- [ ] Staging environment with production-like data and traffic.
+- [ ] On-call rotation and escalation contacts.
+- [ ] TLS automation, DNS runbook ownership, and certificate monitoring.
+- [ ] Production deployment, rollback rehearsal, and smoke-test automation.
+
+## Known production blockers
+
+1. MFA/step-up for platform staff.
+2. PostgreSQL RLS.
+3. Managed backups with approved RPO/RTO and a production restore drill.
+4. Object storage/CDN and production media antivirus.
+5. Verified production email sender and TLS automation.
+6. Staging deployment, alerting, and on-call ownership.
+7. Security review and accessibility audit beyond automated axe checks.
+
+## Sign-off
+
+| Role | Name | Decision | Date |
+|---|---|---|---|
+| Owner | pending | pending | pending |
