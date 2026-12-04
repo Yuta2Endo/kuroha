@@ -32,6 +32,7 @@ describe('apiEnvSchema', () => {
       WEB_ORIGIN: 'http://localhost:3000',
       AUTH_INTERNAL_URL: 'http://localhost:3000/api/auth',
       DATABASE_URL: 'postgresql://localhost/kuroha',
+      MEDIA_STORAGE_DIR: 'var/media',
     });
   });
 

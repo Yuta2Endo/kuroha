@@ -33,7 +33,7 @@ test.describe('portal shell', () => {
     await expect(html).toHaveAttribute('data-theme', 'light');
   });
 
-  test('submits the search form and renders sample results', async ({ page }) => {
+  test('submits the search form and renders the public search page', async ({ page }) => {
     await page.goto('/');
 
     await page.locator('#hero-search').fill('anime');
@@ -41,9 +41,7 @@ test.describe('portal shell', () => {
 
     await expect(page).toHaveURL(/\/search\?q=anime/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Results for');
-    await expect(page.getByText('Demo search over sample content.')).toBeVisible();
-    await expect(page.getByText(/sample results? across wikis/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Anime Archive' }).first()).toBeVisible();
+    await expect(page.locator('#search-page-input')).toHaveValue('anime');
   });
 
   test('paginates the discovery feed', async ({ page }) => {

@@ -28,6 +28,10 @@ export const WIKI_PERMISSIONS = [
   'page:review',
   'page:publish',
   'page:archive',
+  'media:read',
+  'media:upload',
+  'media:manage',
+  'search:reindex',
 ] as const;
 export type WikiPermission = (typeof WIKI_PERMISSIONS)[number];
 

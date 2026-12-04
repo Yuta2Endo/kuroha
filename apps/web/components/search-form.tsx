@@ -6,13 +6,21 @@ export type SearchFormProps = {
   id?: string;
   compact?: boolean;
   defaultValue?: string;
+  action?: string;
+  label?: string;
 };
 
-export function SearchForm({ id = 'site-search', compact = false, defaultValue }: SearchFormProps) {
+export function SearchForm({
+  id = 'site-search',
+  compact = false,
+  defaultValue,
+  action = '/search',
+  label = 'Search KUROHA',
+}: SearchFormProps) {
   return (
-    <form action="/search" method="get" role="search" className="w-full">
+    <form action={action} method="get" role="search" className="w-full">
       <label htmlFor={id} className="sr-only">
-        Search KUROHA
+        {label}
       </label>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">

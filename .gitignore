@@ -34,3 +34,6 @@ Thumbs.db
 # local tooling
 .turbo/
 .vercel/
+
+# local media storage
+apps/api/var/

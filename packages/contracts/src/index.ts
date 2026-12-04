@@ -15,6 +15,7 @@ export const apiEnvSchema = z.object({
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   AUTH_INTERNAL_URL: z.url().default('http://localhost:3000/api/auth'),
   DATABASE_URL: z.string().min(1),
+  MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
@@ -271,6 +272,73 @@ export const pageDiffSchema = z.object({
 });
 
 export type PageDiff = z.infer<typeof pageDiffSchema>;
+
+export const mediaIntentInputSchema = z.object({
+  filename: z.string().min(1).max(255),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  byteSize: z
+    .number()
+    .int()
+    .positive()
+    .max(5 * 1024 * 1024),
+});
+
+export type MediaIntentInput = z.infer<typeof mediaIntentInputSchema>;
+
+export const mediaUploadIntentSchema = z.object({
+  id: z.uuid(),
+  uploadPath: z.string().min(1),
+  expiresAt: isoDateSchema,
+});
+
+export type MediaUploadIntent = z.infer<typeof mediaUploadIntentSchema>;
+
+export const mediaAssetSchema = z.object({
+  id: z.uuid(),
+  wikiId: z.uuid(),
+  filename: z.string().min(1),
+  contentType: z.string().min(1),
+  byteSize: z.number().int().positive(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  url: z.string().min(1),
+  thumbnailUrl: z.string().min(1).nullable(),
+  createdAt: isoDateSchema,
+});
+
+export type MediaAsset = z.infer<typeof mediaAssetSchema>;
+
+export const searchArticleSchema = z.object({
+  wikiSlug: z.string().min(1),
+  wikiName: z.string().min(1),
+  slug: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string(),
+  snippet: z.string(),
+  publishedAt: isoDateSchema,
+  updatedAt: isoDateSchema,
+  canonicalPath: z.string().min(1),
+});
+
+export type SearchArticle = z.infer<typeof searchArticleSchema>;
+
+export const searchWikiSchema = z.object({
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  updatedAt: isoDateSchema,
+});
+
+export type SearchWiki = z.infer<typeof searchWikiSchema>;
+
+export const searchResponseSchema = z.object({
+  query: z.string(),
+  articles: z.array(searchArticleSchema),
+  wikis: z.array(searchWikiSchema),
+  total: z.number().int().nonnegative(),
+});
+
+export type SearchResponse = z.infer<typeof searchResponseSchema>;
 
 export const workerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

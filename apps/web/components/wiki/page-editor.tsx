@@ -1,9 +1,9 @@
 'use client';
 
-import { Eye, History, Save, Send, Upload } from 'lucide-react';
+import { Eye, History, ImagePlus, Save, Send, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PageDetail, PageStatus } from '@kuroha/contracts';
 import { Alert, Badge, Button, Card, CardContent, Input, Textarea } from '@kuroha/ui';
@@ -16,6 +16,7 @@ import {
   publishPage,
   submitPage,
   updatePage,
+  uploadMedia,
   WikiApiError,
   type PageInput,
 } from '@/lib/wiki-api';
@@ -65,6 +66,7 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -207,6 +209,33 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
     }
   }
 
+  async function uploadImage(file: File) {
+    if (!wikiId) {
+      return;
+    }
+    setBusy('media');
+    setError(null);
+    setNotice(null);
+    try {
+      const asset = await uploadMedia(wikiId, file);
+      const alt = file.name.replace(/\.[^.]+$/, '') || 'Uploaded image';
+      setContent((current) => {
+        const separator = current.length === 0 || current.endsWith('\n') ? '' : '\n\n';
+        return `${current}${separator}![${alt}](${asset.url})\n`;
+      });
+      setNotice('Image uploaded. Save the draft to keep the inserted Markdown.');
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error ? uploadError.message : 'The image could not be uploaded.',
+      );
+    } finally {
+      setBusy(null);
+      if (fileInput.current) {
+        fileInput.current.value = '';
+      }
+    }
+  }
+
   async function showPreview() {
     if (!wikiId) {
       return;
@@ -318,6 +347,34 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
             className="min-h-80 font-mono text-sm"
             required
           />
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              ref={fileInput}
+              id="editor-image-upload"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) {
+                  void uploadImage(file);
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              isLoading={busy === 'media'}
+              onClick={() => fileInput.current?.click()}
+            >
+              <ImagePlus className="size-4" aria-hidden="true" />
+              Upload image
+            </Button>
+            <span className="text-xs text-text-subtle">
+              PNG, JPEG, or WebP up to 5 MB. Images are normalized and stored on the Wiki.
+            </span>
+          </div>
           {error ? <Alert variant="danger">{error}</Alert> : null}
           {notice ? <Alert variant="success">{notice}</Alert> : null}
           <div className="flex flex-wrap gap-2">

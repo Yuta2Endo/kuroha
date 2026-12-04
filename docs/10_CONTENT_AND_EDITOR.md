@@ -64,3 +64,7 @@ Private Wiki media must not become public merely because the object URL is known
 ## 6. Attribution and licensing
 
 Provide Wiki-level content license metadata and author attribution. The platform must not silently impose a license on user content without explicit terms. Provide copyright complaint and counter-notice workflows after legal review.
+
+## 7. Stage 07 implementation note
+
+Media upload intents, raw byte upload, signature checks, sharp WebP normalization, thumbnails, and tenant-checked delivery are implemented in `apps/api/src/media` and `apps/web/app/api/media`. The editor inserts sanitized Markdown image links. Local filesystem storage is a Stage 07 boundary implementation, not the production object-storage/CDN design; real antivirus scanning remains a follow-up. See `docs/adr/0008-media-and-search.md`.

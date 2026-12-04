@@ -11,6 +11,7 @@ import type { PageDetail, PageDiffLine, PageRevisionDetail, PageSummary } from '
 import type { PoolClient } from 'pg';
 
 import { DatabaseService } from '../database/database.service';
+import { SearchService } from '../search/search.service';
 import { AuditService } from '../tenancy/audit.service';
 import { isUniqueViolation } from '../tenancy/wikis.service';
 import { PAGE_SLUG_PATTERN } from './page.dto';
@@ -153,6 +154,7 @@ export class PagesService {
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(MarkdownService) private readonly markdown: MarkdownService,
+    @Inject(SearchService) private readonly search: SearchService,
   ) {}
 
   async list(wikiId: string, status?: string): Promise<PageSummary[]> {
@@ -264,6 +266,7 @@ export class PagesService {
         return pageId;
       });
 
+      await this.search.safeReindexPage(wikiId, pageId);
       return this.get(wikiId, pageId);
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -376,6 +379,7 @@ export class PagesService {
       throw error;
     }
 
+    await this.search.safeReindexPage(wikiId, pageId);
     return this.get(wikiId, pageId);
   }
 
@@ -469,6 +473,7 @@ export class PagesService {
       targetId: pageId,
       metadataRedacted: { revisionNumber: page.revision_seq },
     });
+    await this.search.safeReindexPage(wikiId, pageId);
     return this.get(wikiId, pageId);
   }
 
@@ -500,6 +505,7 @@ export class PagesService {
       targetId: pageId,
       reason,
     });
+    await this.search.safeRemovePage(wikiId, pageId);
     return this.get(wikiId, pageId);
   }
 
@@ -599,6 +605,7 @@ export class PagesService {
       );
     });
 
+    await this.search.safeReindexPage(wikiId, pageId);
     return this.get(wikiId, pageId);
   }
 

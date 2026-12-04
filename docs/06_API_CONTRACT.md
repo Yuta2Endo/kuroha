@@ -122,3 +122,7 @@ Every endpoint must declare:
 ## 5. API versioning
 
 Prefer additive compatible changes within v1. Breaking changes require a new version or a documented migration window. Deprecations must include telemetry and a removal date approved by the owner.
+
+## 3b. Stage 07 implementation note
+
+Media: `POST /api/v1/wikis/{wikiId}/media/intents` returns a scoped 15-minute upload path; `PUT /api/v1/media/uploads/{token}` accepts raw image bytes; `GET /api/v1/wikis/{wikiId}/media` lists ready assets; `DELETE /api/v1/wikis/{wikiId}/media/{assetId}` soft-deletes; `GET /api/v1/public/wikis/{slug}/media/{assetId}` delivers only active public/unlisted Wiki media with no-store headers. Search: `GET /api/v1/public/search`, `GET /api/v1/public/wikis/{slug}/search`, and authenticated `POST /api/v1/wikis/{wikiId}/search/reindex`. Search joins authoritative page and Wiki state on every query. See `docs/adr/0008-media-and-search.md`.

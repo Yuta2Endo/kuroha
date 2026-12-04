@@ -1,5 +1,6 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { ApiEnv } from '@kuroha/contracts';
+import express from 'express';
 import helmet from 'helmet';
 
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
@@ -10,6 +11,7 @@ export function configureApp(app: INestApplication, env: ApiEnv): void {
   app.setGlobalPrefix('api/v1');
 
   app.use(requestIdMiddleware);
+  app.use('/api/v1/media/uploads', express.raw({ type: 'application/octet-stream', limit: '6mb' }));
   app.use(helmet());
   app.use('/api/v1/users', noStoreMiddleware);
   app.useGlobalFilters(new AllExceptionsFilter());
@@ -17,7 +19,7 @@ export function configureApp(app: INestApplication, env: ApiEnv): void {
   app.enableCors({
     origin: env.WEB_ORIGIN,
     credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-ID'],
     exposedHeaders: ['X-Request-ID'],
     maxAge: 600,

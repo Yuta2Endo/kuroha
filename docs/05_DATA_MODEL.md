@@ -87,3 +87,7 @@ content until an explicit publish. Composite foreign keys enforce that revisions
 taxonomy links, and page pointers stay inside one Wiki. A database trigger rejects
 updates to `page_revisions`; deletes remain available for retention and cascade
 handling. See `docs/adr/0007-content-model-and-safe-rendering.md`.
+
+## 6. Stage 07 implementation note
+
+Migration `apps/api/db/migrations/007_media_search.sql` implements the Stage 07 subset: `media_assets` stores scoped upload state, hashes, normalized image dimensions, storage keys, and scan/processing status; `search_documents` is a derived PostgreSQL full-text projection with a generated `simple` `tsvector`. Search rows are never authoritative: every public query re-joins `pages` and `wikis`. Media delivery does the same. See `docs/adr/0008-media-and-search.md`.

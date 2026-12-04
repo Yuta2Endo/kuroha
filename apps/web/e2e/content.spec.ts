@@ -59,7 +59,7 @@ test.describe('content engine', () => {
 
     await page.goto(`/w/${slug}/pages/new`);
     await expect(page.getByRole('heading', { name: 'Create a page' })).toBeVisible();
-    await page.getByLabel('Title').fill('A first article');
+    await page.getByLabel('Title').fill(`A first article ${suffix}`);
     await page.getByLabel('Page slug').fill(pageSlug);
     await page.getByLabel('Short summary').fill('A short summary for the first article.');
     await page
@@ -76,7 +76,7 @@ test.describe('content engine', () => {
     await waitForPublicRevision(page, slug, pageSlug, 1);
 
     await page.goto(`/w/${slug}/wiki/${pageSlug}`);
-    await expect(page.getByRole('heading', { name: 'A first article' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: `A first article ${suffix}` })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Opening' })).toBeVisible();
     await expect(page.getByText('Controlled')).toBeVisible();
     await expect(page.getByRole('link', { name: 'source' })).toHaveAttribute(
@@ -84,6 +84,17 @@ test.describe('content engine', () => {
       'https://example.com',
     );
     await expect(page.locator('article').getByText('Content Tester')).toBeVisible();
+    await expectNoSeriousAxeViolations(page);
+
+    const searchTerm = encodeURIComponent(`first article ${suffix}`);
+    await page.goto(`/search?q=${searchTerm}`);
+    await expect(
+      page.getByRole('link', { name: `A first article ${suffix}` }).first(),
+    ).toBeVisible();
+    await page.goto(`/w/${slug}/search?q=${searchTerm}`);
+    await expect(
+      page.getByRole('link', { name: `A first article ${suffix}` }).first(),
+    ).toBeVisible();
     await expectNoSeriousAxeViolations(page);
 
     await page.goto(`/w/${slug}/pages/${pageId}/edit`);

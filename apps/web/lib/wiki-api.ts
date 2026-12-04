@@ -1,4 +1,5 @@
 import type {
+  MediaAsset,
   PageDetail,
   PageDiff,
   PageRevisionDetail,
@@ -7,6 +8,7 @@ import type {
   PublicPage,
   PublicPageSummary,
   PublicWiki,
+  SearchResponse,
   WikiCategory,
   WikiTag,
   WikiTheme,
@@ -14,7 +16,7 @@ import type {
   WikiThemeUpdate,
 } from '@kuroha/contracts';
 
-const API_BASE_URL = (
+export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/api/v1'
 ).replace(/\/$/, '');
 
@@ -308,6 +310,89 @@ export async function getPublicPage(
     );
   }
   return payload as PublicPage;
+}
+
+export async function searchPublicContent(query: string, limit = 10): Promise<SearchResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/public/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+    { cache: 'no-store' },
+  );
+  const payload = (await response.json().catch(() => null)) as
+    SearchResponse | { error?: { code?: string; message?: string } } | null;
+  if (!response.ok) {
+    const error = payload as { error?: { code?: string; message?: string } } | null;
+    throw new WikiApiError(
+      error?.error?.message ?? 'Search is unavailable.',
+      response.status,
+      error?.error?.code ?? 'REQUEST_FAILED',
+    );
+  }
+  return payload as SearchResponse;
+}
+
+export async function searchPublicWiki(
+  wikiSlug: string,
+  query: string,
+  limit = 10,
+): Promise<SearchResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/public/wikis/${encodeURIComponent(wikiSlug)}/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+    { cache: 'no-store' },
+  );
+  const payload = (await response.json().catch(() => null)) as
+    SearchResponse | { error?: { code?: string; message?: string } } | null;
+  if (!response.ok) {
+    const error = payload as { error?: { code?: string; message?: string } } | null;
+    throw new WikiApiError(
+      error?.error?.message ?? 'Search is unavailable.',
+      response.status,
+      error?.error?.code ?? 'REQUEST_FAILED',
+    );
+  }
+  return payload as SearchResponse;
+}
+
+export async function listMedia(wikiId: string): Promise<MediaAsset[]> {
+  return request<MediaAsset[]>(`/wikis/${encodeURIComponent(wikiId)}/media`);
+}
+
+export async function deleteMedia(wikiId: string, assetId: string): Promise<void> {
+  await request<void>(`/wikis/${encodeURIComponent(wikiId)}/media/${encodeURIComponent(assetId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function uploadMedia(wikiId: string, file: File): Promise<MediaAsset> {
+  const intent = await request<{ id: string; uploadPath: string; expiresAt: string }>(
+    `/wikis/${encodeURIComponent(wikiId)}/media/intents`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        filename: file.name,
+        contentType: file.type,
+        byteSize: file.size,
+      }),
+    },
+  );
+
+  const response = await fetch(`${API_BASE_URL}${intent.uploadPath}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const payload = (await response.json().catch(() => null)) as
+    MediaAsset | { error?: { code?: string; message?: string } } | null;
+  if (!response.ok) {
+    const error = payload as { error?: { code?: string; message?: string } } | null;
+    throw new WikiApiError(
+      error?.error?.message ?? 'The image could not be uploaded.',
+      response.status,
+      error?.error?.code ?? 'REQUEST_FAILED',
+    );
+  }
+  return payload as MediaAsset;
 }
 
 export type { WikiTheme };

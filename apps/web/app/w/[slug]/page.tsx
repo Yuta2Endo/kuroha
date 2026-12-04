@@ -1,4 +1,4 @@
-import { BookOpen, Compass, FileText, PenLine, Settings2 } from 'lucide-react';
+import { BookOpen, Compass, FileText, PenLine, Search, Settings2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -84,6 +84,13 @@ export default async function WikiHomePage({ params }: PageProps) {
               className="rounded-[var(--radius-control)] bg-[var(--wiki-accent-soft)] px-3 py-2 text-sm font-medium text-[var(--wiki-accent)]"
             >
               Overview
+            </Link>
+            <Link
+              href={`/w/${wiki.slug}/search`}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              <Search className="size-4" aria-hidden="true" />
+              Search
             </Link>
             <Link
               href={`/w/${wiki.slug}/pages/new`}

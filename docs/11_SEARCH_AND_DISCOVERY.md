@@ -45,3 +45,7 @@ Initial ranking can combine text relevance, recency, quality signals, and user-s
 - Rate limit expensive queries.
 - Cap wildcard/fuzzy expansion and query complexity.
 - Apply tenant and visibility filters before returning snippets.
+
+## 6. Stage 07 implementation note
+
+PostgreSQL FTS is implemented in `search_documents` with a generated `simple` `tsvector`. Page publish/update/restore/archive synchronize the projection; `POST /api/v1/wikis/{wikiId}/search/reindex` and `pnpm --filter @kuroha/api search:reindex` rebuild it. Every query re-joins authoritative `pages` and `wikis` rows, so drafts, private Wikis, and suspended Wikis cannot leak through stale index rows. Outbox/worker indexing, query logging, ranking signals, and autocomplete remain follow-ups. See `docs/adr/0008-media-and-search.md`.

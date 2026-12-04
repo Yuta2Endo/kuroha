@@ -8,6 +8,7 @@
     "start": "node dist/main.js",
     "db:migrate": "node scripts/migrate.mjs",
     "db:reset-test": "node scripts/reset-test-db.mjs",
+    "search:reindex": "node scripts/reindex-search.mjs",
     "test": "jest --runInBand",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -23,7 +24,8 @@
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "sanitize-html": "2.17.0"
+    "sanitize-html": "2.17.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@nestjs/testing": "11.2.12",
