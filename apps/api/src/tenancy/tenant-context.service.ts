@@ -1,0 +1,59 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+
+import { normalizeHostname, WikisService } from './wikis.service';
+import { WIKI_VISIBILITIES, type TenantContext, type WikiStatus } from './tenancy.types';
+
+@Injectable()
+export class TenantContextService {
+  constructor(@Inject(WikisService) private readonly wikis: WikisService) {}
+
+  async resolve(hostHeader: string | undefined): Promise<TenantContext> {
+    const hostname = normalizeHostname(hostHeader);
+
+    if (hostname === 'kuroha.org' || hostname === 'www.kuroha.org') {
+      return { kind: 'portal', hostname };
+    }
+
+    if (hostname.endsWith('.kuroha.org')) {
+      const slug = hostname.slice(0, -'.kuroha.org'.length);
+      if (!slug || slug.includes('.')) {
+        throw new NotFoundException({
+          code: 'TENANT_NOT_FOUND',
+          message: 'No active wiki is bound to this host.',
+        });
+      }
+      const wiki = await this.wikis.findActiveBySlug(slug);
+      if (!wiki) {
+        throw new NotFoundException({
+          code: 'TENANT_NOT_FOUND',
+          message: 'No active wiki is bound to this host.',
+        });
+      }
+      return { kind: 'wiki', hostname, wiki };
+    }
+
+    const wiki = await this.wikis.findActiveByCustomHostname(hostname);
+    if (!wiki) {
+      throw new NotFoundException({
+        code: 'TENANT_NOT_FOUND',
+        message: 'No active wiki is bound to this host.',
+      });
+    }
+    return { kind: 'wiki', hostname, wiki };
+  }
+
+  static isKnownStatus(status: string): status is WikiStatus {
+    return (
+      status === 'draft' ||
+      status === 'active' ||
+      status === 'suspended' ||
+      status === 'archived' ||
+      status === 'deletion_pending' ||
+      status === 'deleted'
+    );
+  }
+
+  static isKnownVisibility(value: string): boolean {
+    return (WIKI_VISIBILITIES as readonly string[]).includes(value);
+  }
+}

@@ -1,5 +1,11 @@
 # 06 — API Contract
 
+> **Implementation note (Stage 04):** Tenant and Wiki endpoints are implemented
+> under `/api/v1/wikis`, `/api/v1/wikis/{wikiId}/members`,
+> `/api/v1/wikis/{wikiId}/domains`, and `/api/v1/tenant/context`. All require a
+> Better Auth session; permissions are enforced server-side from the authenticated
+> user and Wiki membership. See `docs/reports/STAGE_04_REPORT.md`.
+
 ## 1. Conventions
 
 - Base path: `/api/v1`.

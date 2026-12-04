@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 03 identity and account security complete locally with Better Auth, Resend, and optional OIDC; awaiting owner review. Not deployed.
+**Status:** Stage 04 tenant and domain foundation complete locally; awaiting owner review. Not deployed.
 
 ## Current implementation status
 
@@ -14,17 +14,21 @@ fixtures: discovery, Wiki previews, categories, search, community, informational
 pages, route metadata, and complete loading/empty/unavailable states. Stage 03
 added Better Auth email/password identity, verified sessions, recovery, profiles,
 preferences, session management, a Resend delivery path with a development
-outbox, and an optional generic OIDC provider.
+outbox, and an optional generic OIDC provider. Stage 04 added the tenant
+foundation: Wiki lifecycle, host-derived tenant context, memberships and roles,
+custom-domain verification challenges, and append-only audit events.
 
-No stage implements tenant membership, Wiki roles, content editing, live search,
-media, moderation, custom domains, or production deployment.
+No stage implements content editing, live search, media, moderation, or
+production deployment. Stage 05 workspace, theming, and subdomain routing are
+not started.
 
 | Area | Current state |
 |---|---|
 | Web | Next.js 16 App Router portal with home, discovery, Wiki previews, categories, community, search, create, about, help, legal, and working account routes |
-| API | NestJS 11 service with health and session-aware `/users/me`; session validation delegates to Better Auth |
+| API | NestJS 11 service with health, session-aware `/users/me`, Wiki lifecycle, members, domains, audit, and tenant context |
 | Worker | Node.js process with a typed heartbeat and graceful shutdown |
 | Identity | Better Auth 1.7.29 on PostgreSQL 18: Argon2id credentials, signed opaque sessions, verification, recovery, rate limits, profiles, and session revocation |
+| Tenancy | Host-derived tenant context, Wiki lifecycle, membership and role matrix, custom-domain challenge verification, append-only audit |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
 | Design system | KUROHA NOIR dark/light tokens, Exo 2 + Inter, Lucide icons, accessible primitives |
@@ -33,7 +37,7 @@ media, moderation, custom domains, or production deployment.
 | CI | GitHub Actions workflow with a PostgreSQL service for format, lint, typecheck, unit tests, API tests, build, and E2E |
 | Deployment | None. No DNS, hosting, production database, or production change has been made |
 
-The Stage 03 gate is waiting for owner review. Stage 04 has not started.
+The Stage 04 gate is waiting for owner review. Stage 05 has not started.
 
 ## Product statement
 
@@ -46,6 +50,7 @@ KUROHA is a multi-tenant platform where people and communities create, publish, 
 | Web | Next.js 16.5.0, React 19.3.1, TypeScript 6.0.3, Tailwind CSS 4.3.5 |
 | API | NestJS 11.2.12, Express 5, Zod contracts, Helmet |
 | Database | PostgreSQL 18, `pg` 8.23.1, hand-written SQL migrations |
+| Tenancy | Shared schema with explicit `wiki_id`, composite membership/role FKs, host-derived context, and audit triggers |
 | Identity | Better Auth 1.7.29, `@node-rs/argon2` 2.2.2, Resend 6.41.0, optional generic OIDC |
 | Worker | Node.js 26, TypeScript, tsx |
 | Shared | pnpm 12.16.1 workspace, `@kuroha/ui`, `@kuroha/config`, `@kuroha/contracts` |
@@ -77,6 +82,7 @@ Architecture decisions are recorded in:
 - `docs/adr/0002-repository-shape.md` — pnpm workspace layout and dependency rules
 - `docs/adr/0003-identity-and-sessions.md` — superseded custom identity design retained for history
 - `docs/adr/0004-better-auth-and-resend.md` — Better Auth, Resend, and optional generic OIDC
+- `docs/adr/0005-tenant-model-and-host-resolution.md` — tenant boundary, roles, and host resolution
 
 ## Local development
 
@@ -114,9 +120,11 @@ pnpm --filter @kuroha/api db:migrate
 pnpm dev
 ```
 
-Migration `001_identity.sql` is the retired custom identity schema kept for
-history; `002_better_auth.sql` creates the active Better Auth tables. No
-production data exists, so no user migration was required.
+Migrations `001_identity.sql` and `002_better_auth.sql` cover the retired custom
+identity schema and the active Better Auth schema. `003_tenancy.sql` and
+`004_audit_fk_restrict.sql` add the tenant tables, role relationships, domains,
+and append-only audit events. No production data exists, so no user migration
+was required.
 
 Services:
 
@@ -163,12 +171,13 @@ Verified locally on 2026-12-04:
 - `pnpm lint` — clean.
 - `pnpm typecheck` — all 7 workspace projects pass.
 - `pnpm test` — 5 test files, 16 tests pass.
-- `pnpm test:api` — 1 API test suite, 3 tests pass.
+- `pnpm test:api` — 2 API test suites, 8 tests pass, including cross-tenant
+  negative cases and host-resolution fail-closed checks.
 - `pnpm build` — Next.js production build succeeds; API and worker compile.
 - `pnpm test:e2e` — 21 passed, 1 intentionally skipped (desktop run of the
   mobile-menu test). The auth flow covers registration, verification, login,
-  profile update, session listing, API session introspection, sign-out,
-  recovery, and password reset.
+  profile update, session listing, API session introspection, Wiki creation and
+  read-back, sign-out, recovery, and password reset.
 - Production smoke — `/`, `/discover`, and `/search?q=anime` return 200 without
   sample records when demo mode is disabled.
 
@@ -199,6 +208,17 @@ Stages 01–03 include:
 - Optional generic OIDC with discovery, PKCE, issuer/JWKS validation, and
   nonce/ID-token checks. It is disabled unless provider credentials are set and
   has not been tested against a live provider.
+- Tenant context derived from the normalized verified host on the server; a
+  caller-supplied Wiki ID is never proof of tenant scope.
+- Deny-by-default Wiki permissions, with non-members receiving 404 rather than
+  tenant existence or role details.
+- Draft, suspended, archived, unverified-domain, and unknown hosts fail closed;
+  custom hosts require a verified domain, active TLS state, and an active Wiki.
+- Composite membership and role foreign keys, owner protection, append-only
+  audit events, and a hashed TXT challenge for custom-domain verification.
+- No PostgreSQL row-level security yet. Isolation currently relies on
+  application authorization, explicit tenant keys, and database constraints;
+  RLS remains a defense-in-depth follow-up.
 - Demo content gated behind an explicit mode; production builds show empty and
   unavailable states instead of sample records.
 - Semantic landmarks, a skip link, visible focus styles, keyboard-operable
@@ -206,10 +226,11 @@ Stages 01–03 include:
 - Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on key portal and
   auth routes. This is a baseline, not a complete manual accessibility audit.
 
-Not implemented yet: tenant and Wiki authorization, MFA, passkeys, a live
-provider-tested OIDC deployment, a verified production Resend sender, account
-deletion/export, audit retention, production secret management, and backups.
-These are mandatory before any multi-tenant production surface.
+Not implemented yet: PostgreSQL RLS, MFA, passkeys, a live provider-tested OIDC
+deployment, a verified production Resend sender, automated TLS issuance,
+Wiki invitations, Wiki deletion/retention, account deletion/export, audit
+retention, production secret management, and backups. These are mandatory before
+any multi-tenant production surface.
 
 ## Approved decisions
 
@@ -224,6 +245,7 @@ These are mandatory before any multi-tenant production surface.
 - Wiki addressing: subdomains such as `anime.kuroha.org`; custom domains are supported by the domain architecture, subject to DNS verification.
 - Application shape: Next.js web + NestJS API + worker (Stage 01 owner decision)
 - Identity: Better Auth email/password with optional generic OIDC; Resend for verification and recovery (D-09 resolved in Stage 03; see ADR 0004)
+- Tenancy: shared PostgreSQL schema with explicit `wiki_id`, host-derived tenant context, and a fixed role matrix (Stage 04; see ADR 0005)
 
 ## Documentation map
 
@@ -261,7 +283,8 @@ This documentation describes the target product. It does **not** prove that any 
 - **Stage 01:** foundation, design system, and portal shell — complete locally.
 - **Stage 02:** portal experience — complete locally.
 - **Stage 03:** identity and account security with Better Auth, Resend, and optional OIDC — complete locally, awaiting owner review.
-- **Stage 04:** tenant and domain foundation — not started.
+- **Stage 04:** tenant and domain foundation — complete locally, awaiting owner review.
+- **Stage 05:** Wiki workspace, theming, and subdomain routing — not started.
 
 Do not implement the whole platform in one pass. Do not deploy, migrate
 production data, create DNS records, or spend money without explicit owner

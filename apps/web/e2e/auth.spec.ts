@@ -66,6 +66,18 @@ test.describe('identity flows', () => {
     const apiUser = (await apiResponse.json()) as { email: string };
     expect(apiUser.email).toBe(email);
 
+    const wikiResponse = await page.request.post('http://localhost:3001/api/v1/wikis', {
+      data: {
+        slug: `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        name: 'E2E Wiki',
+      },
+      headers: { Origin: 'http://localhost:3000' },
+    });
+    expect(wikiResponse.status()).toBe(201);
+    const wiki = (await wikiResponse.json()) as { id: string };
+    const ownWiki = await page.request.get(`http://localhost:3001/api/v1/wikis/${wiki.id}`);
+    expect(ownWiki.status()).toBe(200);
+
     await page.getByLabel('Display name').fill('E2E Updated');
     await page.getByRole('button', { name: 'Save profile' }).click();
     await expect(page.getByText('Profile and preferences saved.')).toBeVisible();
@@ -74,6 +86,8 @@ test.describe('identity flows', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
       'Knowledge Without Boundaries',
     );
+    const afterSignOut = await page.request.get(`http://localhost:3001/api/v1/wikis/${wiki.id}`);
+    expect(afterSignOut.status()).toBe(401);
     if (isMobile) {
       await page.getByRole('button', { name: 'Open menu' }).click();
     }

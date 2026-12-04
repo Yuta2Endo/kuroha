@@ -1,5 +1,11 @@
 # 04 — Multi-Tenancy, Isolation, and Domains
 
+> **Implementation note (Stage 04):** The active tenant model and host-resolution
+> rules are implemented in migration `003_tenancy.sql` and recorded in
+> `docs/adr/0005-tenant-model-and-host-resolution.md`. PostgreSQL row-level
+> security, TLS automation, invitations, deletion/retention, and the Wiki
+> workspace UI are not implemented yet.
+
 ## 1. Tenant model
 
 A Wiki is a tenant with:

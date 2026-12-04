@@ -1,5 +1,11 @@
 # 05 — Core Data Model
 
+> **Implementation note (Stage 04):** Better Auth owns the physical identity
+> tables. Wiki tenancy uses `wikis`, `wiki_domains`, `wiki_memberships`,
+> `wiki_role_assignments`, and append-only `audit_events` in
+> `apps/api/db/migrations/003_tenancy.sql`. The logical model below remains the
+> target for content, media, search, and community entities.
+
 This is a logical model, not a finalized Prisma schema. Exact fields, indexes, constraints, and deletion policies must be validated during implementation design.
 
 ## 1. Core entities
