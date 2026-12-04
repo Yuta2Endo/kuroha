@@ -35,10 +35,13 @@ describe('apiEnvSchema', () => {
       MEDIA_STORAGE_DIR: 'var/media',
       REQUIRE_PLATFORM_MFA: false,
       REQUIRE_WIKI_OWNER_MFA: false,
+      REQUIRE_PLATFORM_STEP_UP: false,
+      REQUIRE_WIKI_STEP_UP: false,
+      STEP_UP_TTL_SECONDS: 600,
     });
   });
 
-  it('requires both MFA flags in production', () => {
+  it('requires MFA and step-up flags in production', () => {
     const production = {
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://localhost/kuroha',
@@ -54,8 +57,15 @@ describe('apiEnvSchema', () => {
         ...production,
         REQUIRE_PLATFORM_MFA: 'true',
         REQUIRE_WIKI_OWNER_MFA: 'true',
+        REQUIRE_PLATFORM_STEP_UP: 'true',
+        REQUIRE_WIKI_STEP_UP: 'true',
       }),
-    ).toMatchObject({ REQUIRE_PLATFORM_MFA: true, REQUIRE_WIKI_OWNER_MFA: true });
+    ).toMatchObject({
+      REQUIRE_PLATFORM_MFA: true,
+      REQUIRE_WIKI_OWNER_MFA: true,
+      REQUIRE_PLATFORM_STEP_UP: true,
+      REQUIRE_WIKI_STEP_UP: true,
+    });
   });
 
   it('coerces PORT from a string', () => {

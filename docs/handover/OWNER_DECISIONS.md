@@ -76,7 +76,8 @@ launch readiness. Record the choice, date, and owner in the table at the end.
 - Decision: whether passkeys are required for privileged accounts and whether a
   separate step-up challenge is needed before launch.
 - Status: passkeys are implemented locally for registration and passwordless
-  sign-in. A standalone step-up challenge is not implemented.
+  sign-in. A password step-up challenge gates privileged mutations; it does not
+  yet accept a TOTP or passkey assertion.
 - Impact: phishing resistance for privileged accounts.
 
 ## D12. RLS rollout
@@ -100,5 +101,5 @@ launch readiness. Record the choice, date, and owner in the table at the end.
 | D8 | Alerting/on-call | pending | | | |
 | D9 | Retention | pending | | | |
 | D10 | Security/a11y review | pending | | | |
-| D11 | Passkeys/step-up | pending | | | |
+| D11 | Passkeys and step-up | pending | | | |
 | D12 | RLS rollout | pending | | | |

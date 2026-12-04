@@ -37,6 +37,15 @@ export const apiEnvSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    REQUIRE_PLATFORM_STEP_UP: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    REQUIRE_WIKI_STEP_UP: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    STEP_UP_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV === 'production' && !env.METRICS_TOKEN) {
@@ -58,6 +67,20 @@ export const apiEnvSchema = z
         code: 'custom',
         path: ['REQUIRE_WIKI_OWNER_MFA'],
         message: 'REQUIRE_WIKI_OWNER_MFA must be true in production.',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.REQUIRE_PLATFORM_STEP_UP) {
+      context.addIssue({
+        code: 'custom',
+        path: ['REQUIRE_PLATFORM_STEP_UP'],
+        message: 'REQUIRE_PLATFORM_STEP_UP must be true in production.',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.REQUIRE_WIKI_STEP_UP) {
+      context.addIssue({
+        code: 'custom',
+        path: ['REQUIRE_WIKI_STEP_UP'],
+        message: 'REQUIRE_WIKI_STEP_UP must be true in production.',
       });
     }
   });

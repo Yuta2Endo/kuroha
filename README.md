@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, passkey registration and sign-in, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. Multi-target container images and a local staging compose topology are included; no real environment is deployed. RLS is designed but not enabled. Public launch is not approved. Not deployed.
+**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, passkey registration and sign-in, a password step-up challenge for privileged mutations, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. Multi-target container images and a local staging compose topology are included; no real environment is deployed. RLS is designed but not enabled. Public launch is not approved. Not deployed.
 
 ## Current implementation status
 
@@ -42,13 +42,14 @@ production CSP with a derived API origin, performance indexes, an internal
 security review, and updated beta-readiness documentation. The first
 production-blocker closure round added TOTP two-factor authentication, passkey
 registration and sign-in, server-side MFA enforcement for platform staff and
-privileged Wiki actions, a nonce-based
+privileged Wiki actions, a password step-up challenge for privileged mutations,
+a nonce-based
 production CSP, feedback retention tooling, Prometheus alert rules, audit-chain
 CI verification, and an RLS design. A multi-target Dockerfile and a local
 staging compose topology now build the same web, API, and worker artefacts
 without deploying them.
 
-Email notifications, passkeys, staging/production deployment, and managed backups
+Email notifications, staging/production deployment, and managed backups
 with approved RPO/RTO are not implemented. The beta gate records production
 blockers; public launch is not approved.
 
@@ -75,7 +76,7 @@ blockers; public launch is not approved.
 | Operations | Reproducible load tests, capacity report, incident runbooks, feedback retention pruning, and release-readiness checklist |
 | Beta feedback | Authenticated `/feedback` intake with categories and page paths, rate limiting, and a permissioned platform triage queue with audited status changes |
 | Request security | Origin allowlist for unsafe API methods, `SameSite=Lax` session cookies, Helmet headers, and an enforcing nonce-based production CSP |
-| Two-factor authentication | TOTP enrolment with backup codes, passkey registration and sign-in, and server-side MFA enforcement for platform staff and privileged Wiki actions |
+| Authentication hardening | TOTP enrolment with backup codes, passkey registration and sign-in, server-side MFA enforcement, and a password step-up challenge for privileged mutations |
 | Beta program | Named-cohort plan, triage priorities, disclosed limitations, and public-launch exit criteria |
 | Email | Resend when `RESEND_API_KEY` is configured; a local development outbox otherwise |
 | OIDC | Optional generic OIDC provider, enabled only when issuer and client credentials are present |
@@ -413,6 +414,10 @@ Stages 01-11 include:
 - Passkeys can be registered and removed from the account page and used for
   passwordless sign-in. WebAuthn RP ID and origin default to the public app URL
   and can be set with `PASSKEY_RP_ID` / `PASSKEY_ORIGIN`.
+- `REQUIRE_PLATFORM_STEP_UP` / `REQUIRE_WIKI_STEP_UP` require a recent password
+  confirmation for privileged mutations; otherwise the API returns 403
+  `STEP_UP_REQUIRED`. Grants are session-scoped and expire after
+  `STEP_UP_TTL_SECONDS` (default 600).
 - The production CSP uses a per-request nonce and `strict-dynamic`, derives
   `connect-src` from the configured API origin, and forbids `unsafe-eval`.
 - Resolved and dismissed beta feedback can be pruned after the configured
@@ -429,8 +434,8 @@ Stages 01-11 include:
 - Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on key portal and
   auth routes. This is a baseline, not a complete manual accessibility audit.
 
-Not implemented yet: PostgreSQL RLS (design only), a separate
-step-up challenge, a live provider-tested OIDC deployment, a verified production
+Not implemented yet: PostgreSQL RLS (design only), a live
+provider-tested OIDC deployment, a verified production
 Resend sender, automated TLS issuance, Wiki invitations, Wiki deletion/retention,
 object storage/CDN media delivery, production antivirus, outbox/worker search
 indexing, email or push community notifications, moderation appeals/SLAs/bulk
@@ -462,7 +467,7 @@ These are mandatory before any multi-tenant production surface.
 - Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
 - Enterprise operations: structured logs and metrics, readiness, backup/restore drills, load tests, incident runbooks, and release readiness (Stage 10; see ADR 0011)
 - Beta operations: Wiki creation form, feedback intake and triage, origin-checked unsafe requests, enforcing nonce CSP, performance indexes, and security review (Stage 11; see ADR 0012)
-- Production hardening: TOTP MFA enforcement, passkeys, feedback retention, alert rules, audit-chain verification, RLS design, and external blocker register (Stage 11 follow-up; see ADR 0013)
+- Production hardening: TOTP MFA enforcement, passkeys, password step-up, feedback retention, alert rules, audit-chain verification, RLS design, and external blocker register (Stage 11 follow-up; see ADR 0013)
 
 ## Documentation map
 
@@ -490,6 +495,7 @@ These are mandatory before any multi-tenant production surface.
 | `docs/reports/STAGE_11_BLOCKER_CLOSURE.md` | First production-blocker closure round and remaining gaps |
 | `docs/reports/STAGE_11_DEPLOYMENT_SMOKE.md` | Container image build and local staging smoke evidence |
 | `docs/reports/STAGE_11_PASSKEYS.md` | Passkey implementation and verification evidence |
+| `docs/reports/STAGE_11_STEP_UP.md` | Password step-up challenge and verification evidence |
 | `docs/handover/README.md` | Production handover package index for an external team |
 | `docs/handover/ARCHITECTURE.md` | Runtime topology, request flows, and failure modes |
 | `docs/handover/ENVIRONMENTS.md` | Proposed staging/production topology, DNS, TLS, and network rules |

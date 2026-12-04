@@ -10,6 +10,7 @@ import { FeedbackModule } from './feedback/feedback.module';
 import { MediaModule } from './media/media.module';
 import { PlatformModule } from './platform/platform.module';
 import { SearchModule } from './search/search.module';
+import { StepUpModule } from './step-up/step-up.module';
 import { HealthController } from './health/health.controller';
 import { MetricsController } from './observability/metrics.controller';
 import { TenancyModule } from './tenancy/tenancy.module';
@@ -27,6 +28,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     FeaturesModule,
     PlatformModule,
     FeedbackModule,
+    StepUpModule,
   ],
   controllers: [HealthController, MetricsController],
 })

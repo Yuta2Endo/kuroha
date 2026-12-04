@@ -7,6 +7,7 @@ import { FeaturesModule } from '../features/features.module';
 import { FeedbackModule } from '../feedback/feedback.module';
 import { PlatformFeedbackController } from '../feedback/feedback.controller';
 import { TenancyModule } from '../tenancy/tenancy.module';
+import { StepUpModule } from '../step-up/step-up.module';
 import { PlatformAccessService } from './platform-access.service';
 import { PlatformAuditService } from './platform-audit.service';
 import {
@@ -32,6 +33,7 @@ import { SupportAccessService } from './support-access.service';
     FeaturesModule,
     CommunityModule,
     FeedbackModule,
+    StepUpModule,
   ],
   controllers: [
     PlatformSessionController,

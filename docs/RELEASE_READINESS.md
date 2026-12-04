@@ -36,7 +36,8 @@ before a production release. A checked local item is not a production guarantee.
       server-side for platform staff and privileged Wiki actions.
 - [x] Passkeys can be registered, removed, and used for passwordless sign-in;
       the WebAuthn RP ID and origin are configurable.
-- [ ] A separate step-up challenge for individual sensitive actions.
+- [x] A separate step-up challenge re-confirms the account password before
+      privileged platform and Wiki mutations.
 - [ ] PostgreSQL row-level security as defense in depth (design only, see
       `docs/security/RLS_DESIGN.md`).
 - [ ] Production secret manager and rotation procedure.
@@ -92,7 +93,8 @@ before a production release. A checked local item is not a production guarantee.
 5. Staging deployment, paging, and on-call ownership.
 6. Independent security review and manual accessibility audit.
 7. Owner-approved feedback retention schedule and a deployed prune job.
-8. Step-up challenge, production secret manager, and CSP report collection.
+8. Production secret manager and CSP report collection. A password step-up
+   challenge is implemented locally.
 
 Infrastructure and third-party blockers are tracked with acceptance evidence in
 `docs/operations/EXTERNAL_BLOCKERS.md`.

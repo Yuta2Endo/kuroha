@@ -10,9 +10,26 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
 import type { AuthContext } from '../auth/auth.types';
+import type { ApiEnv } from '@kuroha/contracts';
+
+import { API_ENV } from '../config/config.module';
+import { StepUpService } from '../step-up/step-up.service';
 import { WIKI_PERMISSION_KEY } from './require-wiki-permission.decorator';
 import type { WikiAccess, WikiPermission } from './tenancy.types';
 import { WikiAccessService } from './wiki-access.service';
+
+const STEP_UP_PERMISSIONS = new Set<WikiPermission>([
+  'wiki:update',
+  'wiki:manage_members',
+  'wiki:manage_domains',
+  'wiki:manage_lifecycle',
+  'page:review',
+  'page:publish',
+  'media:manage',
+  'search:reindex',
+  'community:moderate',
+  'community:settings',
+]);
 
 type WikiGuardRequest = Request & {
   auth?: AuthContext;
@@ -25,6 +42,8 @@ export class WikiPermissionGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(WikiAccessService) private readonly access: WikiAccessService,
+    @Inject(StepUpService) private readonly stepUp: StepUpService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,6 +74,22 @@ export class WikiPermissionGuard implements CanActivate {
     }
 
     request.wikiAccess = await this.access.assertPermission(wikiId, auth.user.id, permission);
+    await this.enforceStepUp(request, auth, permission);
     return true;
+  }
+
+  private async enforceStepUp(
+    request: WikiGuardRequest,
+    auth: AuthContext,
+    permission: WikiPermission,
+  ): Promise<void> {
+    const method = request.method.toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+      return;
+    }
+    if (!this.env.REQUIRE_WIKI_STEP_UP || !STEP_UP_PERMISSIONS.has(permission)) {
+      return;
+    }
+    await this.stepUp.requireGrant(auth.user.id, auth.sessionId);
   }
 }

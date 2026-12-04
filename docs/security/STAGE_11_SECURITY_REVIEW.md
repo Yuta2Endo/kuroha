@@ -66,7 +66,8 @@ Fix in `apps/web/middleware.ts` and `apps/web/next.config.ts`:
   `upgrade-insecure-requests` in production.
 
 Residual: inline **styles** remain allowed, and enforced CSP has not been
-validated in a staging browser. CSP violation reports are not collected yet.
+validated in a staging browser. CSP violation reports are collected at
+`/api/csp-report` and written to the JSON log.
 
 ### F3. Feedback could be submitted without a limit - fixed
 
@@ -117,7 +118,8 @@ server-side:
 - production configuration refuses to start unless both flags are `true`.
 
 Covered by `apps/api/test/mfa.e2e-spec.ts`. Passkeys are implemented as a second
-authentication method; a separate step-up challenge remains a follow-up.
+authentication method, and a password step-up challenge now gates privileged
+mutations (see F12).
 
 ### F11. Passkeys were unavailable - implemented
 
@@ -133,6 +135,22 @@ Verified in `apps/web/e2e/passkey.spec.ts` with a Chromium CDP virtual
 authenticator: registration, listing, sign-out, and passwordless sign-in.
 Residual: no attestation policy, no passkey-only account recovery policy, and no
 hardware-authenticator test.
+
+### F12. Privileged mutations trusted a long-lived session - fixed locally
+
+Platform and Wiki mutations now require a recent password confirmation when
+`REQUIRE_PLATFORM_STEP_UP` or `REQUIRE_WIKI_STEP_UP` is enabled. The grant is
+stored in `step_up_grants`, scoped to one session, expires after
+`STEP_UP_TTL_SECONDS` (default 600 seconds), and is recorded as `auth.step_up` in
+the audit trail.
+
+Confirmation verifies the account password against the argon2id hash with the
+same parameters as sign-in, rate limits attempts to 10 per 15 minutes, and never
+logs the password. Covered by `apps/api/test/step-up.e2e-spec.ts`.
+
+Residual: this is password re-authentication, not a fresh TOTP or passkey
+assertion; grants cannot be revoked from the UI; the TTL is a local default, not
+an approved policy.
 
 ### F9. Feedback had no retention path - implemented, schedule pending
 
@@ -173,7 +191,7 @@ stays open.
 
 | Risk | Status | Required before production |
 |---|---|---|
-| No MFA for platform staff and Wiki owners | fixed locally | TOTP and passkeys implemented; a separate step-up challenge remains |
+| No MFA for platform staff and Wiki owners | fixed locally | TOTP, passkeys, and a password step-up challenge implemented; production must enable both step-up flags |
 | No PostgreSQL row-level security | open | Execute the staged RLS plan in `docs/security/RLS_DESIGN.md` |
 | No media antivirus or object storage | open | Scan uploads; move media to versioned object storage |
 | CSP inline styles; enforcement unverified in staging | accepted for beta | Verify nonce CSP in a staging browser and collect reports |

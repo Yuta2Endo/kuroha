@@ -50,6 +50,19 @@ Passkeys complement TOTP; they do not replace the server-side MFA enforcement
 for platform and Wiki administration. A passkey-only account still needs a
 step-up design before it can be treated as equivalent to a fresh TOTP check.
 
+## Password step-up for privileged mutations
+
+A session can last 30 days, so a recent password confirmation is required before
+privileged writes when `REQUIRE_PLATFORM_STEP_UP` or `REQUIRE_WIKI_STEP_UP` is
+enabled. `POST /api/v1/auth/step-up` verifies the argon2id password hash and
+writes a grant to `step_up_grants`, unique per session and expiring after
+`STEP_UP_TTL_SECONDS` (default 600). The guards reject unsafe requests with 403
+`STEP_UP_REQUIRED` until a grant exists. Confirmations are rate limited and
+audited as `auth.step_up`; the password is never logged.
+
+This is re-authentication, not a fresh second factor. A future version should
+also accept a TOTP or passkey assertion.
+
 ### Nonce-based Content Security Policy
 
 CSP moves from static headers in `next.config.ts` to `middleware.ts`, which
@@ -92,7 +105,8 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Consequences
 
-- Privileged actions fail closed in production without MFA.
+- Privileged actions fail closed in production without MFA and a recent
+  password step-up.
 - CSP enforcement is real in production builds and testable in development
   without breaking the dev overlay.
 - Feedback no longer grows without bound once the prune job is scheduled.
@@ -102,8 +116,9 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Add a step-up challenge for sensitive platform actions.
-- Add CSP report collection and a staging verification checklist.
+- Extend step-up to accept a TOTP or passkey assertion instead of only a
+  password.
+- Verify CSP enforcement in a staging browser and review collected reports.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.
 - Close the external blockers with owner-approved infrastructure.

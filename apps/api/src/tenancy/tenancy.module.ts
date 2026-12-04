@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { DatabaseModule } from '../database/database.module';
+import { StepUpModule } from '../step-up/step-up.module';
 import { AuditService } from './audit.service';
 import { TenantContextController } from './tenant-context.controller';
 import { TenantContextService } from './tenant-context.service';
@@ -21,7 +22,7 @@ import { WikisController } from './wikis.controller';
 import { WikisService } from './wikis.service';
 
 @Module({
-  imports: [AuthModule, DatabaseModule],
+  imports: [AuthModule, DatabaseModule, StepUpModule],
   controllers: [
     TenantContextController,
     WikisController,

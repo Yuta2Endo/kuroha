@@ -30,7 +30,23 @@ function apiOrigin(): string {
   }
 }
 
+function appOrigin(): string {
+  const value = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+  try {
+    return new URL(value).origin;
+  } catch {
+    return 'http://localhost:3000';
+  }
+}
+
 function buildContentSecurityPolicy(nonce: string): string {
+  // The browser authenticates against the canonical app origin even when the
+  // page is rendered on a Wiki subdomain, so connect-src must name it.
+  const connectSources = ["'self'", appOrigin(), apiOrigin()];
+  if (!isProduction) {
+    connectSources.push('ws:', 'wss:');
+  }
+
   return [
     "default-src 'self'",
     // A per-request nonce lets Next.js bootstrap scripts run without
@@ -40,7 +56,7 @@ function buildContentSecurityPolicy(nonce: string): string {
     "img-src 'self' data: blob:",
     "media-src 'self' blob:",
     "font-src 'self' data:",
-    `connect-src 'self' ${apiOrigin()}${isProduction ? '' : ' ws: wss:'}`,
+    `connect-src ${[...new Set(connectSources)].join(' ')}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",

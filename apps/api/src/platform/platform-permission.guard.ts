@@ -9,8 +9,11 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
 import type { PlatformPermission } from '@kuroha/contracts';
+import type { ApiEnv } from '@kuroha/contracts';
 
+import { API_ENV } from '../config/config.module';
 import type { AuthContext } from '../auth/auth.types';
+import { StepUpService } from '../step-up/step-up.service';
 import { PlatformAccessService } from './platform-access.service';
 import type { PlatformRequest } from './platform.types';
 import { PLATFORM_PERMISSION_KEY } from './require-platform-permission.decorator';
@@ -25,6 +28,8 @@ export class PlatformPermissionGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(PlatformAccessService) private readonly access: PlatformAccessService,
+    @Inject(StepUpService) private readonly stepUp: StepUpService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -43,6 +48,7 @@ export class PlatformPermissionGuard implements CanActivate {
         });
       }
       request.platformAccess = await this.access.assertStaffAccess(auth.user.id);
+      await this.enforceStepUp(request, auth);
       return true;
     }
 
@@ -56,6 +62,18 @@ export class PlatformPermissionGuard implements CanActivate {
     }
 
     request.platformAccess = await this.access.assertPermission(auth.user.id, permission);
+    await this.enforceStepUp(request, auth);
     return true;
+  }
+
+  private async enforceStepUp(request: PlatformGuardRequest, auth: AuthContext): Promise<void> {
+    const method = request.method.toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+      return;
+    }
+    if (!this.env.REQUIRE_PLATFORM_STEP_UP) {
+      return;
+    }
+    await this.stepUp.requireGrant(auth.user.id, auth.sessionId);
   }
 }
