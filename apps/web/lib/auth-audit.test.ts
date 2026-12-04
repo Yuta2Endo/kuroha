@@ -93,6 +93,62 @@ describe('resolveAuthAudit', () => {
     ).toBe('auth.passkey_removed');
   });
 
+  it('records successful password and passkey sign-ins without session tokens', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/sign-in/email',
+        userId: null,
+        returned: {
+          token: 'session-token',
+          user: { id: USER_ID, email: 'person@example.test' },
+        },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.signed_in',
+      metadata: { method: 'password' },
+    });
+
+    expect(
+      resolveAuthAudit({
+        path: '/passkey/verify-authentication',
+        userId: null,
+        returned: {
+          session: { token: 'session-token' },
+          user: { id: USER_ID, email: 'person@example.test' },
+        },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.signed_in',
+      metadata: { method: 'passkey' },
+    });
+  });
+
+  it('skips a sign-in that still needs a second factor', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/sign-in/email',
+        userId: null,
+        returned: { twoFactorRedirect: true, twoFactorMethods: ['totp'] },
+      }),
+    ).toBeNull();
+  });
+
+  it('records a password change for the authenticated user', () => {
+    expect(
+      resolveAuthAudit({
+        path: '/change-password',
+        userId: USER_ID,
+        returned: { status: true, user: { id: USER_ID } },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.password_changed',
+      metadata: { method: 'password' },
+    });
+  });
+
   it('skips failed, anonymous, and unmapped requests', () => {
     expect(
       resolveAuthAudit({
@@ -112,9 +168,17 @@ describe('resolveAuthAudit', () => {
 
     expect(
       resolveAuthAudit({
-        path: '/sign-in/email',
+        path: '/update-user',
         userId: USER_ID,
-        returned: { user: { id: USER_ID } },
+        returned: { status: true },
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveAuthAudit({
+        path: '/sign-in/email',
+        userId: null,
+        returned: new Error('invalid credentials'),
       }),
     ).toBeNull();
   });

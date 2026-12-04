@@ -41,5 +41,6 @@ test.describe('passkeys', () => {
     await page.goto('/login');
     await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
     await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
+    await expect(page.getByText('Signed in (passkey)')).toBeVisible();
   });
 });

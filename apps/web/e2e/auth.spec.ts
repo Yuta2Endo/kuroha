@@ -20,6 +20,7 @@ test.describe('identity flows', () => {
     await registerAndVerify(page, email, 'E2E Tester');
     await signIn(page, email, PASSWORD);
 
+    await expect(page.getByText('Signed in (password)')).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByText('Current', { exact: true })).toBeVisible();
 

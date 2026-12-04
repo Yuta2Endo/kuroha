@@ -4,6 +4,9 @@
 - Status: implemented locally; not deployed
 - Scope: Better Auth MFA, backup-code, and passkey changes
 
+> Update 2026-12-05: the same hook now also records successful password/passkey
+> sign-ins and password changes. See `docs/reports/STAGE_11_SIGN_IN_AUDIT.md`.
+
 ## Why
 
 MFA enable/disable, backup-code regeneration, and passkey add/remove were handled
@@ -18,12 +21,19 @@ maps successful, authenticated requests to audit actions:
 
 | Better Auth path | Audit action |
 |---|---|
+| `/sign-in/email` | `auth.signed_in` |
+| `/passkey/verify-authentication` | `auth.signed_in` |
+| `/change-password` | `auth.password_changed` |
 | `/two-factor/enable` | `auth.mfa_enrolment_started` |
 | `/two-factor/verify-totp` | `auth.mfa_enabled` |
 | `/two-factor/disable` | `auth.mfa_disabled` |
 | `/two-factor/generate-backup-codes` | `auth.backup_codes_regenerated` |
 | `/passkey/verify-registration` | `auth.passkey_added` |
 | `/passkey/delete-passkey` | `auth.passkey_removed` |
+
+Password sign-in and passkey sign-in are recorded only when Better Auth returns a
+signed-in user. A password sign-in that still requires a second factor has no
+session yet and is not recorded as a completed sign-in.
 
 `auth.mfa_enabled` is written only when TOTP verification succeeds and the
 session previously reported two-factor as disabled. Enrolment start and
@@ -32,12 +42,14 @@ the user confirms a code.
 
 Metadata is deliberately limited:
 
+- Sign-ins: `{"method":"password"}` or `{"method":"passkey"}`
+- Password change: `{"method":"password"}`
 - MFA: `{"method":"totp"}`
 - Backup codes: `{"method":"totp","count":10}`; codes themselves are never stored
 - Passkeys: `{"method":"passkey"}`
 
-Passwords, TOTP secrets, backup codes, and credential material are never included
-in the audit row or logs.
+Passwords, session tokens, TOTP secrets, backup codes, and credential material are
+never included in the audit row or logs.
 
 ## How the write works
 

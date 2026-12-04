@@ -227,7 +227,7 @@ See `docs/reports/STAGE_11_STEP_UP.md` and
 `GET /api/v1/auth/security-events` returns the current account's authentication
 history as `{events:[{id,action,metadataRedacted,createdAt}]}`, newest first. It
 requires a session, reads only rows where `actor_user_id` is the caller, and
-includes only `auth.*` actions (factor changes and step-up events). The default
-limit is 25 and the service never returns more than 100; the endpoint does not
-expose other users' events or Wiki activity. See
+includes only `auth.*` actions (sign-ins, password changes, factor changes, and
+step-up events). The default limit is 25 and the service never returns more than
+100; the endpoint does not expose other users' events or Wiki activity. See
 `docs/reports/STAGE_11_SECURITY_HISTORY.md`.

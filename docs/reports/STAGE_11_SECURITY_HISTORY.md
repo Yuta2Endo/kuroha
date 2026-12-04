@@ -45,6 +45,8 @@ The account page now renders a `Security activity` card. It loads the endpoint o
 mount, shows a refresh action, maps known actions to readable labels, and appends
 the method when present:
 
+- Signed in
+- Password changed
 - Two-factor enrolment started
 - Two-factor authentication enabled / disabled
 - Backup codes regenerated
@@ -75,10 +77,13 @@ was required.
 `apps/web/e2e/auth.spec.ts` extends the MFA-enrolment audit test. After confirming
 the audit row through the actor-scoped RLS context, it opens `/account` and
 asserts the `Security activity` card shows `Two-factor enrolment started`. The
-test runs on desktop and mobile Chromium.
+identity flow test also asserts that a password sign-in appears as
+`Signed in (password)`, and `apps/web/e2e/passkey.spec.ts` asserts
+`Signed in (passkey)` after a virtual-authenticator sign-in. These tests run on
+desktop and mobile Chromium.
 
-Unit tests are unchanged; the existing 9 auth-audit tests still cover event
-mapping and the best-effort writer.
+`apps/web/lib/auth-audit.test.ts` has 12 tests covering event mapping and the
+best-effort writer.
 
 ## Gates
 
@@ -103,8 +108,8 @@ mapping and the best-effort writer.
 - Events are read-only in the UI. The card does not verify the hash chain; that
   remains the `audit:verify` script and platform tooling.
 - No independent security review has validated the scoping or presentation.
-- The E2E test covers the MFA-enrolment event only; other event types rely on API
-  and unit coverage.
+- The E2E tests cover password and passkey sign-ins plus MFA enrolment; other
+  event types rely on API and unit coverage.
 
 ## Reproduce
 
@@ -124,6 +129,7 @@ pnpm exec playwright test apps/web/e2e/auth.spec.ts -g "audits the start of MFA 
 - `apps/web/components/auth/security-history.tsx`
 - `apps/web/components/auth/account-panel.tsx`
 - `apps/web/e2e/auth.spec.ts`
+- `apps/web/e2e/passkey.spec.ts`
 - `docs/06_API_CONTRACT.md`
 - `docs/RELEASE_READINESS.md`
 - `docs/reports/STAGE_11_AUTH_AUDIT.md`

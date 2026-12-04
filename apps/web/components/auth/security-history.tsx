@@ -10,6 +10,8 @@ import { listSecurityEvents } from '@/lib/security-api';
 import { WikiApiError } from '@/lib/wiki-api';
 
 const ACTION_LABELS: Record<string, string> = {
+  'auth.signed_in': 'Signed in',
+  'auth.password_changed': 'Password changed',
   'auth.mfa_enrolment_started': 'Two-factor enrolment started',
   'auth.mfa_enabled': 'Two-factor authentication enabled',
   'auth.mfa_disabled': 'Two-factor authentication disabled',

@@ -1,6 +1,8 @@
 import type { Pool } from 'pg';
 
 export type AuthAuditAction =
+  | 'auth.signed_in'
+  | 'auth.password_changed'
   | 'auth.mfa_enrolment_started'
   | 'auth.mfa_enabled'
   | 'auth.mfa_disabled'
@@ -22,6 +24,9 @@ export type AuthAuditInput = {
 };
 
 const DIRECT_ACTIONS: Record<string, AuthAuditAction> = {
+  '/sign-in/email': 'auth.signed_in',
+  '/passkey/verify-authentication': 'auth.signed_in',
+  '/change-password': 'auth.password_changed',
   '/two-factor/enable': 'auth.mfa_enrolment_started',
   '/two-factor/disable': 'auth.mfa_disabled',
   '/two-factor/generate-backup-codes': 'auth.backup_codes_regenerated',
@@ -41,6 +46,18 @@ function succeeded(returned: unknown): boolean {
   return returned !== undefined && returned !== null && !(returned instanceof Error);
 }
 
+function responseUserId(
+  path: string | undefined,
+  returned: Record<string, unknown> | null,
+): string | null {
+  if (path !== '/sign-in/email' && path !== '/passkey/verify-authentication') {
+    return null;
+  }
+
+  const id = asRecord(returned?.user)?.id;
+  return typeof id === 'string' && id.length > 0 ? id : null;
+}
+
 /**
  * Maps a completed Better Auth request to a local audit entry.
  *
@@ -48,17 +65,22 @@ function succeeded(returned: unknown): boolean {
  * pure so path gating and metadata can be tested without a database.
  */
 export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
-  if (!input.path || !input.userId || !succeeded(input.returned)) {
+  if (!input.path || !succeeded(input.returned)) {
     return null;
   }
 
   const returned = asRecord(input.returned);
+  const userId = input.userId ?? responseUserId(input.path, returned);
+
+  if (!userId) {
+    return null;
+  }
 
   if (input.path === '/two-factor/verify-totp') {
     const enabled = asRecord(returned?.user)?.twoFactorEnabled === true;
     if (enabled && input.previousTwoFactorEnabled === false) {
       return {
-        userId: input.userId,
+        userId,
         action: 'auth.mfa_enabled',
         metadata: { method: 'totp' },
       };
@@ -71,9 +93,33 @@ export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
     return null;
   }
 
+  if (input.path === '/sign-in/email') {
+    return {
+      userId,
+      action,
+      metadata: { method: 'password' },
+    };
+  }
+
+  if (input.path === '/passkey/verify-authentication') {
+    return {
+      userId,
+      action,
+      metadata: { method: 'passkey' },
+    };
+  }
+
+  if (input.path === '/change-password') {
+    return {
+      userId,
+      action,
+      metadata: { method: 'password' },
+    };
+  }
+
   if (input.path === '/two-factor/enable') {
     return {
-      userId: input.userId,
+      userId,
       action,
       metadata: { method: safeMethod(returned?.method, 'totp') },
     };
@@ -82,7 +128,7 @@ export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
   if (input.path === '/two-factor/generate-backup-codes') {
     const count = Array.isArray(returned?.backupCodes) ? returned.backupCodes.length : null;
     return {
-      userId: input.userId,
+      userId,
       action,
       metadata: count === null ? { method: 'totp' } : { method: 'totp', count },
     };
@@ -90,14 +136,14 @@ export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
 
   if (input.path === '/passkey/verify-registration' || input.path === '/passkey/delete-passkey') {
     return {
-      userId: input.userId,
+      userId,
       action,
       metadata: { method: 'passkey' },
     };
   }
 
   return {
-    userId: input.userId,
+    userId,
     action,
     metadata: { method: 'totp' },
   };
