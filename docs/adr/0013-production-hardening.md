@@ -89,12 +89,15 @@ below 30 days unless explicitly forced.
 The owner must confirm the retention period and schedule the job. Until then,
 retention is implemented but not operating.
 
-### RLS is designed, not enabled
+### RLS is staged, not enforced
 
 Full RLS needs a non-owner runtime role, request-scoped context, explicit
 platform and background bypasses, and a staged migration. Doing it in one pass
-would risk cross-tenant exposure. `docs/security/RLS_DESIGN.md` defines the
-target model and stages; the blocker stays open.
+would risk cross-tenant exposure. Stage B policies are installed locally for
+`beta_feedback`, `notifications`, `notification_preferences`, and
+`audit_events`, with a temporary-role verification harness. The API still
+connects as the owner, so the policies are not enforced. The remaining stages
+and the blocker stay open in `docs/security/RLS_DESIGN.md`.
 
 ### Infrastructure blockers are documented, not simulated
 

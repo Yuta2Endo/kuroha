@@ -64,8 +64,9 @@ Consequences:
 - Host resolution maps a subdomain or verified custom domain to a Wiki.
 - Authorization is application-enforced: `WikiAccessService` resolves membership
   and roles; platform routes require a platform role and named permission.
-- PostgreSQL row-level security is **not enabled**. The API connects as the
-  database owner, so RLS would be bypassed even if policies existed. See
+- PostgreSQL row-level security is **Stage B only**: policies exist for four
+  isolated tables, but the API connects as the database owner and no request
+  sets tenant context, so the policies are not enforced. See
   `docs/security/RLS_DESIGN.md`.
 
 ### Content and publishing

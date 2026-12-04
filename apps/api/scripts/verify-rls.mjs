@@ -1,0 +1,302 @@
+#!/usr/bin/env node
+/**
+ * Verify the staged RLS policies against a temporary non-owner role.
+ *
+ * The database is left unchanged: fixtures and role switches run inside one
+ * transaction that is rolled back, and the temporary role is dropped.
+ *
+ * This proves the policy expressions, not a runtime cut-over. The API still
+ * connects as the table owner, so the production blocker remains open.
+ */
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+
+import { Client } from 'pg';
+
+try {
+  process.loadEnvFile(path.join(process.cwd(), '.env'));
+} catch {
+  // Environment variables may be supplied by the shell or CI.
+}
+
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  console.error('DATABASE_URL is required to verify RLS.');
+  process.exit(1);
+}
+
+const role = `kuroha_rls_check_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+const client = new Client({ connectionString: databaseUrl });
+let roleCreated = false;
+let transactionOpen = false;
+
+await client.connect();
+
+try {
+  const enabled = await client.query(
+    `select relname
+       from pg_class
+      where relnamespace = 'public'::regnamespace
+        and relkind = 'r'
+        and relname = any($1::text[])
+        and relrowsecurity`,
+    [['beta_feedback', 'notifications', 'notification_preferences', 'audit_events']],
+  );
+
+  if (enabled.rowCount !== 4) {
+    throw new Error(
+      `RLS is not enabled on every isolated table (found ${enabled.rowCount}/4). Run db:migrate first.`,
+    );
+  }
+
+  await client.query(`create role ${role}`);
+  roleCreated = true;
+  await client.query(`grant usage on schema public to ${role}`);
+  await client.query(
+    `grant select, insert, update, delete
+        on beta_feedback, notifications, notification_preferences to ${role}`,
+  );
+  await client.query(`grant select on audit_events to ${role}`);
+
+  await client.query('begin');
+  transactionOpen = true;
+
+  const userA = randomUUID();
+  const userB = randomUUID();
+  const wikiA = randomUUID();
+  const wikiB = randomUUID();
+
+  await client.query(
+    `insert into "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+     values ($1, 'RLS A', $2, true, now(), now()),
+            ($3, 'RLS B', $4, true, now(), now())`,
+    [userA, `rls-a-${userA}@example.test`, userB, `rls-b-${userB}@example.test`],
+  );
+
+  await client.query(
+    `insert into wikis (id, slug, name, owner_user_id)
+     values ($1, $2, 'RLS Wiki A', $3), ($4, $5, 'RLS Wiki B', $6)`,
+    [wikiA, `rls-a-${wikiA.slice(0, 8)}`, userA, wikiB, `rls-b-${wikiB.slice(0, 8)}`, userB],
+  );
+
+  const feedbackA = randomUUID();
+  const feedbackB = randomUUID();
+  await client.query(
+    `insert into beta_feedback (id, user_id, category, message)
+     values ($1, $2, 'bug', 'RLS feedback A'), ($3, $4, 'bug', 'RLS feedback B')`,
+    [feedbackA, userA, feedbackB, userB],
+  );
+
+  const notificationA = randomUUID();
+  const notificationB = randomUUID();
+  await client.query(
+    `insert into notifications (id, recipient_user_id, type, payload)
+     values ($1, $2, 'discussion.reply', '{}'::jsonb),
+            ($3, $4, 'discussion.reply', '{}'::jsonb)`,
+    [notificationA, userA, notificationB, userB],
+  );
+
+  const auditA = randomUUID();
+  const auditB = randomUUID();
+  await client.query(
+    `insert into audit_events (id, actor_user_id, wiki_id, action, target_type)
+     values ($1, $2, $3, 'rls.check', 'wiki'),
+            ($4, $5, $6, 'rls.check', 'wiki')`,
+    [auditA, userA, wikiA, auditB, userB, wikiB],
+  );
+
+  await client.query(`set local role ${role}`);
+
+  // 1. A signed-in user with no Wiki context sees only their own rows.
+  await setContext(client, { userId: userA });
+  await expectCount(
+    client,
+    `select count(*)::integer as count from beta_feedback where user_id in ($1, $2)`,
+    [userA, userB],
+    1,
+    'user A own feedback',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from notifications where recipient_user_id in ($1, $2)`,
+    [userA, userB],
+    1,
+    'user A own notifications',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from audit_events
+      where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
+    [userA, userB, wikiA, wikiB],
+    1,
+    'user A own audit events',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from notification_preferences where user_id in ($1, $2)`,
+    [userA, userB],
+    0,
+    'user A has no preferences',
+  );
+
+  const updated = await client.query(`update beta_feedback set status = 'resolved' where id = $1`, [
+    feedbackB,
+  ]);
+  assertEqual(updated.rowCount, 0, 'user A cannot update user B feedback');
+
+  const deleted = await client.query(`delete from notifications where id = $1`, [notificationB]);
+  assertEqual(deleted.rowCount, 0, 'user A cannot delete user B notifications');
+
+  // 2. A cross-tenant insert must be rejected by the WITH CHECK policy.
+  await client.query('savepoint rls_insert');
+  const crossTenant = await client
+    .query(
+      `insert into beta_feedback (user_id, category, message)
+       values ($1, 'bug', 'RLS cross-tenant insert')`,
+      [userB],
+    )
+    .then(
+      () => null,
+      (error) => error,
+    );
+
+  if (!crossTenant) {
+    throw new Error('RLS allowed a cross-tenant feedback insert');
+  }
+  assertEqual(crossTenant.code, '42501', 'cross-tenant insert fails with insufficient privilege');
+  await client.query('rollback to savepoint rls_insert');
+
+  // 3. Wiki context widens audit visibility to that Wiki; other tenants stay hidden.
+  await setContext(client, { userId: userA, wikiId: wikiB });
+  await expectCount(
+    client,
+    `select count(*)::integer as count from audit_events
+      where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
+    [userA, userB, wikiA, wikiB],
+    2,
+    'wiki B audit plus user A audit',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from beta_feedback where user_id in ($1, $2)`,
+    [userA, userB],
+    1,
+    'wiki context does not widen feedback',
+  );
+
+  // 4. Missing context fails closed.
+  await setContext(client, {});
+  await expectCount(
+    client,
+    `select count(*)::integer as count from beta_feedback where user_id in ($1, $2)`,
+    [userA, userB],
+    0,
+    'no context beta feedback',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from notifications where recipient_user_id in ($1, $2)`,
+    [userA, userB],
+    0,
+    'no context notifications',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from audit_events
+      where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
+    [userA, userB, wikiA, wikiB],
+    0,
+    'no context audit events',
+  );
+
+  // 5. Platform context sees every tenant row.
+  await setContext(client, { platform: true });
+  await expectCount(
+    client,
+    `select count(*)::integer as count from beta_feedback where user_id in ($1, $2)`,
+    [userA, userB],
+    2,
+    'platform beta feedback',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from notifications where recipient_user_id in ($1, $2)`,
+    [userA, userB],
+    2,
+    'platform notifications',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from audit_events
+      where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
+    [userA, userB, wikiA, wikiB],
+    2,
+    'platform audit events',
+  );
+
+  // 6. System context behaves the same for background work.
+  await setContext(client, { system: true });
+  await expectCount(
+    client,
+    `select count(*)::integer as count from beta_feedback where user_id in ($1, $2)`,
+    [userA, userB],
+    2,
+    'system beta feedback',
+  );
+
+  console.log('RLS verification passed:');
+  console.log('  - cross-tenant select/update/delete returned no rows');
+  console.log('  - cross-tenant insert was rejected with 42501');
+  console.log('  - missing context returned no rows');
+  console.log('  - platform and system contexts saw all fixtures');
+} catch (error) {
+  console.error(`RLS verification failed: ${error instanceof Error ? error.message : error}`);
+  process.exitCode = 1;
+} finally {
+  if (transactionOpen) {
+    try {
+      await client.query('rollback');
+    } catch {
+      // The transaction may already be aborted.
+    }
+  }
+
+  if (roleCreated) {
+    try {
+      await client.query(`drop owned by ${role}`);
+      await client.query(`drop role ${role}`);
+    } catch (error) {
+      console.error(
+        `Could not drop temporary role ${role}: ${error instanceof Error ? error.message : error}`,
+      );
+    }
+  }
+
+  await client.end();
+}
+
+async function setContext(
+  connection,
+  { userId = '', wikiId = '', platform = false, system = false },
+) {
+  await connection.query(
+    `select set_config('app.user_id', $1, true),
+            set_config('app.wiki_id', $2, true),
+            set_config('app.platform', $3, true),
+            set_config('app.system', $4, true)`,
+    [userId, wikiId, platform ? 'on' : 'off', system ? 'on' : 'off'],
+  );
+}
+
+async function expectCount(connection, sql, values, expected, label) {
+  const result = await connection.query(sql, values);
+  const actual = result.rows[0]?.count;
+  assertEqual(actual, expected, `${label}: expected ${expected} rows, got ${actual}`);
+}
+
+function assertEqual(actual, expected, message) {
+  if (actual !== expected) {
+    throw new Error(message);
+  }
+}

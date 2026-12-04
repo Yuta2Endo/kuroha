@@ -12,6 +12,8 @@
     "db:drill": "node scripts/restore-drill.mjs",
     "db:prune-feedback": "node scripts/prune-feedback.mjs",
     "db:reset-test": "node scripts/reset-test-db.mjs",
+    "db:provision-rls": "node scripts/provision-rls-roles.mjs",
+    "db:verify-rls": "node scripts/verify-rls.mjs",
     "audit:verify": "node scripts/verify-audit-chain.mjs",
     "search:reindex": "node scripts/reindex-search.mjs",
     "platform:grant": "node scripts/grant-platform-role.mjs",
