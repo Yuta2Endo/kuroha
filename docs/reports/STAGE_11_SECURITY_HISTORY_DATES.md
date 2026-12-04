@@ -69,7 +69,8 @@ clears the range, and sees the recorded sign-in again.
 - Cursor binding was added in `STAGE_11_SECURITY_HISTORY_CURSOR.md`.
 - Date inputs use the browser's local timezone. There is no timezone selector or
   display of the instant actually queried.
-- There is no free-text search, multi-category selection, or total count.
+- There is no free-text search or multi-category selection; a total count was
+  added in `STAGE_11_SECURITY_HISTORY_TOTAL.md`.
 - The API validates timestamps and ordering; the UI tests valid dates but does not
   surface every server error shape.
 - Audit writes remain best-effort and can be lost without failing the auth flow.

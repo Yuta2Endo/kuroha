@@ -78,7 +78,8 @@ The suite now has 9 tests. The existing malformed-cursor test still covers
 - The fingerprint is not a security boundary against a malicious caller; it only
   prevents accidental filter mixing and cross-user reuse.
 - Page size is not part of the binding by design.
-- No total count, free-text search, or multi-category selection.
+- No free-text search or multi-category selection; a total count was added in
+  `STAGE_11_SECURITY_HISTORY_TOTAL.md`.
 - There is no independent security review of the cursor format.
 
 ## Reproduce

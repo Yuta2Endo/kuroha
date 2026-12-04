@@ -56,6 +56,7 @@ test.describe('identity flows', () => {
     await signIn(page, email, PASSWORD);
 
     await expect(page.getByText('Signed in (password)')).toBeVisible();
+    await expect(page.getByText(/Showing \d+ of \d+ events?/)).toBeVisible();
     await page.getByLabel('Show').selectOption('session');
     await expect(page.getByText('No activity matches these filters.')).toBeVisible();
     await page.getByLabel('Show').selectOption('sign-in');

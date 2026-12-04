@@ -120,6 +120,7 @@ describe('Account security history (e2e)', () => {
       .expect(200);
 
     expect(response.body.events).toHaveLength(2);
+    expect(response.body.total).toBe(2);
     expect(response.body.events.map((event: { action: string }) => event.action)).toEqual([
       'auth.step_up',
       'auth.mfa_enabled',
@@ -138,6 +139,7 @@ describe('Account security history (e2e)', () => {
     expect(otherResponse.body.events.map((event: { action: string }) => event.action)).toEqual([
       'auth.passkey_added',
     ]);
+    expect(otherResponse.body.total).toBe(1);
     expect(otherResponse.body.nextCursor).toBeNull();
   });
 
@@ -161,6 +163,7 @@ describe('Account security history (e2e)', () => {
       'auth.signed_in',
     ]);
     expect(typeof firstPage.body.nextCursor).toBe('string');
+    expect(firstPage.body.total).toBe(3);
 
     const secondPage = await request(app.getHttpServer())
       .get('/api/v1/auth/security-events')
@@ -171,6 +174,7 @@ describe('Account security history (e2e)', () => {
     expect(secondPage.body.events.map((event: { action: string }) => event.action)).toEqual([
       'auth.mfa_enabled',
     ]);
+    expect(secondPage.body.total).toBe(3);
     expect(secondPage.body.nextCursor).toBeNull();
   });
 
@@ -206,6 +210,7 @@ describe('Account security history (e2e)', () => {
       expect(response.body.events.map((event: { action: string }) => event.action)).toEqual(
         actions,
       );
+      expect(response.body.total).toBe(category === 'all' ? 8 : actions.length);
     }
 
     await request(app.getHttpServer())
@@ -237,6 +242,7 @@ describe('Account security history (e2e)', () => {
       'auth.passkey_added',
     ]);
     expect(typeof firstPage.body.nextCursor).toBe('string');
+    expect(firstPage.body.total).toBe(2);
 
     const secondPage = await request(app.getHttpServer())
       .get('/api/v1/auth/security-events')
@@ -252,6 +258,7 @@ describe('Account security history (e2e)', () => {
     expect(secondPage.body.events.map((event: { action: string }) => event.action)).toEqual([
       'auth.password_changed',
     ]);
+    expect(secondPage.body.total).toBe(2);
     expect(secondPage.body.nextCursor).toBeNull();
 
     const fromOnly = await request(app.getHttpServer())
@@ -264,6 +271,7 @@ describe('Account security history (e2e)', () => {
       'auth.session_ended',
       'auth.passkey_added',
     ]);
+    expect(fromOnly.body.total).toBe(2);
   });
 
   it('rejects an invalid date range', async () => {
@@ -300,6 +308,7 @@ describe('Account security history (e2e)', () => {
 
     const cursor = firstPage.body.nextCursor as string;
     expect(typeof cursor).toBe('string');
+    expect(firstPage.body.total).toBe(2);
 
     const secondPage = await request(app.getHttpServer())
       .get('/api/v1/auth/security-events')
@@ -368,7 +377,7 @@ describe('Account security history (e2e)', () => {
       .set(as(user))
       .expect(200);
 
-    expect(response.body).toEqual({ events: [], nextCursor: null });
+    expect(response.body).toEqual({ events: [], nextCursor: null, total: 0 });
   });
 
   it('requires an authenticated session', async () => {

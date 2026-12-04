@@ -137,19 +137,31 @@ export class SecurityEventsService {
       cursorFilter = 'and (created_at, id) < ($6::timestamptz, $7::uuid)';
     }
 
-    const result = await this.database.query<SecurityEventRow>(
-      `select id, action, metadata_redacted, created_at
-         from audit_events
-        where actor_user_id = $1
-          and action like 'auth.%'
-          and ($3::text[] is null or action = any($3))
-          and ($4::timestamptz is null or created_at >= $4::timestamptz)
-          and ($5::timestamptz is null or created_at < $5::timestamptz)
-        ${cursorFilter}
-        order by created_at desc, id desc
-        limit $2`,
-      parameters,
-    );
+    const [result, countResult] = await Promise.all([
+      this.database.query<SecurityEventRow>(
+        `select id, action, metadata_redacted, created_at
+           from audit_events
+          where actor_user_id = $1
+            and action like 'auth.%'
+            and ($3::text[] is null or action = any($3))
+            and ($4::timestamptz is null or created_at >= $4::timestamptz)
+            and ($5::timestamptz is null or created_at < $5::timestamptz)
+          ${cursorFilter}
+          order by created_at desc, id desc
+          limit $2`,
+        parameters,
+      ),
+      this.database.query<{ count: string }>(
+        `select count(*)::text as count
+           from audit_events
+          where actor_user_id = $1
+            and action like 'auth.%'
+            and ($2::text[] is null or action = any($2))
+            and ($3::timestamptz is null or created_at >= $3::timestamptz)
+            and ($4::timestamptz is null or created_at < $4::timestamptz)`,
+        [userId, actions, from, to],
+      ),
+    ]);
 
     const hasMore = result.rows.length > limit;
     const rows = result.rows.slice(0, limit);
@@ -163,6 +175,7 @@ export class SecurityEventsService {
         createdAt: row.created_at.toISOString(),
       })),
       nextCursor: hasMore && lastRow ? encodeCursor(lastRow, fingerprint) : null,
+      total: Number(countResult.rows[0]?.count ?? 0),
     };
   }
 }

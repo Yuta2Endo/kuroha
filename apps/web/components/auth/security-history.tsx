@@ -95,6 +95,7 @@ function formatTimestamp(value: string): string {
 export function SecurityHistory() {
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
   const [category, setCategory] = useState<SecurityEventCategory>('all');
   const [fromInput, setFromInput] = useState('');
   const [toInput, setToInput] = useState('');
@@ -113,6 +114,7 @@ export function SecurityHistory() {
       });
       setEvents(page.events);
       setNextCursor(page.nextCursor);
+      setTotal(page.total);
       setError(null);
     } catch (caught) {
       setError(
@@ -187,6 +189,7 @@ export function SecurityHistory() {
       });
       setEvents((current) => [...(current ?? []), ...page.events]);
       setNextCursor(page.nextCursor);
+      setTotal(page.total);
       setError(null);
     } catch (caught) {
       setError(
@@ -295,6 +298,12 @@ export function SecurityHistory() {
           ) : null}
         </form>
 
+        {events !== null && events.length > 0 ? (
+          <p className="mt-4 text-xs text-text-muted" aria-live="polite">
+            Showing {events.length} of {total} {total === 1 ? 'event' : 'events'}
+          </p>
+        ) : null}
+
         {error ? (
           <Alert variant="danger" className="mt-4">
             {error}
@@ -313,7 +322,7 @@ export function SecurityHistory() {
           </p>
         ) : (
           <div>
-            <ul className="mt-4 divide-y divide-border">
+            <ul className="mt-2 divide-y divide-border">
               {events.map((event) => (
                 <li
                   key={event.id}

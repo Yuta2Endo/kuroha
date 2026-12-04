@@ -230,8 +230,9 @@ See `docs/reports/STAGE_11_STEP_UP.md` and
 `docs/reports/STAGE_11_STEP_UP_TOTP.md`.
 
 `GET /api/v1/auth/security-events` returns the current account's authentication
-history as `{events:[{id,action,metadataRedacted,createdAt}],nextCursor}`,
-newest first. It requires a session, reads only rows where `actor_user_id` is the
+history as `{events:[{id,action,metadataRedacted,createdAt}],nextCursor,total}`,
+newest first. `total` is the number of matching events for the current filters and
+does not change when a cursor is supplied. It requires a session, reads only rows where `actor_user_id` is the
 caller, and includes only `auth.*` actions (password, passkey, OIDC, TOTP, and
 backup-code sign-ins; session ends; password changes and resets; factor changes;
 and step-up events). `auth.session_ended` is
@@ -252,5 +253,6 @@ cursor returns 400 `SECURITY_EVENT_CURSOR_INVALID`. The endpoint does not expose
 other users' events or Wiki activity. See
 `docs/reports/STAGE_11_SECURITY_HISTORY.md`,
 `docs/reports/STAGE_11_SECURITY_HISTORY_FILTERS.md`,
-`docs/reports/STAGE_11_SECURITY_HISTORY_DATES.md`, and
-`docs/reports/STAGE_11_SECURITY_HISTORY_CURSOR.md`.
+`docs/reports/STAGE_11_SECURITY_HISTORY_DATES.md`,
+`docs/reports/STAGE_11_SECURITY_HISTORY_CURSOR.md`, and
+`docs/reports/STAGE_11_SECURITY_HISTORY_TOTAL.md`.
