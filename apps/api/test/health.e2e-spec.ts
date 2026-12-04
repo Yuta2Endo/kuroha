@@ -15,14 +15,7 @@ describe('Health (e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    configureApp(
-      app,
-      loadApiEnv({
-        NODE_ENV: 'test',
-        PORT: '3001',
-        WEB_ORIGIN: 'http://localhost:3000',
-      }),
-    );
+    configureApp(app, loadApiEnv());
     await app.init();
   });
 

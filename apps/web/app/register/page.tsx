@@ -1,21 +1,28 @@
 import type { Metadata } from 'next';
 
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { Container, SectionHeading } from '@kuroha/ui';
+
+import { RegisterForm } from '@/components/auth/register-form';
 import { createPageMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'Create account',
-  description: 'Account registration is not connected in the KUROHA preview.',
+  description: 'Create a KUROHA account with a verified email address.',
   path: '/register',
 });
 
 export default function RegisterPage() {
   return (
-    <PlaceholderPage
-      eyebrow="Account"
-      title="Create an account"
-      description="Registration will be introduced with verified email, safe password handling, session controls, and recovery."
-      note="No registration form is shown because there is no identity provider or session store yet. A form that cannot create a verified account would be misleading."
-    />
+    <Container className="py-16 sm:py-20">
+      <SectionHeading
+        as="h1"
+        eyebrow="Account"
+        title="Create an account"
+        description="Registration requires a verified email address. Passwords are hashed with Argon2id and never stored in plain text."
+      />
+      <div className="mt-8">
+        <RegisterForm />
+      </div>
+    </Container>
   );
 }

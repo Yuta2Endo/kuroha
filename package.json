@@ -21,7 +21,7 @@
     "test": "vitest run",
     "test:api": "pnpm --filter @kuroha/api test",
     "test:watch": "vitest",
-    "pretest:e2e": "pnpm --filter @kuroha/config --filter @kuroha/contracts build",
+    "pretest:e2e": "pnpm --filter @kuroha/config --filter @kuroha/contracts build && pnpm --filter @kuroha/api db:reset-test",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

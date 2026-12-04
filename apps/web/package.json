@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@kuroha/config": "workspace:*",
+    "@kuroha/contracts": "workspace:*",
     "@kuroha/ui": "workspace:*",
     "lucide-react": "1.87.0",
     "next": "16.5.0",

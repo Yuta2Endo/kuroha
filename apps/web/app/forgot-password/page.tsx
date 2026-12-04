@@ -1,21 +1,28 @@
 import type { Metadata } from 'next';
 
-import { PlaceholderPage } from '@/components/placeholder-page';
+import { Container, SectionHeading } from '@kuroha/ui';
+
+import { ForgotPasswordForm } from '@/components/auth/forgot-password-form';
 import { createPageMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = createPageMetadata({
-  title: 'Recover access',
-  description: 'Account recovery is not connected in the KUROHA preview.',
+  title: 'Forgot password',
+  description: 'Request a password recovery link for your KUROHA account.',
   path: '/forgot-password',
 });
 
 export default function ForgotPasswordPage() {
   return (
-    <PlaceholderPage
-      eyebrow="Account"
-      title="Recover access"
-      description="Recovery will use single-use tokens, explicit expiry, rate limits, and a reviewed notification channel."
-      note="No recovery form is shown because there are no accounts or sessions yet. Recovery arrives with the identity stage."
-    />
+    <Container className="py-16 sm:py-20">
+      <SectionHeading
+        as="h1"
+        eyebrow="Account"
+        title="Forgot password"
+        description="Recovery responses are generic so the form does not reveal whether an email address is registered."
+      />
+      <div className="mt-8">
+        <ForgotPasswordForm />
+      </div>
+    </Container>
   );
 }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { primaryNav } from '@kuroha/config';
 
+import { AccountNav } from './account-nav';
 import { SearchForm } from './search-form';
 
 export function MobileMenu() {
@@ -78,14 +79,10 @@ export function MobileMenu() {
                 {item.label}
               </Link>
             ))}
-            <Link
-              href="/login"
-              onClick={() => setOpen(false)}
-              className="block rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-medium text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              Sign in
-            </Link>
           </nav>
+          <div className="mt-2">
+            <AccountNav variant="mobile" />
+          </div>
           <div className="mt-4 border-t border-border pt-4">
             <SearchForm id="mobile-search" />
           </div>

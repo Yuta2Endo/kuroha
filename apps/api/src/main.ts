@@ -7,6 +7,12 @@ import { configureApp } from './app.setup';
 import { loadApiEnv } from './env';
 
 async function bootstrap() {
+  try {
+    process.loadEnvFile();
+  } catch {
+    // Environment variables may be supplied by the shell or CI.
+  }
+
   const env = loadApiEnv();
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'log'],

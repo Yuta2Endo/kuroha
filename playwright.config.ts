@@ -12,7 +12,10 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
   },
+  timeout: 60_000,
   projects: [
     {
       name: 'desktop-chromium',
@@ -23,10 +26,25 @@ export default defineConfig({
       use: { ...devices['Pixel 7'] },
     },
   ],
-  webServer: {
-    command: 'pnpm --filter @kuroha/web dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter @kuroha/api dev',
+      url: 'http://localhost:3001/api/v1/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        DATABASE_URL: 'postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test',
+        AUTH_DEV_EXPOSE_TOKENS: 'true',
+        AUTH_RATE_LIMIT_MAX: '1000',
+        AUTH_REGISTER_RATE_LIMIT_MAX: '1000',
+        AUTH_RECOVERY_RATE_LIMIT_MAX: '1000',
+      },
+    },
+    {
+      command: 'pnpm --filter @kuroha/web dev',
+      url: 'http://localhost:3000',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

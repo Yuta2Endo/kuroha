@@ -1,0 +1,29 @@
+import { Client } from 'pg';
+
+const connectionString =
+  process.env.TEST_DATABASE_URL ??
+  'postgresql://kuroha:kuroha_local_dev@localhost:5432/kuroha_test';
+
+const database = new URL(connectionString).pathname.replace(/^\//, '');
+if (database !== 'kuroha_test') {
+  throw new Error(`Refusing to reset non-test database: ${database}`);
+}
+
+const client = new Client({ connectionString });
+await client.connect();
+
+try {
+  await client.query(`
+    TRUNCATE TABLE
+      auth_rate_limits,
+      auth_events,
+      sessions,
+      email_verification_tokens,
+      password_reset_tokens,
+      users
+    RESTART IDENTITY CASCADE
+  `);
+  console.log('Reset KUROHA test database rows.');
+} finally {
+  await client.end();
+}
