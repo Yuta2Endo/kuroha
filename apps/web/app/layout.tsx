@@ -7,6 +7,7 @@ import { SkipLink } from '@kuroha/ui';
 
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { StepUpGate } from '@/components/auth/step-up-gate';
 
 import './globals.css';
 
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SiteHeader initialTheme={theme} />
         <main id="main-content">{children}</main>
         <SiteFooter />
+        <StepUpGate />
       </body>
     </html>
   );

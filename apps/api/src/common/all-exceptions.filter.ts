@@ -13,6 +13,7 @@ type ErrorBody = {
     code: string;
     message: string;
     requestId: string;
+    scope?: string;
   };
 };
 
@@ -28,6 +29,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let code = 'INTERNAL_ERROR';
     let message = 'An unexpected error occurred.';
+    let scope: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -45,6 +47,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
         } else if (Array.isArray(body.message)) {
           code = 'VALIDATION_ERROR';
           message = 'The request contains invalid fields.';
+        }
+        if (typeof body.scope === 'string') {
+          scope = body.scope;
         }
       }
 
@@ -65,6 +70,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         code,
         message,
         requestId: request.requestId ?? 'unavailable',
+        ...(scope ? { scope } : {}),
       },
     };
 

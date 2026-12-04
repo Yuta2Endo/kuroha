@@ -3,7 +3,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 
-import { API_BASE_URL, WikiApiError } from './wiki-api';
+import { apiRequest } from './api-request';
 
 export type StepUpStatus = {
   active: boolean;
@@ -24,28 +24,7 @@ export type StepUpConfirmation = {
 };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (options.body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-  }
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-    cache: 'no-store',
-  });
-
-  const payload = (await response.json().catch(() => null)) as
-    T | { error?: { code?: string; message?: string } } | null;
-  if (!response.ok) {
-    const error = payload as { error?: { code?: string; message?: string } } | null;
-    throw new WikiApiError(
-      error?.error?.message ?? 'The request could not be completed.',
-      response.status,
-      error?.error?.code ?? 'REQUEST_FAILED',
-    );
-  }
-  return payload as T;
+  return apiRequest<T>(path, options, { retryOnStepUp: false });
 }
 
 export function getStepUpStatus(): Promise<StepUpStatus> {

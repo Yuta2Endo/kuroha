@@ -16,16 +16,10 @@ import type {
   WikiThemeUpdate,
 } from '@kuroha/contracts';
 
-const publicApiBaseUrl = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/api/v1'
-).replace(/\/$/, '');
+import { apiRequest, API_BASE_URL, WikiApiError } from './api-request';
+import { requestStepUpConfirmation } from './step-up-challenge';
 
-// Server-side rendering and route handlers use the internal address when one is
-// configured, so containers do not need to leave and re-enter the network.
-// The public URL is still used in the browser bundle.
-const serverApiBaseUrl = (process.env.API_INTERNAL_URL ?? publicApiBaseUrl).replace(/\/$/, '');
-
-export const API_BASE_URL = typeof window === 'undefined' ? serverApiBaseUrl : publicApiBaseUrl;
+export { API_BASE_URL, WikiApiError };
 
 export type WikiSummary = {
   id: string;
@@ -47,51 +41,18 @@ export type WikiUpdateInput = {
   defaultLocale?: string;
 };
 
-export class WikiApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(message: string, status: number, code = 'REQUEST_FAILED') {
-    super(message);
-    this.name = 'WikiApiError';
-    this.status = status;
-    this.code = code;
-  }
-}
-
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (options.body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-    cache: 'no-store',
-  });
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  const payload = (await response.json().catch(() => null)) as {
-    error?: { code?: string; message?: string };
-  } | null;
-
-  if (!response.ok) {
-    throw new WikiApiError(
-      payload?.error?.message ?? 'The request could not be completed.',
-      response.status,
-      payload?.error?.code ?? 'REQUEST_FAILED',
-    );
-  }
-
-  return payload as T;
+  return apiRequest<T>(path, options);
 }
 
 export async function exportWiki(wikiId: string): Promise<{ blob: Blob; filename: string }> {
+  return fetchExport(wikiId, true);
+}
+
+async function fetchExport(
+  wikiId: string,
+  allowStepUpRetry: boolean,
+): Promise<{ blob: Blob; filename: string }> {
   const response = await fetch(`${API_BASE_URL}/wikis/${wikiId}/export`, {
     credentials: 'include',
     cache: 'no-store',
@@ -99,12 +60,25 @@ export async function exportWiki(wikiId: string): Promise<{ blob: Blob; filename
 
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as {
-      error?: { code?: string; message?: string };
+      error?: { code?: string; message?: string; scope?: string };
     } | null;
+    const error = payload?.error;
+
+    if (
+      allowStepUpRetry &&
+      response.status === 403 &&
+      error?.code === 'STEP_UP_REQUIRED' &&
+      typeof error.scope === 'string' &&
+      typeof window !== 'undefined'
+    ) {
+      await requestStepUpConfirmation(error.scope);
+      return fetchExport(wikiId, false);
+    }
+
     throw new WikiApiError(
-      payload?.error?.message ?? 'The Wiki archive could not be exported.',
+      error?.message ?? 'The Wiki archive could not be exported.',
       response.status,
-      payload?.error?.code ?? 'REQUEST_FAILED',
+      error?.code ?? 'REQUEST_FAILED',
     );
   }
 

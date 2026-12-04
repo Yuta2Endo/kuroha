@@ -152,7 +152,7 @@ export class StepUpService {
     const status = await this.status(userId, sessionId);
 
     if (!status.active) {
-      throw this.stepUpRequired();
+      throw this.stepUpRequired(scope);
     }
 
     if (
@@ -160,15 +160,16 @@ export class StepUpService {
       !status.scopes.includes(scope) &&
       !status.scopes.includes(STEP_UP_WILDCARD_SCOPE)
     ) {
-      throw this.stepUpRequired();
+      throw this.stepUpRequired(scope);
     }
   }
 
-  private stepUpRequired(): ForbiddenException {
+  private stepUpRequired(scope?: StepUpScope): ForbiddenException {
     return new ForbiddenException({
       code: 'STEP_UP_REQUIRED',
       message:
         'Confirm with your password, authenticator code, or passkey before performing this action.',
+      ...(scope ? { scope } : {}),
     });
   }
 

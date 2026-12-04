@@ -261,6 +261,7 @@ describe('Step-up confirmation (e2e)', () => {
       .send({ enabled: false })
       .expect(403);
     expect(denied.body.error.code).toBe('STEP_UP_REQUIRED');
+    expect(denied.body.error.scope).toBe('platform:flags_manage');
 
     const status = await request(app.getHttpServer())
       .get('/api/v1/auth/step-up')
@@ -334,6 +335,7 @@ describe('Step-up confirmation (e2e)', () => {
       .send({})
       .expect(403);
     expect(wrongScope.body.error.code).toBe('STEP_UP_REQUIRED');
+    expect(wrongScope.body.error.scope).toBe('platform:staff_manage');
 
     const second = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')
@@ -453,6 +455,7 @@ describe('Step-up confirmation (e2e)', () => {
       .send({ visibility: 'public' })
       .expect(403);
     expect(denied.body.error.code).toBe('STEP_UP_REQUIRED');
+    expect(denied.body.error.scope).toBe('wiki:update');
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/step-up')

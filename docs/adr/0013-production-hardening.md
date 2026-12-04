@@ -74,12 +74,17 @@ session from account settings; the revocation is audited as
 
 A confirmation accepts an optional `scope` from the platform/Wiki permission
 catalog. Without one, the grant is stored as the wildcard `*`, preserving the
-existing session-wide behavior. Platform and Wiki guards pass their required
-permission as the scope, so an explicitly scoped grant unlocks only that
-permission while a wildcard grant still unlocks any. Passkey challenges carry the
-requested scope. The account UI does not send a scope yet, so normal confirmations
-remain wildcard; removing the wildcard and adding the 403 challenge/retry flow is
-the follow-up.
+existing session-wide behavior of the account settings form. Platform and Wiki
+guards pass their required permission as the scope, so an explicitly scoped grant
+unlocks only that permission while a wildcard grant still unlocks any. Passkey
+challenges carry the requested scope.
+
+A guard that rejects a request includes the required `scope` in the 403 body. The
+web client intercepts that response, opens a confirmation dialog prefilled with
+the account's available methods, confirms that exact scope, and retries the
+original request once. Requests for the same scope share one dialog; different
+scopes are shown one at a time. The account settings form remains a deliberate
+broad unlock and still writes `*`; removing the wildcard is the follow-up.
 
 Credential changes and factor removals also revoke every step-up grant for the
 account, not only the current session: a password change or reset, disabling
@@ -163,9 +168,9 @@ owner actions in `docs/operations/EXTERNAL_BLOCKERS.md`.
 
 ## Follow-ups
 
-- Make the account UI request exact step-up scopes, reject unscoped grants, and
-  add the 403 challenge/retry flow; the schema and API plumbing already support
-  scoped grants while wildcard confirmations remain for compatibility.
+- Remove the wildcard `*` grant and the account-settings broad unlock; the
+  403 challenge/retry flow and exact-scope requests are now implemented, so the
+  remaining work is retiring unscoped confirmations and their compatibility path.
 - Verify CSP enforcement in a staging browser and review collected reports.
 - Schedule feedback pruning and confirm the retention period.
 - Execute the RLS staged plan with restore drills between stages.

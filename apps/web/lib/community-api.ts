@@ -8,33 +8,10 @@ import type {
   NotificationPreferences,
 } from '@kuroha/contracts';
 
-import { API_BASE_URL, WikiApiError } from './wiki-api';
+import { apiRequest, API_BASE_URL, WikiApiError } from './api-request';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (options.body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-  }
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-    cache: 'no-store',
-  });
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  const payload = (await response.json().catch(() => null)) as
-    T | { error?: { code?: string; message?: string } } | null;
-  if (!response.ok) {
-    const error = payload as { error?: { code?: string; message?: string } } | null;
-    throw new WikiApiError(
-      error?.error?.message ?? 'The request could not be completed.',
-      response.status,
-      error?.error?.code ?? 'REQUEST_FAILED',
-    );
-  }
-  return payload as T;
+  return apiRequest<T>(path, options);
 }
 
 export async function getPublicDiscussions(

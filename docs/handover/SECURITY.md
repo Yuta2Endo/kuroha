@@ -29,7 +29,7 @@
 |---|---|---|
 | PostgreSQL RLS needs production review | A wrongly permissive policy could leak data | Local enforcement, a non-owner runtime role, app-role suites, and a restore drill pass; review policies against the managed database and real data before launch |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
-| Step-up grants are session-wide by default | A confirmation unlocks every privileged action for its TTL until the account UI requests an exact scope | Scope schema/API plumbing exists and guards pass their permission; unscoped confirmations still write `*`, so the UI and wildcard removal remain |
+| Step-up grants are session-wide when unlocked from account settings | That deliberate broad unlock satisfies every privileged action for its TTL | Normal privileged actions now open a dialog and confirm the exact scope automatically; the settings form still writes `*`, so removing the wildcard remains |
 | Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Local API cache bounds the hop (30s TTL, 300s outage grace) and checks the shared session table before serving a cached entry; production still needs multi-instance coherence testing |
 | No production secret manager | Secret sprawl and slow rotation | Adopt the platform secret manager and rotation runbook |
 | No independent pentest | Unknown unknowns | Commission before launch |

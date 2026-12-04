@@ -233,7 +233,10 @@ When `REQUIRE_WIKI_STEP_UP=true`, the same applies to privileged Wiki mutations
 search reindex, community moderation and settings). Guards pass the required
 permission as the scope; a grant matches when its scope is exactly that permission
 or the wildcard `*`. Unscoped confirmations still write `*`, so existing clients
-keep session-wide behavior until the account UI sends a scope. Errors: 400
+keep session-wide behavior. The 403 body includes the required `scope` so a
+client can confirm that exact permission and retry; the web app opens a
+confirmation dialog, requests that scope, and retries the original request once.
+Errors: 400
 `STEP_UP_METHOD_REQUIRED` when both credentials are supplied (supplying neither
 fails DTO validation with `VALIDATION_ERROR`), 400 `STEP_UP_UNAVAILABLE` when no
 password is set or the session cookie is missing, 503 `STEP_UP_UNAVAILABLE` when
