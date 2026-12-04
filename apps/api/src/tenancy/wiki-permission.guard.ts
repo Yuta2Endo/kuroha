@@ -13,6 +13,7 @@ import type { AuthContext } from '../auth/auth.types';
 import type { ApiEnv } from '@kuroha/contracts';
 
 import { API_ENV } from '../config/config.module';
+import { RequestContextService } from '../database/request-context.service';
 import { StepUpService } from '../step-up/step-up.service';
 import { WIKI_PERMISSION_KEY } from './require-wiki-permission.decorator';
 import type { WikiAccess, WikiPermission } from './tenancy.types';
@@ -44,6 +45,7 @@ export class WikiPermissionGuard implements CanActivate {
     @Inject(WikiAccessService) private readonly access: WikiAccessService,
     @Inject(StepUpService) private readonly stepUp: StepUpService,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    @Inject(RequestContextService) private readonly requestContext: RequestContextService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -73,8 +75,12 @@ export class WikiPermissionGuard implements CanActivate {
       });
     }
 
-    request.wikiAccess = await this.access.assertPermission(wikiId, auth.user.id, permission);
-    await this.enforceStepUp(request, auth, permission);
+    // Authorization lookups must see the requested Wiki even when the request
+    // itself will run with a narrower public or tenant context.
+    await this.requestContext.run({ system: true }, async () => {
+      request.wikiAccess = await this.access.assertPermission(wikiId, auth.user.id, permission);
+      await this.enforceStepUp(request, auth, permission);
+    });
     return true;
   }
 

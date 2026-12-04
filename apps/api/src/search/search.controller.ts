@@ -5,12 +5,14 @@ import type { SearchResponse } from '@kuroha/contracts';
 import { CurrentAuth } from '../auth/current-auth.decorator';
 import type { AuthContext } from '../auth/auth.types';
 import { SessionGuard } from '../auth/session.guard';
+import { PublicRead } from '../database/public-read.decorator';
 import { CurrentWikiAccess } from '../tenancy/current-wiki-access.decorator';
 import { RequireWikiPermission } from '../tenancy/require-wiki-permission.decorator';
 import type { WikiAccess } from '../tenancy/tenancy.types';
 import { WikiPermissionGuard } from '../tenancy/wiki-permission.guard';
 import { SearchService } from './search.service';
 
+@PublicRead()
 @Controller('public')
 export class PublicSearchController {
   constructor(@Inject(SearchService) private readonly search: SearchService) {}

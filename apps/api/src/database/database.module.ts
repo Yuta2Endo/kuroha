@@ -15,6 +15,6 @@ import { RequestContextService } from './request-context.service';
       useClass: RequestContextInterceptor,
     },
   ],
-  exports: [DatabaseService],
+  exports: [DatabaseService, RequestContextService],
 })
 export class DatabaseModule {}

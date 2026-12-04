@@ -6,6 +6,7 @@ export type DatabaseRequestContext = {
   wikiId?: string;
   platform?: boolean;
   system?: boolean;
+  public?: boolean;
 };
 
 /**

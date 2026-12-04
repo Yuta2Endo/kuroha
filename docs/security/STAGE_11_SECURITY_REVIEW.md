@@ -160,9 +160,10 @@ The job is not scheduled and the period is not owner-approved.
 
 ### F10. RLS is staged but not enforced - accepted as an open blocker
 
-`docs/security/RLS_DESIGN.md` defines a staged rollout. Stage B policies exist
-for isolated tables, but enabling them in one pass without a non-owner runtime
-role would give false assurance, so the blocker stays open.
+`docs/security/RLS_DESIGN.md` defines a staged rollout. Stages B/C/D policies
+and request, public, and scoped platform contexts exist locally, but enabling
+them without a non-owner runtime role and Stage E evidence would give false
+assurance, so the blocker stays open.
 
 ## 3. Authorization matrix (feedback)
 
@@ -192,7 +193,7 @@ role would give false assurance, so the blocker stays open.
 | Risk | Status | Required before production |
 |---|---|---|
 | No MFA for platform staff and Wiki owners | fixed locally | TOTP, passkeys, and a password step-up challenge implemented; production must enable both step-up flags |
-| No enforced PostgreSQL row-level security | open | Stage B policies are local; execute the remaining stages in `docs/security/RLS_DESIGN.md` |
+| No enforced PostgreSQL row-level security | open | Stages B/C/D policies and contexts are local; execute Stage E in `docs/security/RLS_DESIGN.md` |
 | No media antivirus or object storage | open | Scan uploads; move media to versioned object storage |
 | CSP inline styles; enforcement unverified in staging | accepted for beta | Verify nonce CSP in a staging browser and collect reports |
 | Origin check is not a CSRF token | accepted for beta | Evaluate double-submit or signed token if cookie scope widens |

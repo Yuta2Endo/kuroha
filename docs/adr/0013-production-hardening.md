@@ -93,11 +93,12 @@ retention is implemented but not operating.
 
 Full RLS needs a non-owner runtime role, request-scoped context, explicit
 platform and background bypasses, and a staged migration. Doing it in one pass
-would risk cross-tenant exposure. Stage B policies are installed locally for
-`beta_feedback`, `notifications`, `notification_preferences`, and
-`audit_events`, with a temporary-role verification harness. The API still
-connects as the owner, so the policies are not enforced. The remaining stages
-and the blocker stay open in `docs/security/RLS_DESIGN.md`.
+would risk cross-tenant exposure. Stages B/C/D are installed locally: isolated,
+content, community, media, search, and platform-bookkeeping policies; request,
+public, and scoped platform contexts; and SECURITY DEFINER audit-chain
+functions. A temporary-role verification harness proves cross-tenant and public
+policy behaviour. The API still connects as the owner, so the policies are not
+enforced. Stage E and the blocker stay open in `docs/security/RLS_DESIGN.md`.
 
 ### Infrastructure blockers are documented, not simulated
 

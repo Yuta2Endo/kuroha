@@ -27,7 +27,7 @@
 
 | Gap | Risk | Required action |
 |---|---|---|
-| PostgreSQL RLS not enforced | A missed `wiki_id` predicate could leak data | Request context and Stage C policies are local but the owner bypasses them; execute Stages D and E in `docs/security/RLS_DESIGN.md` with a non-owner runtime role |
+| PostgreSQL RLS not enforced | A missed `wiki_id` predicate could leak data | Request, public, and scoped platform contexts and Stage B/C/D policies are local but the owner bypasses them; execute Stage E in `docs/security/RLS_DESIGN.md` with a non-owner runtime role |
 | Signature scanner is not antivirus | Malicious files may be stored and served | Integrate a real scanner and object storage with versioning |
 | Step-up is password-only | A stolen session plus a known password can re-elevate | Accept TOTP or passkey assertions for step-up and require phishing-resistant factors |
 | Session validation calls the web app per request | Web outage becomes auth outage; extra latency | Cache or token strategy with revocation tests |

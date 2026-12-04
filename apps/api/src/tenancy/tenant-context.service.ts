@@ -1,13 +1,23 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 
+import { RequestContextService } from '../database/request-context.service';
 import { normalizeHostname, WikisService } from './wikis.service';
 import { WIKI_VISIBILITIES, type TenantContext, type WikiStatus } from './tenancy.types';
 
 @Injectable()
 export class TenantContextService {
-  constructor(@Inject(WikisService) private readonly wikis: WikisService) {}
+  constructor(
+    @Inject(WikisService) private readonly wikis: WikisService,
+    @Inject(RequestContextService) private readonly requestContext: RequestContextService,
+  ) {}
 
   async resolve(hostHeader: string | undefined): Promise<TenantContext> {
+    // Host resolution runs before a tenant is known and must be able to read
+    // domains and Wiki slugs. It does not return tenant content.
+    return this.requestContext.run({ system: true }, () => this.resolveInSystemContext(hostHeader));
+  }
+
+  private async resolveInSystemContext(hostHeader: string | undefined): Promise<TenantContext> {
     const hostname = normalizeHostname(hostHeader);
 
     if (hostname === 'kuroha.org' || hostname === 'www.kuroha.org') {

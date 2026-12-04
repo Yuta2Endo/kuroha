@@ -13,6 +13,7 @@ import type { ApiEnv } from '@kuroha/contracts';
 
 import { API_ENV } from '../config/config.module';
 import type { AuthContext } from '../auth/auth.types';
+import { RequestContextService } from '../database/request-context.service';
 import { StepUpService } from '../step-up/step-up.service';
 import { PlatformAccessService } from './platform-access.service';
 import type { PlatformRequest } from './platform.types';
@@ -30,6 +31,7 @@ export class PlatformPermissionGuard implements CanActivate {
     @Inject(PlatformAccessService) private readonly access: PlatformAccessService,
     @Inject(StepUpService) private readonly stepUp: StepUpService,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    @Inject(RequestContextService) private readonly requestContext: RequestContextService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -47,8 +49,11 @@ export class PlatformPermissionGuard implements CanActivate {
           message: 'Sign in to continue.',
         });
       }
-      request.platformAccess = await this.access.assertStaffAccess(auth.user.id);
-      await this.enforceStepUp(request, auth);
+      request.platformAccess = await this.requestContext.run({ system: true }, async () => {
+        const access = await this.access.assertStaffAccess(auth.user.id);
+        await this.enforceStepUp(request, auth);
+        return access;
+      });
       return true;
     }
 
@@ -61,8 +66,11 @@ export class PlatformPermissionGuard implements CanActivate {
       });
     }
 
-    request.platformAccess = await this.access.assertPermission(auth.user.id, permission);
-    await this.enforceStepUp(request, auth);
+    request.platformAccess = await this.requestContext.run({ system: true }, async () => {
+      const access = await this.access.assertPermission(auth.user.id, permission);
+      await this.enforceStepUp(request, auth);
+      return access;
+    });
     return true;
   }
 

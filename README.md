@@ -4,7 +4,7 @@
 **Domain:** `kuroha.org`  
 **Edition:** Enterprise  
 **Version:** 1.0  
-**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, passkey registration and sign-in, a password step-up challenge for privileged mutations, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. Multi-target container images and a local staging compose topology are included; no real environment is deployed. RLS request context and Stage C policies are installed locally but not enforced. Public launch is not approved. Not deployed.
+**Status:** Stage 11 beta and stabilization complete locally, including the first round of production-blocker closure: TOTP two-factor authentication enforced for platform staff and privileged Wiki actions, passkey registration and sign-in, a password step-up challenge for privileged mutations, a nonce-based production CSP, feedback retention tooling, Prometheus alert rules, audit-chain CI verification, and hardening documentation. Multi-target container images and a local staging compose topology are included; no real environment is deployed. RLS request, public, and scoped platform contexts and policies through Stage D are installed locally but not enforced. Public launch is not approved. Not deployed.
 
 ## Current implementation status
 
@@ -45,7 +45,8 @@ registration and sign-in, server-side MFA enforcement for platform staff and
 privileged Wiki actions, a password step-up challenge for privileged mutations,
 a nonce-based
 production CSP, feedback retention tooling, Prometheus alert rules, audit-chain
-CI verification, and RLS request context and Stage C policies. A multi-target Dockerfile and a local
+CI verification, and RLS request, public, and scoped platform contexts with
+Stage B/C/D policies. A multi-target Dockerfile and a local
 staging compose topology now build the same web, API, and worker artefacts
 without deploying them.
 
@@ -424,11 +425,13 @@ Stages 01-11 include:
   retention window; the audit chain can be verified with `audit:verify`.
 - Local `{slug}.localhost` routing rewrites only the Wiki home path in
   non-production; settings remain on the canonical portal origin.
-- PostgreSQL row-level security is installed for isolated tables only
+- PostgreSQL row-level security is installed for isolated and tenant tables
   (`beta_feedback`, `notifications`, `notification_preferences`,
-  `audit_events`). The API still connects as the table owner, so the policies
-  are not enforced. Isolation continues to rely on application authorization,
-  explicit tenant keys, and database constraints.
+  `audit_events`, `wikis`, memberships, content, community, media, search,
+  platform bookkeeping). Public read, scoped platform, and SECURITY DEFINER
+  audit contexts are wired. The API still connects as the table owner, so the
+  policies are not enforced. Isolation continues to rely on application
+  authorization, explicit tenant keys, and database constraints.
 - Demo content gated behind an explicit mode; production builds show empty and
   unavailable states instead of sample records.
 - Semantic landmarks, a skip link, visible focus styles, keyboard-operable
@@ -436,8 +439,9 @@ Stages 01-11 include:
 - Automated axe checks for WCAG 2.0/2.1/2.2 A and AA rules on key portal and
   auth routes. This is a baseline, not a complete manual accessibility audit.
 
-Not implemented yet: enforced PostgreSQL RLS (request context and Stage C
-policies are installed locally but the runtime role is still the owner), a live provider-tested OIDC
+Not implemented yet: enforced PostgreSQL RLS (request, public, and scoped
+platform contexts plus policies through Stage D are installed locally, but the
+runtime role is still the owner and Stage E is outstanding), a live provider-tested OIDC
 deployment, a verified production
 Resend sender, automated TLS issuance, Wiki invitations, Wiki deletion/retention,
 object storage/CDN media delivery, production antivirus, outbox/worker search
@@ -470,7 +474,7 @@ These are mandatory before any multi-tenant production surface.
 - Platform administration: tenant lifecycle, support access, hash-chained audit explorer, access reviews, and feature flags (Stage 09; see ADR 0010)
 - Enterprise operations: structured logs and metrics, readiness, backup/restore drills, load tests, incident runbooks, and release readiness (Stage 10; see ADR 0011)
 - Beta operations: Wiki creation form, feedback intake and triage, origin-checked unsafe requests, enforcing nonce CSP, performance indexes, and security review (Stage 11; see ADR 0012)
-- Production hardening: TOTP MFA enforcement, passkeys, password step-up, feedback retention, alert rules, audit-chain verification, RLS request context and Stage C policies, and external blocker register (Stage 11 follow-up; see ADR 0013)
+- Production hardening: TOTP MFA enforcement, passkeys, password step-up, feedback retention, alert rules, audit-chain verification, RLS request/public/platform contexts and Stage B/C/D policies, and external blocker register (Stage 11 follow-up; see ADR 0013)
 
 ## Documentation map
 
@@ -491,9 +495,10 @@ These are mandatory before any multi-tenant production surface.
 | `docs/RELEASE_READINESS.md` | Release checklist and production blockers |
 | `docs/BETA_PROGRAM.md` | Beta scope, feedback process, and public-launch exit criteria |
 | `docs/security/STAGE_11_SECURITY_REVIEW.md` | Internal security review findings and residual risk |
-| `docs/security/RLS_DESIGN.md` | Row-level security design and staged rollout plan (Stages A/C installed, not enforced) |
+| `docs/security/RLS_DESIGN.md` | Row-level security design and staged rollout plan (Stages A/C/D installed, not enforced) |
 | `docs/reports/STAGE_11_RLS_STAGE_B.md` | Stage B RLS policies, verification harness, and remaining stages |
 | `docs/reports/STAGE_11_RLS_STAGE_C.md` | Request context, content/community RLS policies, and verification |
+| `docs/reports/STAGE_11_RLS_STAGE_D.md` | Public/platform context, audit-chain definer functions, and verification |
 | `docs/ACCESSIBILITY_AUDIT.md` | Automated coverage, manual checks, and pre-launch audit procedure |
 | `docs/operations/BACKUP_POLICY.md` | Proposed RPO/RTO, retention, and restore policy |
 | `docs/operations/EXTERNAL_BLOCKERS.md` | Owner-action blockers with acceptance evidence |

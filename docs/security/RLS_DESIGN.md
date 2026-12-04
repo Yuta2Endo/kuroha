@@ -1,11 +1,12 @@
 # Row-Level Security Design
 
-- Status: Stages A/C installed locally; RLS is **not enforced** and remains a
+- Status: Stages A/C/D installed locally; RLS is **not enforced** and remains a
   production blocker
 - Date: 2026-12-04
 - Related: ADR 0013, `docs/07_SECURITY_AND_PRIVACY.md`,
   `apps/api/db/migrations/016_rls.sql`,
-  `apps/api/db/migrations/017_rls_content.sql`
+  `apps/api/db/migrations/017_rls_content.sql`,
+  `apps/api/db/migrations/018_rls_stage_d.sql`
 
 Tenant isolation currently relies on server-side authorization, explicit
 `wiki_id` predicates, foreign keys, and negative cross-tenant tests. This
@@ -41,19 +42,34 @@ what is installed today, and why it is not switched on in one pass.
   cross-tenant isolation for isolated and content tables inside a rolled-back
   transaction.
 
+**Stage D** (`018_rls_stage_d.sql`) added:
+
+- `app.public` and `@PublicRead()` on public pages, search, and media
+  controllers;
+- public select policies for active public/unlisted Wikis and their published
+  pages, revisions, taxonomy, themes, community settings, ready media, search
+  documents, and visible discussions;
+- platform context only on platform routes without a UUID Wiki parameter, so
+  support-view routes stay Wiki-scoped;
+- authorization lookups in `WikiPermissionGuard`, `PlatformPermissionGuard`,
+  and `TenantContextService` run in `{ system: true }`;
+- `audit_events_chain()` and `audit_verify_chain()` are `SECURITY DEFINER`
+  with a fixed `search_path`, so a non-owner role can append audit events
+  without direct `audit_chain_state` access.
+
 Deliberately not done:
 
 - `FORCE ROW LEVEL SECURITY` is off and the API still connects as the table
   owner (`kuroha`), so the policies do not affect runtime queries.
-- The interceptor does not set `app.platform` or `app.system`. A platform-wide
-  bypass and a worker context need a scoped Stage D design.
-- Public slug/hostname reads and upload-token lookups do not set a public
-  context yet. Under a non-owner role they would fail closed.
-- Audit-chain triggers currently run with invoker rights; a runtime cut-over
-  needs `SECURITY DEFINER` trigger functions or a reviewed grant.
+- The full API and Playwright suites have not run as `kuroha_app`.
+- Worker and background jobs do not have a dedicated role. The current worker
+  has no tenant database queries.
+- Restore and migration scripts still run as the owner.
 - Identity tables used by better-auth (`user`, `session`, `account`, `passkey`,
   `twoFactor`) are intentionally excluded until the web runtime has its own
   role and context.
+- Upload-token lookups and restore paths still need a system context in
+  Stage E.
 
 
 ## Why RLS is not enabled yet
@@ -81,6 +97,8 @@ A staged rollout with tests is required.
   select set_config('app.user_id', $1, true);
   select set_config('app.wiki_id', $2, true);
   select set_config('app.platform', $3, true);
+  select set_config('app.system', $4, true);
+  select set_config('app.public', $5, true);
   ```
   `true` makes the setting transaction-local so it cannot leak through the
   connection pool.
@@ -108,11 +126,14 @@ A staged rollout with tests is required.
    `media_assets`, `discussion_threads`, `discussion_posts`,
    `content_reports`, `moderation_actions`, `search_documents`.
    *Policies installed locally for content, community, media, search, tenant
-   flags, and platform bookkeeping. Public read and platform contexts remain.*
+   flags, and platform bookkeeping. Public read and platform contexts are now
+   installed in Stage D.*
 4. **Stage D - platform and background.** Explicit platform context, worker role,
    and restore/migration bypass. Add negative tests that attempt cross-tenant
    reads and writes as the runtime role and expect zero rows or an error.
-   *Not started.*
+   *Public read context, scoped platform/support context, and SECURITY DEFINER
+   audit functions are installed. A worker role and restore/migration bypass
+   remain.*
 5. **Stage E - enforce.** Set `FORCE ROW LEVEL SECURITY`, remove owner-runtime
    access, and require the full suite plus a restore drill to pass.
    *Not started.*

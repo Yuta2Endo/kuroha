@@ -79,12 +79,14 @@ export class DatabaseService implements OnModuleDestroy {
       `select set_config('app.user_id', $1, true),
               set_config('app.wiki_id', $2, true),
               set_config('app.platform', $3, true),
-              set_config('app.system', $4, true)`,
+              set_config('app.system', $4, true),
+              set_config('app.public', $5, true)`,
       [
         context.userId ?? '',
         context.wikiId ?? '',
         context.platform ? 'on' : 'off',
         context.system ? 'on' : 'off',
+        context.public ? 'on' : 'off',
       ],
     );
   }

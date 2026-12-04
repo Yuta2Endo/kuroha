@@ -66,7 +66,9 @@ try {
     `grant select, insert, update, delete
         on beta_feedback, notifications, notification_preferences, pages to ${role}`,
   );
-  await client.query(`grant select on audit_events, wikis, wiki_memberships to ${role}`);
+  await client.query(`grant select, insert on audit_events to ${role}`);
+  await client.query(`grant select on wikis, wiki_memberships to ${role}`);
+  await client.query(`grant execute on function audit_events_chain() to ${role}`);
 
   await client.query('begin');
   transactionOpen = true;
@@ -84,8 +86,9 @@ try {
   );
 
   await client.query(
-    `insert into wikis (id, slug, name, owner_user_id)
-     values ($1, $2, 'RLS Wiki A', $3), ($4, $5, 'RLS Wiki B', $6)`,
+    `insert into wikis (id, slug, name, owner_user_id, status, visibility)
+     values ($1, $2, 'RLS Wiki A', $3, 'active', 'public'),
+            ($4, $5, 'RLS Wiki B', $6, 'active', 'private')`,
     [wikiA, `rls-a-${wikiA.slice(0, 8)}`, userA, wikiB, `rls-b-${wikiB.slice(0, 8)}`, userB],
   );
 
@@ -118,15 +121,26 @@ try {
   const pageA = randomUUID();
   const pageB = randomUUID();
   await client.query(
-    `insert into pages (id, wiki_id, slug, title, created_by, updated_by)
-     values ($1, $2, 'rls-page', 'RLS Page A', $3, $3),
-            ($4, $5, 'rls-page', 'RLS Page B', $6, $6)`,
+    `insert into pages (id, wiki_id, slug, title, status, created_by, updated_by)
+     values ($1, $2, 'rls-page', 'RLS Page A', 'published', $3, $3),
+            ($4, $5, 'rls-page', 'RLS Page B', 'published', $6, $6)`,
     [pageA, wikiA, userA, pageB, wikiB, userB],
   );
 
   await client.query(`set local role ${role}`);
 
   // 1. A signed-in user with no Wiki context sees only their own rows.
+  await setContext(client, { userId: userA });
+
+  // The audit trigger is SECURITY DEFINER, so the runtime role can append an
+  // event without direct rights on audit_chain_state. The insert policy also
+  // requires the Wiki context to match the event's Wiki.
+  await setContext(client, { userId: userA, wikiId: wikiA });
+  await client.query(
+    `insert into audit_events (id, actor_user_id, wiki_id, action, target_type)
+     values ($1, $2, $3, 'rls.append', 'wiki')`,
+    [randomUUID(), userA, wikiA],
+  );
   await setContext(client, { userId: userA });
   await expectCount(
     client,
@@ -147,7 +161,7 @@ try {
     `select count(*)::integer as count from audit_events
       where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
     [userA, userB, wikiA, wikiB],
-    1,
+    2,
     'user A own audit events',
   );
   await expectCount(
@@ -233,7 +247,7 @@ try {
     `select count(*)::integer as count from audit_events
       where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
     [userA, userB, wikiA, wikiB],
-    2,
+    3,
     'wiki B audit plus user A audit',
   );
   await expectCount(
@@ -304,7 +318,7 @@ try {
     `select count(*)::integer as count from audit_events
       where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
     [userA, userB, wikiA, wikiB],
-    2,
+    3,
     'platform audit events',
   );
   await expectCount(
@@ -332,11 +346,45 @@ try {
     'system beta feedback',
   );
 
+  // 7. Public read context sees only published content in active public wikis.
+  await setContext(client, { public: true });
+  await expectCount(
+    client,
+    `select count(*)::integer as count from wikis where id in ($1, $2)`,
+    [wikiA, wikiB],
+    1,
+    'public sees only the public Wiki',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from pages where wiki_id in ($1, $2)`,
+    [wikiA, wikiB],
+    1,
+    'public sees only the public published page',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from beta_feedback where user_id in ($1, $2)`,
+    [userA, userB],
+    0,
+    'public context cannot read feedback',
+  );
+  await expectCount(
+    client,
+    `select count(*)::integer as count from audit_events
+      where actor_user_id in ($1, $2) or wiki_id in ($3, $4)`,
+    [userA, userB, wikiA, wikiB],
+    0,
+    'public context cannot read audit events',
+  );
+
   console.log('RLS verification passed:');
   console.log('  - cross-tenant select/update/delete returned no rows');
   console.log('  - cross-tenant feedback and page inserts were rejected with 42501');
   console.log('  - missing context returned no rows');
   console.log('  - Wiki context was scoped to one Wiki');
+  console.log('  - public context saw only published content in a public Wiki');
+  console.log('  - the audit trigger appended as a non-owner role');
   console.log('  - platform and system contexts saw all fixtures');
 } catch (error) {
   console.error(`RLS verification failed: ${error instanceof Error ? error.message : error}`);
@@ -366,14 +414,15 @@ try {
 
 async function setContext(
   connection,
-  { userId = '', wikiId = '', platform = false, system = false },
+  { userId = '', wikiId = '', platform = false, system = false, public: isPublic = false },
 ) {
   await connection.query(
     `select set_config('app.user_id', $1, true),
             set_config('app.wiki_id', $2, true),
             set_config('app.platform', $3, true),
-            set_config('app.system', $4, true)`,
-    [userId, wikiId, platform ? 'on' : 'off', system ? 'on' : 'off'],
+            set_config('app.system', $4, true),
+            set_config('app.public', $5, true)`,
+    [userId, wikiId, platform ? 'on' : 'off', system ? 'on' : 'off', isPublic ? 'on' : 'off'],
   );
 }
 
