@@ -162,6 +162,29 @@ describe('Step-up confirmation (e2e)', () => {
     return { 'x-test-user': user.id, 'x-test-session': sessionId };
   }
 
+  function assertionFor(
+    challenge: string,
+    credentialId = 'test-credential',
+  ): Record<string, unknown> {
+    return {
+      id: credentialId,
+      rawId: credentialId,
+      type: 'public-key',
+      response: {
+        clientDataJSON: Buffer.from(
+          JSON.stringify({
+            type: 'webauthn.get',
+            challenge,
+            origin: 'http://localhost:3000',
+            crossOrigin: false,
+          }),
+        ).toString('base64url'),
+        authenticatorData: '',
+        signature: '',
+      },
+    };
+  }
+
   async function stepUpAuditCount(userId: string, action: string): Promise<number> {
     const result = await database.query<{ count: string }>(
       `select count(*)::text as count
@@ -711,7 +734,7 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up/passkey/verify')
       .set(as(user))
-      .send({ response: {} })
+      .send({ response: assertionFor('test-challenge') })
       .expect(401);
     expect(response.body.error.code).toBe('STEP_UP_PASSKEY_INVALID');
 
@@ -732,9 +755,96 @@ describe('Step-up confirmation (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/step-up/passkey/verify')
       .set(as(user))
-      .send({ response: { id: 'other-credential' } })
+      .send({ response: assertionFor('test-challenge', 'other-credential') })
       .expect(401);
     expect(response.body.error.code).toBe('STEP_UP_PASSKEY_INVALID');
+  });
+
+  it('keeps several in-flight passkey challenges for one session', async () => {
+    const user = await createUser();
+    await createPasskey(user, 'test-credential');
+
+    const first = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/options')
+      .set(asSession(user, 'multi-session'))
+      .send({ scope: 'platform:flags_manage' })
+      .expect(200);
+
+    const second = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/options')
+      .set(asSession(user, 'multi-session'))
+      .send({ scope: 'platform:audit_read' })
+      .expect(200);
+
+    expect(second.body.challenge).not.toBe(first.body.challenge);
+
+    const stored = await database.query<{ challenge: string; scope: string }>(
+      `select challenge, scope
+         from step_up_passkey_challenges
+        where user_id = $1 and session_id = 'multi-session'
+        order by challenge`,
+      [user.id],
+    );
+
+    expect(stored.rows).toHaveLength(2);
+    expect(stored.rows.map((row) => row.challenge).sort()).toEqual(
+      [first.body.challenge, second.body.challenge].sort(),
+    );
+    expect(stored.rows.map((row) => row.scope).sort()).toEqual([
+      'platform:audit_read',
+      'platform:flags_manage',
+    ]);
+  });
+
+  it('consumes only the challenge named by the assertion', async () => {
+    const user = await createUser();
+    const sessionId = `test-session-${user.id}`;
+    await createPasskey(user, 'test-credential');
+    await insertChallenge(user.id, sessionId, 'challenge-a');
+    await insertChallenge(
+      user.id,
+      sessionId,
+      'challenge-b',
+      "now() + interval '5 minutes'",
+      'page:publish',
+    );
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/verify')
+      .set(asSession(user, sessionId))
+      .send({ response: assertionFor('challenge-a') })
+      .expect(401);
+    expect(response.body.error.code).toBe('STEP_UP_PASSKEY_INVALID');
+
+    const remaining = await database.query<{ challenge: string; scope: string }>(
+      `select challenge, scope
+         from step_up_passkey_challenges
+        where user_id = $1 and session_id = $2`,
+      [user.id, sessionId],
+    );
+    expect(remaining.rows).toEqual([{ challenge: 'challenge-b', scope: 'page:publish' }]);
+    expect(await stepUpAuditCount(user.id, 'auth.step_up')).toBe(0);
+  });
+
+  it('caps the number of in-flight passkey challenges per session', async () => {
+    const user = await createUser();
+    await createPasskey(user, 'test-credential');
+
+    for (let index = 0; index < 7; index += 1) {
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/step-up/passkey/options')
+        .set(asSession(user, 'capped-session'))
+        .send({ scope: 'platform:flags_manage' })
+        .expect(200);
+    }
+
+    const stored = await database.query<{ count: string }>(
+      `select count(*)::text as count
+         from step_up_passkey_challenges
+        where user_id = $1 and session_id = 'capped-session'`,
+      [user.id],
+    );
+    expect(stored.rows[0]?.count).toBe('5');
   });
 
   it('requires exactly one confirmation method', async () => {

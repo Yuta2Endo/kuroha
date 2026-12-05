@@ -62,10 +62,12 @@ before a production release. A checked local item is not a production guarantee.
       confirmation dialog that requests the exact platform/Wiki permission,
       retries once, and stores a grant for that permission only; unscoped and
       wildcard confirmations are rejected. The permission catalog and labels are
-      shared from `@kuroha/contracts`, so the API and web cannot drift. The dialog is exercised end to end by
-      Playwright projects on desktop and mobile that run against a step-up-enabled
-      API, including password, authenticator-code, and passkey confirmation, Escape
-      cancellation, and a keyboard focus trap.
+      shared from `@kuroha/contracts`, so the API and web cannot drift. A session
+      can hold several passkey challenges at once, each one-time and scoped, so
+      concurrent guarded actions do not invalidate each other. The dialog is
+      exercised end to end by Playwright projects on desktop and mobile that run
+      against a step-up-enabled API, including password, authenticator-code, and
+      passkey confirmation, Escape cancellation, and a keyboard focus trap.
 - [x] Account settings list active sessions and sign out every other session after
       an inline confirmation that shows how many sessions will end. Revoking one
       session also asks for an inline confirmation. A signed-in account can change

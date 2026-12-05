@@ -59,6 +59,35 @@ const ARGON_OPTIONS = {
 const TOTP_TIMEOUT_MS = 10_000;
 const PASSKEY_TIMEOUT_MS = 60_000;
 const PASSKEY_CHALLENGE_TTL_SECONDS = 300;
+const PASSKEY_CHALLENGE_LIMIT = 5;
+
+function readClientChallenge(response: Record<string, unknown>): string | null {
+  const inner = response.response;
+
+  if (!inner || typeof inner !== 'object') {
+    return null;
+  }
+
+  const clientDataJSON = (inner as Record<string, unknown>).clientDataJSON;
+
+  if (typeof clientDataJSON !== 'string' || clientDataJSON.length === 0) {
+    return null;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(clientDataJSON, 'base64url').toString('utf8'));
+
+    if (!parsed || typeof parsed !== 'object') {
+      return null;
+    }
+
+    const challenge = (parsed as Record<string, unknown>).challenge;
+
+    return typeof challenge === 'string' && challenge.length > 0 ? challenge : null;
+  } catch {
+    return null;
+  }
+}
 
 type ActiveGrantRow = {
   expires_at: Date | null;
@@ -232,17 +261,25 @@ export class StepUpService {
       userVerification: 'required',
     });
 
-    await this.database.query(
-      `insert into step_up_passkey_challenges (user_id, session_id, challenge, scope, expires_at)
-       values ($1, $2, $3, $4, now() + make_interval(secs => $5))
-       on conflict (session_id) do update
-         set user_id = excluded.user_id,
-             challenge = excluded.challenge,
-             scope = excluded.scope,
-             expires_at = excluded.expires_at,
-             created_at = now()`,
-      [userId, sessionId, options.challenge, scope, PASSKEY_CHALLENGE_TTL_SECONDS],
-    );
+    await this.database.withTransaction(async (client) => {
+      await client.query(
+        `delete from step_up_passkey_challenges
+          where session_id = $1
+            and (expires_at <= now()
+                 or id in (select id
+                             from step_up_passkey_challenges
+                            where session_id = $1
+                            order by created_at desc
+                            offset $2))`,
+        [sessionId, PASSKEY_CHALLENGE_LIMIT - 1],
+      );
+
+      await client.query(
+        `insert into step_up_passkey_challenges (user_id, session_id, challenge, scope, expires_at)
+         values ($1, $2, $3, $4, now() + make_interval(secs => $5))`,
+        [userId, sessionId, options.challenge, scope, PASSKEY_CHALLENGE_TTL_SECONDS],
+      );
+    });
 
     return options;
   }
@@ -254,11 +291,23 @@ export class StepUpService {
   ): Promise<StepUpStatus> {
     await this.enforceRateLimit(userId);
 
+    const submittedChallenge = readClientChallenge(response);
+
+    if (!submittedChallenge) {
+      throw new HttpException(
+        {
+          code: 'STEP_UP_PASSKEY_CHALLENGE_INVALID',
+          message: 'Passkey confirmation expired. Try again.',
+        },
+        400,
+      );
+    }
+
     const challenge = await this.database.query<{ challenge: string; scope: string }>(
       `delete from step_up_passkey_challenges
-        where user_id = $1 and session_id = $2 and expires_at > now()
+        where user_id = $1 and session_id = $2 and challenge = $3 and expires_at > now()
         returning challenge, scope`,
-      [userId, sessionId],
+      [userId, sessionId, submittedChallenge],
     );
 
     if (challenge.rows.length === 0) {

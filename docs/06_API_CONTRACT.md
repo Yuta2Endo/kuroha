@@ -224,7 +224,11 @@ TOTP secret. Passkey confirmation uses
 `POST /api/v1/auth/step-up/passkey/options` with a required `{scope}` body, which
 creates a one-time challenge bound to the session and that scope, then
 `POST /api/v1/auth/step-up/passkey/verify` with
-`{response}`. The API verifies the assertion with `@simplewebauthn/server`
+`{response}`. A session may hold up to five in-flight challenges, so concurrent
+guarded actions can each request confirmation without replacing one another; each
+challenge is consumed independently, selected by the `challenge` in
+`response.response.clientDataJSON`. The API verifies the assertion with
+`@simplewebauthn/server`
 against the credential owned by the authenticated user, requires user
 verification, and updates the signature counter. The challenge expires after five
 minutes and is consumed even when verification fails. Errors: 400
