@@ -4,6 +4,8 @@ import { Container, SectionHeading } from '@kuroha/ui';
 
 import { RegisterForm } from '@/components/auth/register-form';
 import { createPageMetadata } from '@/lib/metadata';
+import { t } from '@/lib/i18n';
+import { getLocale } from '@/lib/locale';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'Create account',
@@ -11,17 +13,18 @@ export const metadata: Metadata = createPageMetadata({
   path: '/register',
 });
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  const locale = await getLocale();
   return (
     <Container className="py-16 sm:py-20">
       <SectionHeading
         as="h1"
-        eyebrow="Account"
-        title="Create an account"
-        description="Registration requires a verified email address. Passwords are hashed with Argon2id and never stored in plain text."
+        eyebrow={t(locale, 'nav.account')}
+        title={t(locale, 'auth.registerTitle')}
+        description={t(locale, 'auth.registerDesc')}
       />
       <div className="mt-8">
-        <RegisterForm />
+        <RegisterForm locale={locale} />
       </div>
     </Container>
   );

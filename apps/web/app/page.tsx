@@ -31,6 +31,7 @@ import { DemoBanner } from '@/components/demo-banner';
 import { Hero } from '@/components/hero';
 import { WikiCard } from '@/components/wiki-card';
 import { createPageMetadata } from '@/lib/metadata';
+import { getLocale } from '@/lib/locale';
 import {
   getFeaturedWikis,
   getPortalData,
@@ -45,7 +46,9 @@ export const metadata: Metadata = createPageMetadata({
   path: '/',
 });
 
-export default function HomePage() {
+export default async function HomePage() {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const data = getPortalData();
   const featuredWikis = getFeaturedWikis(data);
   const trendingArticles = getTrendingArticles(data);
@@ -54,7 +57,7 @@ export default function HomePage() {
   return (
     <>
       <DemoBanner />
-      <Hero />
+      <Hero locale={locale} />
 
       <Container className="space-y-20 py-16 sm:py-20">
         {!data.demo ? (
