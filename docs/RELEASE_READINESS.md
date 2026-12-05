@@ -31,7 +31,8 @@ before a production release. A checked local item is not a production guarantee.
       the total matching count, and has pagination cursors bound to the active
       filters. A step-up confirmation names the permission it unlocked.
 - [x] Platform audit history shows the total matching count, and its pagination
-      cursors are bound to the active filters.
+      cursors are bound to the active filters. Paging keeps using the applied
+      filters even after the form is edited without a new search.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.
 - [x] Metrics can be protected with `METRICS_TOKEN`.
 - [x] Unsafe API requests with a foreign `Origin` are rejected.

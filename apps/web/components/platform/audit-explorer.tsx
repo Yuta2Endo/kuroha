@@ -25,6 +25,26 @@ import {
   thClassName,
 } from './platform-shared';
 
+type AuditFilters = {
+  action: string;
+  actorUserId: string;
+  wikiId: string;
+  targetType: string;
+  from: string;
+  to: string;
+  limit: string;
+};
+
+const EMPTY_FILTERS: AuditFilters = {
+  action: '',
+  actorUserId: '',
+  wikiId: '',
+  targetType: '',
+  from: '',
+  to: '',
+  limit: '50',
+};
+
 export function AuditExplorer() {
   const [events, setEvents] = useState<PlatformAuditEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -38,23 +58,24 @@ export function AuditExplorer() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [limit, setLimit] = useState('50');
+  const [applied, setApplied] = useState<AuditFilters>(EMPTY_FILTERS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function load(reset: boolean) {
+  async function load(reset: boolean, filters: AuditFilters = applied) {
     setLoading(true);
     setError(null);
     try {
       const page = await listPlatformAudit({
-        action,
-        actorUserId,
-        wikiId,
-        targetType,
-        from: from ? new Date(from).toISOString() : undefined,
-        to: to ? new Date(to).toISOString() : undefined,
+        action: filters.action,
+        actorUserId: filters.actorUserId,
+        wikiId: filters.wikiId,
+        targetType: filters.targetType,
+        from: filters.from ? new Date(filters.from).toISOString() : undefined,
+        to: filters.to ? new Date(filters.to).toISOString() : undefined,
         cursor: reset ? undefined : (cursor ?? undefined),
-        limit: Number(limit) || 50,
+        limit: Number(filters.limit) || 50,
       });
       setEvents((current) => (reset ? page.events : [...current, ...page.events]));
       setCursor(page.nextCursor);
@@ -95,7 +116,9 @@ export function AuditExplorer() {
 
   function applyFilters(event: React.FormEvent) {
     event.preventDefault();
-    void load(true);
+    const next = { action, actorUserId, wikiId, targetType, from, to, limit };
+    setApplied(next);
+    void load(true, next);
   }
 
   return (
