@@ -45,7 +45,7 @@ export default async function ModerationPage({ params }: PageProps) {
         </Link>
       </p>
       <div className="mt-8">
-        <ModerationQueue slug={slug} />
+        <ModerationQueue slug={slug} locale={locale} />
       </div>
     </Container>
   );

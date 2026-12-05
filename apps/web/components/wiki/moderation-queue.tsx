@@ -7,35 +7,41 @@ import type { ModerationActionType, ModerationQueue } from '@kuroha/contracts';
 import { Alert, Badge, Button, Card, CardContent, Textarea } from '@kuroha/ui';
 
 import { applyModerationAction, getModerationQueue } from '@/lib/community-api';
+import type { Locale } from '@/lib/i18n';
 import { listMyWikis } from '@/lib/wiki-api';
 
+function tr(locale: Locale | undefined, en: string, ru: string): string {
+  return locale === 'ru' ? ru : en;
+}
+
 const ACTIONS = [
-  { value: 'hide_thread', label: 'Hide thread', target: 'thread' },
-  { value: 'restore_thread', label: 'Restore thread', target: 'thread' },
-  { value: 'lock_thread', label: 'Lock thread', target: 'thread' },
-  { value: 'unlock_thread', label: 'Unlock thread', target: 'thread' },
-  { value: 'hide_post', label: 'Hide post', target: 'post' },
-  { value: 'restore_post', label: 'Restore post', target: 'post' },
-  { value: 'resolve_report', label: 'Resolve report', target: 'report' },
-  { value: 'dismiss_report', label: 'Dismiss report', target: 'report' },
-  { value: 'escalate_report', label: 'Escalate report', target: 'report' },
+  { value: 'hide_thread', label: 'Hide thread', ru: 'Скрыть тему', target: 'thread' },
+  { value: 'restore_thread', label: 'Restore thread', ru: 'Восстановить тему', target: 'thread' },
+  { value: 'lock_thread', label: 'Lock thread', ru: 'Закрыть тему', target: 'thread' },
+  { value: 'unlock_thread', label: 'Unlock thread', ru: 'Открыть тему', target: 'thread' },
+  { value: 'hide_post', label: 'Hide post', ru: 'Скрыть пост', target: 'post' },
+  { value: 'restore_post', label: 'Restore post', ru: 'Восстановить пост', target: 'post' },
+  { value: 'resolve_report', label: 'Resolve report', ru: 'Решить жалобу', target: 'report' },
+  { value: 'dismiss_report', label: 'Dismiss report', ru: 'Отклонить жалобу', target: 'report' },
+  { value: 'escalate_report', label: 'Escalate report', ru: 'Эскалировать жалобу', target: 'report' },
 ] as const;
 
 const REASONS = [
-  { value: 'spam', label: 'Spam' },
-  { value: 'abuse', label: 'Abuse' },
-  { value: 'harassment', label: 'Harassment' },
-  { value: 'misinformation', label: 'Misinformation' },
-  { value: 'off_topic', label: 'Off topic' },
-  { value: 'policy', label: 'Policy' },
-  { value: 'other', label: 'Other' },
+  { value: 'spam', label: 'Spam', ru: 'Спам' },
+  { value: 'abuse', label: 'Abuse', ru: 'Оскорбления' },
+  { value: 'harassment', label: 'Harassment', ru: 'Преследование' },
+  { value: 'misinformation', label: 'Misinformation', ru: 'Дезинформация' },
+  { value: 'off_topic', label: 'Off topic', ru: 'Не по теме' },
+  { value: 'policy', label: 'Policy', ru: 'Нарушение правил' },
+  { value: 'other', label: 'Other', ru: 'Другое' },
 ];
 
 function formatDate(value: string): string {
   return new Date(value).toISOString().slice(0, 10);
 }
 
-export function ModerationQueue({ slug }: { slug: string }) {
+export function ModerationQueue({ slug, locale }: { slug: string; locale?: Locale }) {
+  const ru = locale === 'ru';
   const [wikiId, setWikiId] = useState<string | null>(null);
   const [queue, setQueue] = useState<ModerationQueue | null>(null);
   const [status, setStatus] = useState<string>('open');
@@ -52,7 +58,9 @@ export function ModerationQueue({ slug }: { slug: string }) {
         const wikis = await listMyWikis();
         const wiki = wikis.find((candidate) => candidate.slug === slug);
         if (!wiki) {
-          throw new Error('You do not have access to this Wiki.');
+          throw new Error(
+            tr(locale, 'You do not have access to this Wiki.', 'У вас нет доступа к этой вики.'),
+          );
         }
         if (cancelled) {
           return;
@@ -65,7 +73,13 @@ export function ModerationQueue({ slug }: { slug: string }) {
       } catch (caught) {
         if (!cancelled) {
           setError(
-            caught instanceof Error ? caught.message : 'The moderation queue could not load.',
+            caught instanceof Error
+              ? caught.message
+              : tr(
+                  locale,
+                  'The moderation queue could not load.',
+                  'Не удалось загрузить очередь модерации.',
+                ),
           );
         }
       } finally {
@@ -100,10 +114,14 @@ export function ModerationQueue({ slug }: { slug: string }) {
         reasonCode,
         reasonText,
       });
-      setNotice('Moderation action recorded in the audit log.');
+      setNotice(tr(locale, 'Moderation action recorded in the audit log.', 'Действие модерации записано в журнал аудита.'));
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The moderation action failed.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : tr(locale, 'The moderation action failed.', 'Не удалось выполнить действие модерации.'),
+      );
     } finally {
       setBusyReport(null);
     }
@@ -113,7 +131,9 @@ export function ModerationQueue({ slug }: { slug: string }) {
     return (
       <Card>
         <CardContent className="space-y-3 p-6" aria-busy="true" aria-live="polite">
-          <p className="text-sm text-text-muted">Loading the moderation queue.</p>
+          <p className="text-sm text-text-muted">
+            {tr(locale, 'Loading the moderation queue.', 'Загрузка очереди модерации.')}
+          </p>
           <div className="h-24 animate-pulse rounded-[var(--radius-control)] bg-surface-2" />
         </CardContent>
       </Card>
@@ -129,7 +149,11 @@ export function ModerationQueue({ slug }: { slug: string }) {
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {notice ? <Alert variant="success">{notice}</Alert> : null}
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter reports">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label={tr(locale, 'Filter reports', 'Фильтр жалоб')}
+      >
         {['open', 'escalated', 'resolved', 'dismissed', 'all'].map((value) => (
           <Button
             key={value}
@@ -138,11 +162,17 @@ export function ModerationQueue({ slug }: { slug: string }) {
             aria-pressed={status === value}
             onClick={() => setStatus(value)}
           >
-            {value.charAt(0).toUpperCase() + value.slice(1)}
+            {ru
+              ? ({ open: 'Открытые', escalated: 'Эскалированные', resolved: 'Решённые', dismissed: 'Отклонённые', all: 'Все' }[value] ?? value)
+              : value.charAt(0).toUpperCase() + value.slice(1)}
           </Button>
         ))}
         <span className="ml-auto text-sm text-text-muted">
-          {queue ? `${queue.openCount} open · ${queue.escalatedCount} escalated` : null}
+          {queue
+            ? ru
+              ? `${queue.openCount} открытых · ${queue.escalatedCount} эскалированных`
+              : `${queue.openCount} open · ${queue.escalatedCount} escalated`
+            : null}
         </span>
       </div>
 
@@ -150,7 +180,7 @@ export function ModerationQueue({ slug }: { slug: string }) {
         <Card>
           <CardContent className="flex items-center gap-3 p-6 text-sm text-text-muted">
             <ShieldCheck className="size-5" aria-hidden="true" />
-            No reports in this view.
+            {tr(locale, 'No reports in this view.', 'В этом представлении жалоб нет.')}
           </CardContent>
         </Card>
       ) : null}
@@ -172,14 +202,21 @@ export function ModerationQueue({ slug }: { slug: string }) {
                               : 'neutral'
                         }
                       >
-                        {report.status}
+                        {ru
+                          ? ({ open: 'открыта', escalated: 'эскалирована', resolved: 'решена', dismissed: 'отклонена' }[report.status] ?? report.status)
+                          : report.status}
                       </Badge>
-                      <Badge variant="neutral">{report.targetType}</Badge>
+                      <Badge variant="neutral">
+                        {ru
+                          ? ({ thread: 'обсуждение', post: 'пост', page: 'страница' }[report.targetType] ?? report.targetType)
+                          : report.targetType}
+                      </Badge>
                     </div>
                     <p className="mt-2 font-medium text-text">{report.targetPreview}</p>
                     <p className="mt-1 text-sm text-text-muted">
-                      Reported by {report.reporterName} for {report.reasonCode} on{' '}
-                      {formatDate(report.createdAt)}
+                      {ru
+                        ? `Жалоба от ${report.reporterName} за ${report.reasonCode} · ${formatDate(report.createdAt)}`
+                        : `Reported by ${report.reporterName} for ${report.reasonCode} on ${formatDate(report.createdAt)}`}
                     </p>
                     {report.reasonText ? (
                       <p className="mt-2 rounded-[var(--radius-control)] bg-surface-2 p-3 text-sm text-text">
@@ -195,6 +232,7 @@ export function ModerationQueue({ slug }: { slug: string }) {
                     targetType={report.targetType}
                     busy={busyReport === report.id}
                     onAct={act}
+                    locale={locale}
                   />
                 ) : null}
               </CardContent>
@@ -211,10 +249,12 @@ function ReportActionForm({
   targetType,
   busy,
   onAct,
+  locale,
 }: {
   reportId: string;
   targetType: 'thread' | 'post' | 'page';
   busy: boolean;
+  locale?: Locale;
   onAct: (
     reportId: string,
     action: string,
@@ -222,6 +262,7 @@ function ReportActionForm({
     reasonText: string,
   ) => Promise<void>;
 }) {
+  const ru = locale === 'ru';
   const available = ACTIONS.filter(
     (action) => action.target === 'report' || action.target === targetType,
   );
@@ -234,7 +275,7 @@ function ReportActionForm({
     <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
       <div>
         <label htmlFor={`${id}-action`} className="text-sm font-medium text-text">
-          Action
+          {tr(locale, 'Action', 'Действие')}
         </label>
         <select
           id={`${id}-action`}
@@ -244,14 +285,14 @@ function ReportActionForm({
         >
           {available.map((item) => (
             <option key={item.value} value={item.value}>
-              {item.label}
+              {ru ? item.ru : item.label}
             </option>
           ))}
         </select>
       </div>
       <div>
         <label htmlFor={`${id}-reason`} className="text-sm font-medium text-text">
-          Reason code
+          {tr(locale, 'Reason code', 'Код причины')}
         </label>
         <select
           id={`${id}-reason`}
@@ -261,14 +302,14 @@ function ReportActionForm({
         >
           {REASONS.map((reason) => (
             <option key={reason.value} value={reason.value}>
-              {reason.label}
+              {ru ? reason.ru : reason.label}
             </option>
           ))}
         </select>
       </div>
       <div className="sm:col-span-2">
         <Textarea
-          label="Moderator note (optional)"
+          label={tr(locale, 'Moderator note (optional)', 'Заметка модератора (необязательно)')}
           value={reasonText}
           onChange={(event) => setReasonText(event.target.value)}
           maxLength={1000}
@@ -280,7 +321,7 @@ function ReportActionForm({
           isLoading={busy}
           onClick={() => void onAct(reportId, action, reasonCode, reasonText)}
         >
-          Apply action
+          {tr(locale, 'Apply action', 'Применить действие')}
         </Button>
       </div>
     </div>
