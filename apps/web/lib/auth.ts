@@ -263,7 +263,9 @@ export const auth = betterAuth({
     database: {
       generateId: 'uuid',
     },
-    useSecureCookies: process.env.NODE_ENV === 'production',
+    useSecureCookies:
+      process.env.BETTER_AUTH_URL?.startsWith('https://') ??
+      process.env.NODE_ENV === 'production',
     defaultCookieAttributes: {
       httpOnly: true,
       sameSite: 'lax',
