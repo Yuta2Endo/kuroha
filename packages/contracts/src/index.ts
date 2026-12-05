@@ -29,6 +29,16 @@ export const apiEnvSchema = z
     PASSKEY_ORIGIN: z.url().optional(),
     DATABASE_URL: z.string().min(1),
     MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().min(1).default('auto'),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     METRICS_TOKEN: z.string().min(16).optional(),
     CURSOR_HMAC_SECRET: z.string().min(16).optional(),
     CURSOR_HMAC_SECRET_PREVIOUS: z.string().min(16).optional(),
@@ -102,6 +112,17 @@ export const apiEnvSchema = z
         path: ['REQUIRE_WIKI_STEP_UP'],
         message: 'REQUIRE_WIKI_STEP_UP must be true in production.',
       });
+    }
+    if (env.STORAGE_DRIVER === 's3') {
+      for (const key of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+        if (!env[key]) {
+          context.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required when STORAGE_DRIVER=s3.`,
+          });
+        }
+      }
     }
   });
 

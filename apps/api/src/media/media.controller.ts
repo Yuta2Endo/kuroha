@@ -124,6 +124,6 @@ export class PublicMediaController {
       'X-Content-Type-Options': 'nosniff',
       'X-Robots-Tag': 'noindex',
     });
-    return new StreamableFile(this.storage.createReadStream(file.storageKey));
+    return new StreamableFile(await this.storage.createReadStream(file.storageKey));
   }
 }
