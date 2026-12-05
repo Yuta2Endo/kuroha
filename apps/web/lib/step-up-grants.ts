@@ -15,12 +15,14 @@ export function shouldRevokeStepUpGrants(action: AuthAuditAction): boolean {
 }
 
 /**
- * Deletes every step-up grant owned by the account.
+ * Deletes every step-up grant and in-flight passkey challenge owned by the
+ * account.
  *
  * The web process has no request-scoped RLS context, so the actor is set for
  * this transaction only. Removing all grants is deliberate: a credential change
  * or removed factor must not leave another session with a confirmation that was
- * obtained before the change.
+ * obtained before the change. Pending passkey challenges are discarded too, so
+ * an assertion requested before the change cannot mint a fresh grant after it.
  */
 export async function revokeStepUpGrantsForUser(
   userId: string,
@@ -32,6 +34,7 @@ export async function revokeStepUpGrantsForUser(
     await client.query('begin');
     await client.query("select set_config('app.user_id', $1, true)", [userId]);
     const result = await client.query('delete from step_up_grants where user_id = $1', [userId]);
+    await client.query('delete from step_up_passkey_challenges where user_id = $1', [userId]);
     await client.query('commit');
     return result.rowCount ?? 0;
   } catch (error) {

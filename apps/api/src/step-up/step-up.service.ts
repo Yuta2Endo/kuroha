@@ -161,6 +161,10 @@ export class StepUpService {
         'delete from step_up_grants where user_id = $1 and session_id = $2 returning session_id',
         [userId, sessionId],
       );
+      await client.query(
+        'delete from step_up_passkey_challenges where user_id = $1 and session_id = $2',
+        [userId, sessionId],
+      );
 
       if (removed.rows.length > 0) {
         await client.query(

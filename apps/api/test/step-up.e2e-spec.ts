@@ -472,6 +472,46 @@ describe('Step-up confirmation (e2e)', () => {
     expect(stillActive.body.active).toBe(true);
   });
 
+  it('deletes in-flight passkey challenges when locking a session', async () => {
+    const user = await createUser();
+    await createPasskey(user, 'test-credential');
+
+    const first = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/options')
+      .set(asSession(user, 'lock-session-a'))
+      .send({ scope: 'platform:flags_manage' })
+      .expect(200);
+    const second = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/options')
+      .set(asSession(user, 'lock-session-b'))
+      .send({ scope: 'page:publish' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .delete('/api/v1/auth/step-up')
+      .set(asSession(user, 'lock-session-a'))
+      .expect(200);
+
+    const remaining = await database.query<{ session_id: string; challenge: string }>(
+      `select session_id, challenge
+         from step_up_passkey_challenges
+        where user_id = $1
+        order by session_id`,
+      [user.id],
+    );
+    expect(remaining.rows).toEqual([
+      { session_id: 'lock-session-b', challenge: second.body.challenge },
+    ]);
+
+    const rejected = await request(app.getHttpServer())
+      .post('/api/v1/auth/step-up/passkey/verify')
+      .set(asSession(user, 'lock-session-a'))
+      .send({ response: assertionFor(first.body.challenge) })
+      .expect(400);
+    expect(rejected.body.error.code).toBe('STEP_UP_PASSKEY_CHALLENGE_INVALID');
+    expect(await stepUpAuditCount(user.id, 'auth.step_up')).toBe(0);
+  });
+
   it('requires a grant for privileged Wiki mutations', async () => {
     const owner = await createUser();
     await createPassword(owner);

@@ -55,10 +55,11 @@ before a production release. A checked local item is not a production guarantee.
 - [x] A separate step-up challenge re-confirms the account with its password, a
       fresh authenticator (TOTP) code, or a passkey assertion before privileged
       platform and Wiki mutations; an active grant can be revoked for the current
-      session from account settings, and the confirmation dialog offers only the
-      methods configured for the account. A password change or reset, second-factor
+      session from account settings, which also discards that session's pending
+      passkey challenges, and the confirmation dialog offers only the methods
+      configured for the account. A password change or reset, second-factor
       disable, passkey removal, or backup-code regeneration revokes every
-      step-up grant for the account. Normal privileged actions open a
+      step-up grant and pending passkey challenge for the account. Normal privileged actions open a
       confirmation dialog that requests the exact platform/Wiki permission,
       retries once, and stores a grant for that permission only; unscoped and
       wildcard confirmations are rejected. The permission catalog and labels are

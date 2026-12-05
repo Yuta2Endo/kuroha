@@ -85,7 +85,7 @@ describe('revokeStepUpGrantsForAuthEntry', () => {
 });
 
 describe('revokeStepUpGrantsForUser', () => {
-  it('deletes the user grants in an actor-scoped transaction', async () => {
+  it('deletes the user grants and passkey challenges in an actor-scoped transaction', async () => {
     const { database, query, release } = fakeDatabase();
 
     await expect(revokeStepUpGrantsForUser(USER_ID, database)).resolves.toBe(2);
@@ -94,15 +94,28 @@ describe('revokeStepUpGrantsForUser', () => {
       'begin',
       "select set_config('app.user_id', $1, true)",
       'delete from step_up_grants where user_id = $1',
+      'delete from step_up_passkey_challenges where user_id = $1',
       'commit',
     ]);
     expect(query.mock.calls[1]?.[1]).toEqual([USER_ID]);
     expect(query.mock.calls[2]?.[1]).toEqual([USER_ID]);
+    expect(query.mock.calls[3]?.[1]).toEqual([USER_ID]);
     expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('rolls back, releases the connection, and rethrows a delete failure', async () => {
     const { database, query, release } = fakeDatabase('delete from step_up_grants');
+
+    await expect(revokeStepUpGrantsForUser(USER_ID, database)).rejects.toThrow(
+      'database unavailable',
+    );
+
+    expect(query.mock.calls.map(([text]) => text)).toContain('rollback');
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('rolls back when the passkey challenge delete fails', async () => {
+    const { database, query, release } = fakeDatabase('delete from step_up_passkey_challenges');
 
     await expect(revokeStepUpGrantsForUser(USER_ID, database)).rejects.toThrow(
       'database unavailable',

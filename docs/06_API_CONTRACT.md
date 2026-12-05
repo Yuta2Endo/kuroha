@@ -212,10 +212,11 @@ Wiki permission, with labels from the same package). A missing scope is a `VALID
 unknown scope returns 400 `STEP_UP_SCOPE_INVALID`; an empty scope is rejected the
 same way. The grant is bound to that permission. Grants expire after
 `STEP_UP_TTL_SECONDS` (60-3600, default 600). `DELETE` revokes only the current
-session's grants, is idempotent, and writes `auth.step_up_revoked` when a grant
-existed. A password change or reset, disabling two-factor authentication,
-removing a passkey, or regenerating backup codes also deletes every step-up
-grant for the account, not only the current session. The cleanup and its
+session's grants and deletes its in-flight passkey challenges, is idempotent, and
+writes `auth.step_up_revoked` when a grant existed. A password change or reset,
+disabling two-factor authentication, removing a passkey, or regenerating backup
+codes also deletes every step-up grant and pending passkey challenge for the
+account, not only the current session. The cleanup and its
 `auth.step_up_revoked` audit row (with the triggering action and removed count)
 are best-effort and never fail the credential change. The code path forwards the
 raw session cookie to Better Auth
