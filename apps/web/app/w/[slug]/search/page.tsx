@@ -8,6 +8,7 @@ import { Alert, buttonVariants, Container, EmptyState } from '@kuroha/ui';
 
 import { SearchForm } from '@/components/search-form';
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicWiki, searchPublicWiki, WikiApiError } from '@/lib/wiki-api';
 
@@ -33,6 +34,8 @@ export async function generateMetadata({ params }: WikiSearchPageProps): Promise
 export default async function WikiSearchPage({ params, searchParams }: WikiSearchPageProps) {
   const { slug } = await params;
   const query = getQuery(await searchParams);
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const wiki = await getPublicWiki(slug);
   if (!wiki) {
     notFound();
@@ -47,7 +50,7 @@ export default async function WikiSearchPage({ params, searchParams }: WikiSearc
       error =
         searchError instanceof WikiApiError
           ? searchError.message
-          : 'Search is temporarily unavailable.';
+          : ru ? 'Поиск временно недоступен.' : 'Search is temporarily unavailable.';
     }
   }
 
@@ -61,17 +64,18 @@ export default async function WikiSearchPage({ params, searchParams }: WikiSearc
           >
             {wiki.name}
           </Link>{' '}
-          / Search
+          / {ru ? 'Поиск' : 'Search'}
         </p>
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-text">
-          Search this Wiki
+          {ru ? 'Поиск по вики' : 'Search this Wiki'}
         </h1>
         <div className="mt-6 max-w-2xl">
           <SearchForm
             id="wiki-search-input"
             action={`/w/${slug}/search`}
-            label={`Search ${wiki.name}`}
+            label={ru ? `Поиск по ${wiki.name}` : `Search ${wiki.name}`}
             defaultValue={query}
+            locale={locale}
           />
         </div>
 
@@ -84,16 +88,16 @@ export default async function WikiSearchPage({ params, searchParams }: WikiSearc
         {query && results ? (
           <div className="mt-10 max-w-3xl space-y-6">
             <p className="text-sm text-text-muted" aria-live="polite">
-              {results.total} {results.total === 1 ? 'result' : 'results'} in this Wiki.
+              {results.total} {ru ? (results.total === 1 ? 'результат' : 'результатов') : (results.total === 1 ? 'result' : 'results')} {ru ? 'в этой вики.' : 'in this Wiki.'}
             </p>
             {results.total === 0 ? (
               <EmptyState
                 icon={<SearchX className="size-8" aria-hidden="true" />}
-                title="No published articles match"
-                description={`Nothing published in ${wiki.name} matches "${results.query}".`}
+                title={ru ? 'Ничего не найдено' : 'No published articles match'}
+                description={ru ? `В ${wiki.name} нет опубликованных статей по запросу "${results.query}".` : `Nothing published in ${wiki.name} matches "${results.query}".`}
                 action={
                   <Link href={`/w/${slug}`} className={buttonVariants({ variant: 'secondary' })}>
-                    Back to the Wiki
+                    {ru ? 'Назад к вики' : 'Back to the Wiki'}
                   </Link>
                 }
               />
@@ -113,7 +117,7 @@ export default async function WikiSearchPage({ params, searchParams }: WikiSearc
                       {article.summary || article.snippet}
                     </p>
                     <p className="mt-2 text-xs text-text-subtle">
-                      Updated {new Date(article.updatedAt).toLocaleDateString('en')}
+                      {ru ? 'Обновлено' : 'Updated'} {new Date(article.updatedAt).toLocaleDateString(ru ? 'ru' : 'en')}
                     </p>
                   </article>
                 ))}
