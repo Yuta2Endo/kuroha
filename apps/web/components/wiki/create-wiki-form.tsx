@@ -17,6 +17,7 @@ import {
 } from '@kuroha/ui';
 
 import { createWiki, WikiApiError } from '@/lib/wiki-api';
+import type { Locale } from '@/lib/i18n';
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 
@@ -31,7 +32,7 @@ function slugify(value: string): string {
     .replace(/-+$/g, '');
 }
 
-export function CreateWikiForm() {
+export function CreateWikiForm({ locale = 'en' }: { locale?: Locale } = {}) {
   const router = useRouter();
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -86,14 +87,14 @@ export function CreateWikiForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Create your Wiki</CardTitle>
+        <CardTitle>{locale==='ru' ? 'Создайте вики' : 'Create your Wiki'}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <Input
               id="wiki-name"
-              label="Wiki name"
+              label={locale==='ru' ? 'Название вики' : 'Wiki name'}
               value={name}
               onChange={(event) => handleName(event.target.value)}
               maxLength={120}
@@ -105,7 +106,7 @@ export function CreateWikiForm() {
           <div>
             <Input
               id="wiki-slug"
-              label="Address"
+              label={locale==='ru' ? 'Адрес' : 'Address'}
               hint={`Your Wiki will live at kuroha.org/w/${slug || 'your-address'}. 3-63 lowercase letters, numbers, or hyphens. The address cannot be changed later without owner support.`}
               value={slug}
               onChange={(event) => {
@@ -123,7 +124,7 @@ export function CreateWikiForm() {
           <div>
             <Textarea
               id="wiki-description"
-              label="Purpose (optional)"
+              label={locale==='ru' ? 'Назначение (необязательно)' : 'Purpose (optional)'}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={4}
@@ -151,7 +152,7 @@ export function CreateWikiForm() {
             isLoading={busy}
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
           >
-            Create Wiki
+            {locale==='ru' ? 'Создать вики' : 'Create Wiki'}
           </Button>
         </form>
       </CardContent>
