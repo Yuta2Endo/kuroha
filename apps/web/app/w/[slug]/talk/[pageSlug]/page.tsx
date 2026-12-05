@@ -9,6 +9,7 @@ import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
 import { getPublicDiscussions } from '@/lib/community-api';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicPage, getPublicWiki } from '@/lib/wiki-api';
+import { getLocale } from '@/lib/locale';
 
 type TalkPageProps = {
   params: Promise<{ slug: string; pageSlug: string }>;
@@ -25,6 +26,8 @@ export async function generateMetadata({ params }: TalkPageProps): Promise<Metad
 
 export default async function TalkPage({ params }: TalkPageProps) {
   const { slug, pageSlug } = await params;
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const [wiki, page] = await Promise.all([getPublicWiki(slug), getPublicPage(slug, pageSlug)]);
   if (!wiki || !page) {
     notFound();
@@ -48,14 +51,15 @@ export default async function TalkPage({ params }: TalkPageProps) {
           >
             {page.title}
           </Link>{' '}
-          / Talk
+          / {ru ? 'Обсуждение' : 'Talk'}
         </p>
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-text">
-          Talk: {page.title}
+          {ru ? 'Обсуждение' : 'Talk'}: {page.title}
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-text-muted">
-          Discuss improvements, sources, and open questions about this article. Reports go to this
-          Wiki&apos;s moderators.
+          {ru
+            ? 'Обсуждайте улучшения, источники и вопросы по этой статье. Жалобы поступают модераторам этой вики.'
+            : "Discuss improvements, sources, and open questions about this article. Reports go to this Wiki's moderators."}
         </p>
         <div className="mt-8">
           <TalkForum
