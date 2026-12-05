@@ -115,13 +115,14 @@ the managed database and real data, a managed restore drill, and a future
 worker/system role when the worker gains tenant queries.
 
 **Why local code is not enough:** local enforcement is complete, including
-forced policies, a non-owner runtime role, app-role suites, and a restore drill.
-The remaining risk is a policy that is too permissive or a managed environment
-that differs from local PostgreSQL.
+forced policies, a non-owner runtime role, app-role suites, a restore drill, and
+an exhaustive table inventory guard. The remaining risk is a policy that is too
+permissive or a managed environment that differs from local PostgreSQL.
 
-**Closes when:** the policies are reviewed against the managed database, a
-production restore drill passes with approved RPO/RTO, and the owner confirms the
-runtime role split and residual risk.
+**Closes when:** the policies are reviewed against the managed database using
+`docs/operations/PRODUCTION_RLS_REVIEW.md`, a production restore drill passes
+with approved RPO/RTO, and the owner confirms the runtime role split and residual
+risk.
 
 ## Owner decision sheet
 
