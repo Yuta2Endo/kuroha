@@ -642,6 +642,78 @@ export const PLATFORM_PERMISSIONS = [
 ] as const;
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 
+export const WIKI_PERMISSIONS = [
+  'wiki:read',
+  'wiki:update',
+  'wiki:manage_members',
+  'wiki:manage_domains',
+  'wiki:manage_lifecycle',
+  'wiki:audit_read',
+  'wiki:export',
+  'page:read',
+  'page:create',
+  'page:update',
+  'page:submit',
+  'page:review',
+  'page:publish',
+  'page:archive',
+  'media:read',
+  'media:upload',
+  'media:manage',
+  'search:reindex',
+  'community:read',
+  'community:post',
+  'community:moderate',
+  'community:settings',
+] as const;
+export type WikiPermission = (typeof WIKI_PERMISSIONS)[number];
+
+export const STEP_UP_SCOPES = [...PLATFORM_PERMISSIONS, ...WIKI_PERMISSIONS] as const;
+export type StepUpScope = (typeof STEP_UP_SCOPES)[number];
+
+export const STEP_UP_SCOPE_LABELS: Record<StepUpScope, string> = {
+  'platform:tenants_read': 'view tenant details',
+  'platform:tenants_manage': 'manage tenant lifecycle',
+  'platform:support_access': 'manage support access',
+  'platform:audit_read': 'review platform audit logs',
+  'platform:flags_manage': 'manage feature flags',
+  'platform:staff_manage': 'manage platform staff',
+  'platform:access_review': 'review platform access',
+  'platform:feedback_manage': 'triage beta feedback',
+  'wiki:read': 'view this Wiki',
+  'wiki:update': 'change Wiki settings',
+  'wiki:manage_members': 'manage Wiki members',
+  'wiki:manage_domains': 'manage Wiki domains',
+  'wiki:manage_lifecycle': 'change the Wiki lifecycle',
+  'wiki:audit_read': 'review Wiki audit logs',
+  'wiki:export': 'export the Wiki archive',
+  'page:read': 'view pages',
+  'page:create': 'create pages',
+  'page:update': 'edit pages',
+  'page:submit': 'submit pages for review',
+  'page:review': 'review a page',
+  'page:publish': 'publish a page',
+  'page:archive': 'archive a page',
+  'media:read': 'view Wiki media',
+  'media:upload': 'upload Wiki media',
+  'media:manage': 'manage Wiki media',
+  'search:reindex': 'rebuild the Wiki search index',
+  'community:read': 'view community content',
+  'community:post': 'post community content',
+  'community:moderate': 'moderate community content',
+  'community:settings': 'change community settings',
+};
+
+const STEP_UP_SCOPE_SET: ReadonlySet<string> = new Set(STEP_UP_SCOPES);
+
+export function isStepUpScope(value: string): value is StepUpScope {
+  return STEP_UP_SCOPE_SET.has(value);
+}
+
+export function stepUpScopeLabel(scope: string): string {
+  return (STEP_UP_SCOPE_LABELS as Record<string, string>)[scope] ?? 'perform this sensitive action';
+}
+
 export const SUPPORT_ACCESS_KINDS = ['standard', 'break_glass'] as const;
 export type SupportAccessKind = (typeof SUPPORT_ACCESS_KINDS)[number];
 

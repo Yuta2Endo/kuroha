@@ -207,7 +207,8 @@ session; `scopes` lists the exact permission scopes currently active. `GET
 account can use: `password`, `totp`, and/or `passkey`, in that order. `POST`
 accepts exactly one of `{password}` or `{code}`, where `code` is a six- to
 eight-digit authenticator (TOTP) code, plus a required `scope` from the
-platform/Wiki permission catalog. A missing scope is a `VALIDATION_ERROR`; an
+`STEP_UP_SCOPES` catalog in `@kuroha/contracts` (the union of every platform and
+Wiki permission, with labels from the same package). A missing scope is a `VALIDATION_ERROR`; an
 unknown scope returns 400 `STEP_UP_SCOPE_INVALID`; an empty scope is rejected the
 same way. The grant is bound to that permission. Grants expire after
 `STEP_UP_TTL_SECONDS` (60-3600, default 600). `DELETE` revokes only the current

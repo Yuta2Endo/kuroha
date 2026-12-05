@@ -1,3 +1,5 @@
+import type { WikiPermission } from '@kuroha/contracts';
+
 export const WIKI_STATUSES = [
   'draft',
   'active',
@@ -14,31 +16,8 @@ export type WikiVisibility = (typeof WIKI_VISIBILITIES)[number];
 export const WIKI_ROLES = ['owner', 'admin', 'editor', 'moderator', 'member'] as const;
 export type WikiRole = (typeof WIKI_ROLES)[number];
 
-export const WIKI_PERMISSIONS = [
-  'wiki:read',
-  'wiki:update',
-  'wiki:manage_members',
-  'wiki:manage_domains',
-  'wiki:manage_lifecycle',
-  'wiki:audit_read',
-  'wiki:export',
-  'page:read',
-  'page:create',
-  'page:update',
-  'page:submit',
-  'page:review',
-  'page:publish',
-  'page:archive',
-  'media:read',
-  'media:upload',
-  'media:manage',
-  'search:reindex',
-  'community:read',
-  'community:post',
-  'community:moderate',
-  'community:settings',
-] as const;
-export type WikiPermission = (typeof WIKI_PERMISSIONS)[number];
+export { WIKI_PERMISSIONS } from '@kuroha/contracts';
+export type { WikiPermission } from '@kuroha/contracts';
 
 export type WikiSummary = {
   id: string;

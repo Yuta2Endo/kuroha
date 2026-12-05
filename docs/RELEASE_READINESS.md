@@ -61,7 +61,8 @@ before a production release. A checked local item is not a production guarantee.
       step-up grant for the account. Normal privileged actions open a
       confirmation dialog that requests the exact platform/Wiki permission,
       retries once, and stores a grant for that permission only; unscoped and
-      wildcard confirmations are rejected. The dialog is exercised end to end by
+      wildcard confirmations are rejected. The permission catalog and labels are
+      shared from `@kuroha/contracts`, so the API and web cannot drift. The dialog is exercised end to end by
       Playwright projects on desktop and mobile that run against a step-up-enabled
       API, including password, authenticator-code, and passkey confirmation, Escape
       cancellation, and a keyboard focus trap.

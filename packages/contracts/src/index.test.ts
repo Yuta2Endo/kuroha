@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { apiEnvSchema, healthResponseSchema } from './index';
+import {
+  apiEnvSchema,
+  healthResponseSchema,
+  isStepUpScope,
+  PLATFORM_PERMISSIONS,
+  STEP_UP_SCOPE_LABELS,
+  STEP_UP_SCOPES,
+  stepUpScopeLabel,
+  WIKI_PERMISSIONS,
+} from './index';
 
 describe('healthResponseSchema', () => {
   it('accepts a valid health response', () => {
@@ -21,6 +30,37 @@ describe('healthResponseSchema', () => {
     expect(() =>
       healthResponseSchema.parse({ status: 'ok', service: 'other', version: '0.1.0' }),
     ).toThrow();
+  });
+});
+
+describe('step-up scope catalog', () => {
+  it('combines the platform and wiki permissions without duplicates', () => {
+    expect(STEP_UP_SCOPES).toEqual([...PLATFORM_PERMISSIONS, ...WIKI_PERMISSIONS]);
+    expect(new Set(STEP_UP_SCOPES).size).toBe(STEP_UP_SCOPES.length);
+    expect(STEP_UP_SCOPES).not.toContain('*');
+  });
+
+  it('has a non-empty label for every scope', () => {
+    for (const scope of STEP_UP_SCOPES) {
+      expect(STEP_UP_SCOPE_LABELS[scope].length).toBeGreaterThan(0);
+    }
+
+    expect(Object.keys(STEP_UP_SCOPE_LABELS).sort()).toEqual([...STEP_UP_SCOPES].sort());
+  });
+
+  it('recognises every catalog scope and rejects anything else', () => {
+    for (const scope of STEP_UP_SCOPES) {
+      expect(isStepUpScope(scope)).toBe(true);
+    }
+
+    for (const unknown of ['', '*', 'wiki:read ', 'page:delete', 'platform:superuser']) {
+      expect(isStepUpScope(unknown)).toBe(false);
+    }
+  });
+
+  it('falls back to a generic label for unknown scopes', () => {
+    expect(stepUpScopeLabel('platform:audit_read')).toBe('review platform audit logs');
+    expect(stepUpScopeLabel('unknown:scope')).toBe('perform this sensitive action');
   });
 });
 
