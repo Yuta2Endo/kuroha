@@ -29,7 +29,11 @@ export default async function WikiSettingsPage({ params }: PageProps) {
         as="h1"
         eyebrow={ru ? 'Настройки вики' : 'Wiki settings'}
         title={ru ? 'Управление этой вики' : 'Manage this Wiki'}
-        description={ru ? 'Управление идентичностью, видимостью и темой для владельца и администраторов.' : 'Owner and administrator controls for identity, visibility, and the constrained theme palette.'}
+        description={
+          ru
+            ? 'Управление названием, видимостью и темой оформления. Доступно владельцу и администраторам.'
+            : 'Owner and administrator controls for identity, visibility, and the constrained theme palette.'
+        }
       />
       <p className="mt-4 flex flex-wrap gap-4 text-sm">
         <Link
@@ -46,7 +50,7 @@ export default async function WikiSettingsPage({ params }: PageProps) {
         </Link>
       </p>
       <div className="mt-8">
-        <WikiSettings slug={slug} />
+        <WikiSettings slug={slug} locale={locale} />
       </div>
     </Container>
   );

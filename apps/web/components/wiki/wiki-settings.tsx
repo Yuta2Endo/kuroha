@@ -18,6 +18,7 @@ import {
 
 import type { CommunitySettings, WikiTheme } from '@kuroha/contracts';
 
+import type { Locale } from '@/lib/i18n';
 import { getCommunitySettings, updateCommunitySettings } from '@/lib/community-api';
 import {
   exportWiki,
@@ -45,7 +46,8 @@ function toState(wiki: WikiSummary): SettingsState {
   };
 }
 
-export function WikiSettings({ slug }: { slug: string }) {
+export function WikiSettings({ slug, locale }: { slug: string; locale?: Locale }) {
+  const ru = locale === 'ru';
   const [wiki, setWiki] = useState<WikiSummary | null>(null);
   const [settings, setSettings] = useState<SettingsState | null>(null);
   const [theme, setTheme] = useState<WikiTheme | null>(null);
@@ -89,10 +91,10 @@ export function WikiSettings({ slug }: { slug: string }) {
           return;
         }
         if (caught instanceof WikiApiError && caught.status === 401) {
-          setError('Sign in to manage this Wiki.');
+          setError(ru ? 'Войдите, чтобы управлять этой вики.' : 'Sign in to manage this Wiki.');
           return;
         }
-        setError('The Wiki settings could not be loaded.');
+        setError(ru ? 'Не удалось загрузить настройки вики.' : 'The Wiki settings could not be loaded.');
       })
       .finally(() => {
         if (active) {
@@ -118,10 +120,14 @@ export function WikiSettings({ slug }: { slug: string }) {
       const updated = await updateWiki(wiki.id, settings);
       setWiki(updated);
       setSettings(toState(updated));
-      setNotice('Wiki settings saved.');
+      setNotice(ru ? 'Настройки вики сохранены.' : 'Wiki settings saved.');
     } catch (caught) {
       setError(
-        caught instanceof WikiApiError ? caught.message : 'The Wiki settings could not be saved.',
+        caught instanceof WikiApiError
+          ? caught.message
+          : ru
+            ? 'Не удалось сохранить настройки вики.'
+            : 'The Wiki settings could not be saved.',
       );
     } finally {
       setSaving(false);
@@ -140,10 +146,14 @@ export function WikiSettings({ slug }: { slug: string }) {
     try {
       const updated = await updateWikiTheme(wiki.id, theme);
       setTheme(updated.theme);
-      setNotice('Wiki theme saved.');
+      setNotice(ru ? 'Тема вики сохранена.' : 'Wiki theme saved.');
     } catch (caught) {
       setError(
-        caught instanceof WikiApiError ? caught.message : 'The Wiki theme could not be saved.',
+        caught instanceof WikiApiError
+          ? caught.message
+          : ru
+            ? 'Не удалось сохранить тему вики.'
+            : 'The Wiki theme could not be saved.',
       );
     } finally {
       setSaving(false);
@@ -161,12 +171,14 @@ export function WikiSettings({ slug }: { slug: string }) {
     try {
       const updated = await updateCommunitySettings(wiki.id, community);
       setCommunity(updated);
-      setNotice('Community settings saved.');
+      setNotice(ru ? 'Настройки сообщества сохранены.' : 'Community settings saved.');
     } catch (caught) {
       setError(
         caught instanceof WikiApiError
           ? caught.message
-          : 'The community settings could not be saved.',
+          : ru
+            ? 'Не удалось сохранить настройки сообщества.'
+            : 'The community settings could not be saved.',
       );
     } finally {
       setSaving(false);
@@ -191,10 +203,14 @@ export function WikiSettings({ slug }: { slug: string }) {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
-      setNotice('Wiki archive downloaded.');
+      setNotice(ru ? 'Архив вики скачан.' : 'Wiki archive downloaded.');
     } catch (caught) {
       setError(
-        caught instanceof WikiApiError ? caught.message : 'The Wiki archive could not be exported.',
+        caught instanceof WikiApiError
+          ? caught.message
+          : ru
+            ? 'Не удалось экспортировать архив вики.'
+            : 'The Wiki archive could not be exported.',
       );
     } finally {
       setExporting(false);
@@ -217,11 +233,15 @@ export function WikiSettings({ slug }: { slug: string }) {
         {error ? <Alert variant="danger">{error}</Alert> : null}
         <EmptyState
           icon={<Save className="size-8" aria-hidden="true" />}
-          title="Wiki settings unavailable"
-          description="You need an active membership to manage this Wiki, or the Wiki does not exist."
+          title={ru ? 'Настройки вики недоступны' : 'Wiki settings unavailable'}
+          description={
+            ru
+              ? 'Нужно активное членство для управления вики, или вики не существует.'
+              : 'You need an active membership to manage this Wiki, or the Wiki does not exist.'
+          }
           action={
             <Link href="/login" className="text-sm text-accent-text underline underline-offset-4">
-              Sign in
+              {ru ? 'Войти' : 'Sign in'}
             </Link>
           }
         />
@@ -236,20 +256,20 @@ export function WikiSettings({ slug }: { slug: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>General</CardTitle>
+          <CardTitle>{ru ? 'Основное' : 'General'}</CardTitle>
         </CardHeader>
         <CardContent>
           {settings ? (
             <form className="space-y-5" onSubmit={handleSettings} noValidate>
               <Input
-                label="Wiki name"
+                label={ru ? 'Название вики' : 'Wiki name'}
                 name="name"
                 required
                 value={settings.name}
                 onChange={(event) => setSettings({ ...settings, name: event.target.value })}
               />
               <Input
-                label="Description"
+                label={ru ? 'Описание' : 'Description'}
                 name="description"
                 value={settings.description}
                 onChange={(event) => setSettings({ ...settings, description: event.target.value })}
@@ -257,7 +277,7 @@ export function WikiSettings({ slug }: { slug: string }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <label htmlFor="wiki-visibility" className="block text-sm font-medium text-text">
-                    Visibility
+                    {ru ? 'Видимость' : 'Visibility'}
                   </label>
                   <select
                     id="wiki-visibility"
@@ -270,13 +290,13 @@ export function WikiSettings({ slug }: { slug: string }) {
                     }
                     className="h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
-                    <option value="private">Private</option>
-                    <option value="unlisted">Unlisted</option>
-                    <option value="public">Public</option>
+                    <option value="private">{ru ? 'Приватная' : 'Private'}</option>
+                    <option value="unlisted">{ru ? 'Скрытая из списков' : 'Unlisted'}</option>
+                    <option value="public">{ru ? 'Публичная' : 'Public'}</option>
                   </select>
                 </div>
                 <Input
-                  label="Default locale"
+                  label={ru ? 'Язык вики по умолчанию' : 'Default locale'}
                   name="defaultLocale"
                   value={settings.defaultLocale}
                   onChange={(event) =>
@@ -285,7 +305,7 @@ export function WikiSettings({ slug }: { slug: string }) {
                 />
               </div>
               <Button type="submit" isLoading={saving}>
-                Save general settings
+                {ru ? 'Сохранить основные настройки' : 'Save general settings'}
               </Button>
             </form>
           ) : null}
@@ -294,7 +314,7 @@ export function WikiSettings({ slug }: { slug: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Theme</CardTitle>
+          <CardTitle>{ru ? 'Тема' : 'Theme'}</CardTitle>
         </CardHeader>
         <CardContent>
           {theme ? (
@@ -302,7 +322,7 @@ export function WikiSettings({ slug }: { slug: string }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <label htmlFor="wiki-accent" className="block text-sm font-medium text-text">
-                    Accent
+                    {ru ? 'Акцент' : 'Accent'}
                   </label>
                   <select
                     id="wiki-accent"
@@ -320,7 +340,7 @@ export function WikiSettings({ slug }: { slug: string }) {
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="wiki-color-mode" className="block text-sm font-medium text-text">
-                    Color mode
+                    {ru ? 'Цветовой режим' : 'Color mode'}
                   </label>
                   <select
                     id="wiki-color-mode"
@@ -333,14 +353,14 @@ export function WikiSettings({ slug }: { slug: string }) {
                     }
                     className="h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
-                    <option value="dark">Dark</option>
-                    <option value="light">Light</option>
-                    <option value="system">System</option>
+                    <option value="dark">{ru ? 'Тёмный' : 'Dark'}</option>
+                    <option value="light">{ru ? 'Светлый' : 'Light'}</option>
+                    <option value="system">{ru ? 'Системный' : 'System'}</option>
                   </select>
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="wiki-typography" className="block text-sm font-medium text-text">
-                    Typography
+                    {ru ? 'Типографика' : 'Typography'}
                   </label>
                   <select
                     id="wiki-typography"
@@ -353,13 +373,13 @@ export function WikiSettings({ slug }: { slug: string }) {
                     }
                     className="h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
-                    <option value="editorial">Editorial</option>
-                    <option value="compact">Compact</option>
+                    <option value="editorial">{ru ? 'Редакционная' : 'Editorial'}</option>
+                    <option value="compact">{ru ? 'Компактная' : 'Compact'}</option>
                   </select>
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="wiki-layout" className="block text-sm font-medium text-text">
-                    Layout
+                    {ru ? 'Макет' : 'Layout'}
                   </label>
                   <select
                     id="wiki-layout"
@@ -369,16 +389,18 @@ export function WikiSettings({ slug }: { slug: string }) {
                     }
                     className="h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
-                    <option value="standard">Standard</option>
-                    <option value="wide">Wide</option>
+                    <option value="standard">{ru ? 'Стандартный' : 'Standard'}</option>
+                    <option value="wide">{ru ? 'Широкий' : 'Wide'}</option>
                   </select>
                 </div>
               </div>
               <p className="text-sm text-text-muted">
-                Accent colors are validated for contrast by the API. Arbitrary CSS is not accepted.
+                {ru
+                  ? 'API проверяет акцентные цвета на контраст. Произвольный CSS не принимается.'
+                  : 'Accent colors are validated for contrast by the API. Arbitrary CSS is not accepted.'}
               </p>
               <Button type="submit" isLoading={saving}>
-                Save theme
+                {ru ? 'Сохранить тему' : 'Save theme'}
               </Button>
             </form>
           ) : null}
@@ -387,13 +409,13 @@ export function WikiSettings({ slug }: { slug: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Export</CardTitle>
+          <CardTitle>{ru ? 'Экспорт' : 'Export'}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-text-muted">
-            Owners and admins can download this Wiki as a versioned JSON archive. The archive
-            includes every non-deleted page, including drafts, with categories, tags, and the
-            current and published revision content. Media files are not included.
+            {ru
+              ? 'Владельцы и администраторы могут скачать вики как версионированный JSON-архив. Архив включает все неудалённые страницы, включая черновики, с категориями, тегами и текущей и опубликованной ревизией. Медиафайлы не включены.'
+              : 'Owners and admins can download this Wiki as a versioned JSON archive. The archive includes every non-deleted page, including drafts, with categories, tags, and the current and published revision content. Media files are not included.'}
           </p>
           <Button
             type="button"
@@ -403,7 +425,7 @@ export function WikiSettings({ slug }: { slug: string }) {
             disabled={exporting}
           >
             <Download className="size-4" aria-hidden="true" />
-            Export Wiki archive
+            {ru ? 'Скачать архив вики' : 'Export Wiki archive'}
           </Button>
         </CardContent>
       </Card>
@@ -411,7 +433,7 @@ export function WikiSettings({ slug }: { slug: string }) {
       {community ? (
         <Card>
           <CardHeader>
-            <CardTitle>Community</CardTitle>
+            <CardTitle>{ru ? 'Сообщество' : 'Community'}</CardTitle>
           </CardHeader>
           <CardContent>
             <form className="space-y-4" onSubmit={handleCommunity} noValidate>
@@ -429,11 +451,12 @@ export function WikiSettings({ slug }: { slug: string }) {
                     }
                     className="mt-1 size-4 rounded border-border accent-[var(--accent)]"
                   />
-                  <span className="font-medium">Enable discussions</span>
+                  <span className="font-medium">{ru ? 'Включить обсуждения' : 'Enable discussions'}</span>
                 </label>
                 <p className="ml-7 mt-1 text-sm text-text-muted">
-                  Public visitors can read visible threads; Wiki members can start threads and
-                  reply.
+                  {ru
+                    ? 'Посетители могут читать видимые темы; участники вики могут создавать темы и отвечать.'
+                    : 'Public visitors can read visible threads; Wiki members can start threads and reply.'}
                 </p>
               </div>
               <div>
@@ -450,14 +473,16 @@ export function WikiSettings({ slug }: { slug: string }) {
                     }
                     className="mt-1 size-4 rounded border-border accent-[var(--accent)]"
                   />
-                  <span className="font-medium">Enable content reports</span>
+                  <span className="font-medium">{ru ? 'Включить жалобы на контент' : 'Enable content reports'}</span>
                 </label>
                 <p className="ml-7 mt-1 text-sm text-text-muted">
-                  Signed-in readers can report threads and posts to Wiki moderators.
+                  {ru
+                    ? 'Авторизованные читатели могут жаловаться на темы и посты модераторам вики.'
+                    : 'Signed-in readers can report threads and posts to Wiki moderators.'}
                 </p>
               </div>
               <Button type="submit" isLoading={saving}>
-                Save community settings
+                {ru ? 'Сохранить настройки сообщества' : 'Save community settings'}
               </Button>
             </form>
           </CardContent>
