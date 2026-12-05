@@ -73,8 +73,10 @@ before a production release. A checked local item is not a production guarantee.
 - [x] API session validation is cached in memory per process for 30 seconds and
       checks the shared session table for revocation before reuse; a validated
       session may serve for up to 300 seconds while the web auth service is
-      unavailable. Multi-instance cache coherence and revocation timing still
-      need staged-environment tests.
+      unavailable. A local test proves two independent API cache instances
+      reject a session revoked on the other despite both caches being warm;
+      production-scale and regional coherence testing still needs a staged
+      environment.
 - [x] Platform administration rejects sessions older than 12 hours by default,
       configurable with `PLATFORM_SESSION_MAX_AGE_SECONDS`.
 - [x] PostgreSQL row-level security as defense in depth. Forced policies, request,
