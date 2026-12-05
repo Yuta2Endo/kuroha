@@ -141,6 +141,13 @@ test.describe('identity flows', () => {
     const revoke = page.getByRole('button', { name: 'Revoke' });
     await expect(revoke).toHaveCount(1);
     await revoke.click();
+    await expect(
+      page.getByText('Sign out this session? That device will need to sign in again.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(revoke).toBeVisible();
+    await revoke.click();
+    await page.getByRole('button', { name: 'Confirm revoke' }).click();
     await expect(page.getByText('Session revoked.')).toBeVisible();
 
     const databaseUrl =

@@ -60,11 +60,13 @@ before a production release. A checked local item is not a production guarantee.
       retries once, and stores a grant for that permission only; unscoped and
       wildcard confirmations are rejected. The dialog is exercised end to end by
       Playwright projects on desktop and mobile that run against a step-up-enabled
-      API, including password, authenticator-code, and passkey confirmation.
-- [x] Account settings list active sessions, revoke an individual session, and
-      sign out every other session after an inline confirmation that shows how
-      many sessions will end. A signed-in account can also change its password
-      after confirming the current one and optionally sign out other sessions.
+      API, including password, authenticator-code, and passkey confirmation, Escape
+      cancellation, and a keyboard focus trap.
+- [x] Account settings list active sessions and sign out every other session after
+      an inline confirmation that shows how many sessions will end. Revoking one
+      session also asks for an inline confirmation. A signed-in account can change
+      its password after confirming the current one and optionally sign out other
+      sessions.
 - [x] API session validation is cached in memory per process for 30 seconds and
       checks the shared session table for revocation before reuse; a validated
       session may serve for up to 300 seconds while the web auth service is

@@ -163,4 +163,54 @@ test.describe('step-up confirmation dialog', () => {
     await expect(page.getByText('Locked', { exact: true })).toBeVisible();
     await expect(page.getByText('change Wiki settings', { exact: true })).toBeHidden();
   });
+
+  test('Escape cancels the dialog without writing a grant', async ({ page }) => {
+    const email = uniqueEmail('e2e-step-up-escape');
+    const suffix = Date.now().toString(36);
+    const slug = `step-up-escape-${suffix}`;
+
+    await registerAndVerify(page, email, 'Step Up Escape');
+    await signIn(page, email);
+    await createWiki(page, `Step Up Escape ${suffix}`, slug);
+
+    const dialog = await openStepUpDialog(page);
+    await page.keyboard.press('Escape');
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('The Wiki theme could not be saved.')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel('Accent')).toHaveValue('crimson');
+
+    await page.goto('/account');
+    await expect(page.getByText('Locked', { exact: true })).toBeVisible();
+  });
+
+  test('keeps keyboard focus inside the dialog', async ({ page }) => {
+    const email = uniqueEmail('e2e-step-up-focus');
+    const suffix = Date.now().toString(36);
+    const slug = `step-up-focus-${suffix}`;
+
+    await registerAndVerify(page, email, 'Step Up Focus');
+    await signIn(page, email);
+    await createWiki(page, `Step Up Focus ${suffix}`, slug);
+
+    const dialog = await openStepUpDialog(page);
+    const focusIsInside = () => dialog.evaluate((node) => node.contains(document.activeElement));
+
+    expect(await focusIsInside()).toBe(true);
+
+    for (let index = 0; index < 8; index += 1) {
+      await page.keyboard.press('Tab');
+      expect(await focusIsInside()).toBe(true);
+    }
+
+    for (let index = 0; index < 8; index += 1) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await focusIsInside()).toBe(true);
+    }
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+  });
 });

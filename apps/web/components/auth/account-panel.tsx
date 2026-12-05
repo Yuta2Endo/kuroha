@@ -68,6 +68,7 @@ export function AccountPanel() {
   const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
 
   const [revokingToken, setRevokingToken] = useState<string | null>(null);
+  const [confirmingToken, setConfirmingToken] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
   const [confirmingOthers, setConfirmingOthers] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -217,6 +218,7 @@ export function AccountPanel() {
     try {
       await revokeSession(token);
       setSessions((current) => current.filter((session) => session.token !== token));
+      setConfirmingToken(null);
       setNotice('Session revoked.');
     } catch (caught) {
       setError(
@@ -563,16 +565,43 @@ export function AccountPanel() {
                         {formatTimestamp(session.expiresAt)}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={isCurrent || revokingOthers || confirmingOthers}
-                      isLoading={revokingToken === session.token}
-                      onClick={() => handleRevoke(session.token)}
-                    >
-                      {isCurrent ? 'Current session' : 'Revoke'}
-                    </Button>
+                    {confirmingToken === session.token ? (
+                      <div className="flex flex-col gap-2 sm:items-end" aria-live="polite">
+                        <p className="max-w-xs text-sm text-text">
+                          Sign out this session? That device will need to sign in again.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            isLoading={revokingToken === session.token}
+                            onClick={() => void handleRevoke(session.token)}
+                          >
+                            Confirm revoke
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={revokingToken === session.token}
+                            onClick={() => setConfirmingToken(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={isCurrent || revokingOthers || confirmingOthers}
+                        onClick={() => setConfirmingToken(session.token)}
+                      >
+                        {isCurrent ? 'Current session' : 'Revoke'}
+                      </Button>
+                    )}
                   </li>
                 );
               })}
