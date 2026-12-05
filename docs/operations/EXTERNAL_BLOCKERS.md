@@ -124,6 +124,20 @@ permissive or a managed environment that differs from local PostgreSQL.
 with approved RPO/RTO, and the owner confirms the runtime role split and residual
 risk.
 
+## 10. Production secret manager and rotation
+
+**Needed:** an approved secret manager, named rotation owner, and a rehearsed
+rotation for database credentials, Better Auth secret, cursor HMAC secret,
+metrics token, and mail/OIDC secrets.
+
+**Why local code is not enough:** `.env` files and compose variables are local
+development aids. The repo has no production secret store, no rotation automation,
+and no recorded owner.
+
+**Closes when:** secrets live in the manager, least-privilege access is granted,
+the rotation in `docs/operations/SECRET_ROTATION.md` is rehearsed in staging,
+and the old values are revoked.
+
 ## Owner decision sheet
 
 | Item | Decision | Owner | Date |
@@ -139,3 +153,4 @@ risk.
 | Accessibility auditor | pending | | |
 | Feedback retention period | pending | | |
 | RLS rollout approval | pending | | |
+| Secret manager / rotation owner | pending | | |
