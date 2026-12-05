@@ -46,3 +46,8 @@
 - VPS2 staging images use a sharp stub workaround due old CPU (x86-64-v2 prebuilt issue). VPS1 prod builds native sharp.
 - `useSecureCookies` is patched on VPS deploy copies (not committed) to trust HTTPS `BETTER_AUTH_URL`.
 - Production DB is fresh (no data migration). Backups are local pg_dump only; no managed PITR/restore drill.
+
+## App integrations (configured)
+
+- **Resend**: configured on VPS1+VPS2 web (`RESEND_API_KEY`, `RESEND_FROM_EMAIL=KUROHA <noreply@kuroha.org>`). Sender/domain verification is managed in Resend (not in repo).
+- **R2 object storage (S3-compatible)**: enabled on VPS1+VPS2 API (`STORAGE_DRIVER=s3`, bucket `kuroha`, Cloudflare R2 endpoint). Credentials are in VPS `.env` only. Staging and prod API images include S3 adapter (`03d02f1`); VPS2 API image is sharp-patched for old CPU.
