@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { PlatformOverview } from '@/components/platform/platform-overview';
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = createPageMetadata({
@@ -9,6 +10,7 @@ export const metadata: Metadata = createPageMetadata({
   path: '/platform',
 });
 
-export default function PlatformHomePage() {
-  return <PlatformOverview />;
+export default async function PlatformHomePage() {
+  const locale = await getLocale();
+  return <PlatformOverview locale={locale} />;
 }
