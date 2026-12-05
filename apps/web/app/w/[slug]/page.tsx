@@ -17,6 +17,7 @@ import {
 
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
 import { getPublicWiki, listPublicPages } from '@/lib/wiki-api';
+import { getLocale } from '@/lib/locale';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function WikiHomePage({ params }: PageProps) {
   const { slug } = await params;
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const [wiki, pages] = await Promise.all([
     getPublicWiki(slug),
     listPublicPages(slug).catch(() => []),
@@ -59,18 +62,18 @@ export default async function WikiHomePage({ params }: PageProps) {
               </div>
               <div>
                 <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--wiki-accent)]">
-                  Independent Wiki
+                  {ru ? 'Независимая вики' : 'Independent Wiki'}
                 </p>
                 <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-text sm:text-4xl">
                   {wiki.name}
                 </h1>
                 <p className="mt-2 max-w-2xl text-base leading-relaxed text-text-muted">
-                  {wiki.description || 'This Wiki is preparing its public introduction.'}
+                  {wiki.description || (ru ? 'Эта вики готовит публичное описание.' : 'This Wiki is preparing its public introduction.')}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="success">Active</Badge>
+              <Badge variant="success">{ru ? 'Активна' : 'Active'}</Badge>
               <Badge variant={wiki.visibility === 'public' ? 'neutral' : 'warning'}>
                 {wiki.visibility}
               </Badge>
@@ -90,21 +93,21 @@ export default async function WikiHomePage({ params }: PageProps) {
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
               <Search className="size-4" aria-hidden="true" />
-              Search
+              {ru ? 'Поиск' : 'Search'}
             </Link>
             <Link
               href={`/w/${wiki.slug}/pages/new`}
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
               <PenLine className="size-4" aria-hidden="true" />
-              New page
+              {ru ? 'Новая страница' : 'New page'}
             </Link>
             <Link
               href={`/w/${wiki.slug}/settings`}
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
               <Settings2 className="size-4" aria-hidden="true" />
-              Settings
+              {ru ? 'Настройки' : 'Settings'}
             </Link>
           </nav>
         </Container>
@@ -113,23 +116,21 @@ export default async function WikiHomePage({ params }: PageProps) {
       <Container className="grid gap-8 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-8">
           <Alert variant="info">
-            This Wiki is connected to the content engine. Published articles use controlled Markdown
-            and server-side sanitization; media and discussions arrive in later approved stages.
+            {ru ? 'Эта вики подключена к движку контента. Публикации используют контролируемый Markdown и серверную санитизацию; медиа и обсуждения будут добавлены на следующих одобренных этапах.' : 'This Wiki is connected to the content engine. Published articles use controlled Markdown and server-side sanitization; media and discussions arrive in later approved stages.'}
           </Alert>
 
           <section aria-labelledby="wiki-about">
             <h2 id="wiki-about" className="font-display text-xl font-semibold text-text">
-              About this Wiki
+              {ru ? 'Об этой вики' : 'About this Wiki'}
             </h2>
             <Card className="mt-4">
               <CardContent className="space-y-3 p-6 text-sm leading-relaxed text-text-muted">
                 <p>
-                  {wiki.name} is an independent KUROHA Wiki. Its community will define the editorial
-                  scope, roles, and public content.
+                  {ru ? `${wiki.name} — независимая вики KUROHA. Сообщество определит редакционные рамки, роли и публичный контент.` : `${wiki.name} is an independent KUROHA Wiki. Its community will define the editorial scope, roles, and public content.`}
                 </p>
                 <p>
-                  Default locale: <span className="text-text">{wiki.defaultLocale}</span>.
-                  Visibility: <span className="text-text">{wiki.visibility}</span>.
+                  {ru ? 'Язык по умолчанию' : 'Default locale'}: <span className="text-text">{wiki.defaultLocale}</span>.
+                  {ru ? 'Видимость' : 'Visibility'}: <span className="text-text">{wiki.visibility}</span>.
                 </p>
               </CardContent>
             </Card>

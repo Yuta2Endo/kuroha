@@ -8,6 +8,7 @@ import { Badge, buttonVariants, Container } from '@kuroha/ui';
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
 import { getPublicFeatures } from '@/lib/platform-api';
 import { getPublicPage, getPublicWiki } from '@/lib/wiki-api';
+import { getLocale } from '@/lib/locale';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,12 +28,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(value));
+function formatDate(value: string, locale: 'en' | 'ru'): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
 }
 
 export default async function WikiArticlePage({ params }: PageProps) {
   const { slug, pageSlug } = await params;
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const [wiki, article, features] = await Promise.all([
     getPublicWiki(slug).catch(() => null),
     getPublicPage(slug, pageSlug).catch(() => null),
@@ -51,15 +54,15 @@ export default async function WikiArticlePage({ params }: PageProps) {
           className="inline-flex items-center gap-2 text-sm text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Back to {wiki.name}
+          {ru ? 'Назад к ' : 'Back to '}{wiki.name}
         </Link>
 
         <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <article aria-labelledby="article-title">
             <header className="border-b border-border pb-6">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="accent">Published</Badge>
-                <Badge variant="neutral">Revision {article.revisionNumber}</Badge>
+                <Badge variant="accent">{ru ? 'Опубликовано' : 'Published'}</Badge>
+                <Badge variant="neutral">{ru ? 'Ревизия' : 'Revision'} {article.revisionNumber}</Badge>
                 {article.categories.map((category) => (
                   <Badge key={category.id} variant="neutral">
                     {category.name}
@@ -84,9 +87,9 @@ export default async function WikiArticlePage({ params }: PageProps) {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="size-4" aria-hidden="true" />
-                  <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>
+                  <time dateTime={article.publishedAt}>{formatDate(article.publishedAt, locale)}</time>
                 </span>
-                <span>Language: {article.language}</span>
+                <span>{ru ? 'Язык' : 'Language'}: {article.language}</span>
               </div>
             </header>
 
@@ -103,14 +106,14 @@ export default async function WikiArticlePage({ params }: PageProps) {
                   className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 font-medium text-text hover:border-[var(--wiki-accent)] hover:text-[var(--wiki-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   <MessageSquare className="size-4" aria-hidden="true" />
-                  Discuss this article
+                  {ru ? 'Обсудить статью' : 'Discuss this article'}
                 </Link>
               ) : null}
             </p>
 
             {article.tags.length > 0 ? (
               <footer className="mt-10 border-t border-border pt-5">
-                <h2 className="text-sm font-medium text-text">Tags</h2>
+                <h2 className="text-sm font-medium text-text">{ru ? 'Теги' : 'Tags'}</h2>
                 <ul className="mt-2 flex flex-wrap gap-2" aria-label="Article tags">
                   {article.tags.map((tag) => (
                     <li key={tag.id}>
@@ -129,7 +132,7 @@ export default async function WikiArticlePage({ params }: PageProps) {
                 className="rounded-[var(--radius-card)] border border-border bg-surface-1 p-5"
               >
                 <h2 id="article-toc" className="font-display text-sm font-semibold text-text">
-                  On this page
+                  {ru ? 'На этой странице' : 'On this page'}
                 </h2>
                 <ol className="mt-3 space-y-2 text-sm">
                   {article.headings.map((heading) => (
