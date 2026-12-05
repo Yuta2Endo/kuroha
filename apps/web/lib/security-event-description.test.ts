@@ -53,6 +53,10 @@ describe('describeSecurityEvent', () => {
     ).toBe('Signed in (Example)');
   });
 
+  it('labels a completed email verification', () => {
+    expect(describeSecurityEvent(event('auth.email_verified'))).toBe('Email verified');
+  });
+
   it('falls back to a readable action name', () => {
     expect(describeSecurityEvent(event('auth.unknown_event'))).toBe('auth.unknown event');
   });

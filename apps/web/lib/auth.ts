@@ -8,6 +8,7 @@ import { genericOAuth, twoFactor } from 'better-auth/plugins';
 
 import {
   auditAuthRequest,
+  auditEmailVerification,
   auditPasswordReset,
   auditSessionEnded,
   auditStepUpRevocation,
@@ -154,6 +155,12 @@ export const auth = betterAuth({
         url,
         kind: 'verification',
       });
+    },
+    afterEmailVerification: async (user) => {
+      const entry = await auditEmailVerification(user.id, (auditEntry) =>
+        recordAuthAudit(auditEntry, pool),
+      );
+      await afterAuthAudit(entry);
     },
   },
   session: {

@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   auditAuthRequest,
+  auditEmailVerification,
   auditPasswordReset,
   auditSessionEnded,
   auditStepUpRevocation,
   recordAuthAudit,
   resolveAuthAudit,
+  resolveEmailVerificationAudit,
   resolvePasswordResetAudit,
   resolveSessionEndedAudit,
   resolveStepUpRevocationAudit,
@@ -336,6 +338,57 @@ describe('auditPasswordReset', () => {
       expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
         action: 'auth.password_reset',
         path: '/reset-password',
+        message: 'audit warehouse offline',
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe('resolveEmailVerificationAudit', () => {
+  it('records a completed email verification without the token', () => {
+    expect(resolveEmailVerificationAudit(USER_ID)).toEqual({
+      userId: USER_ID,
+      action: 'auth.email_verified',
+      metadata: {},
+    });
+  });
+
+  it('skips verification without a resolved account', () => {
+    expect(resolveEmailVerificationAudit(null)).toBeNull();
+    expect(resolveEmailVerificationAudit(undefined)).toBeNull();
+  });
+});
+
+describe('auditEmailVerification', () => {
+  it('writes a best-effort event and swallows a writer failure', async () => {
+    const write = vi.fn(async () => undefined);
+    const entry = await auditEmailVerification(USER_ID, write);
+    expect(entry).toEqual({
+      userId: USER_ID,
+      action: 'auth.email_verified',
+      metadata: {},
+    });
+    expect(write).toHaveBeenCalledWith({
+      userId: USER_ID,
+      action: 'auth.email_verified',
+      metadata: {},
+    });
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const failed = await auditEmailVerification(USER_ID, async () => {
+        throw new Error('audit warehouse offline');
+      });
+      expect(failed).toEqual({
+        userId: USER_ID,
+        action: 'auth.email_verified',
+        metadata: {},
+      });
+      expect(log).toHaveBeenCalledWith('Authentication audit write failed.', {
+        action: 'auth.email_verified',
+        path: '/verify-email',
         message: 'audit warehouse offline',
       });
     } finally {

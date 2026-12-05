@@ -15,6 +15,7 @@ const CATEGORY_OPTIONS: { value: SecurityEventCategory; label: string }[] = [
   { value: 'sign-in', label: 'Sign-ins' },
   { value: 'session', label: 'Sessions' },
   { value: 'password', label: 'Password changes' },
+  { value: 'email', label: 'Email verification' },
   { value: 'mfa', label: 'Two-factor' },
   { value: 'passkey', label: 'Passkeys' },
   { value: 'step-up', label: 'Sensitive actions' },

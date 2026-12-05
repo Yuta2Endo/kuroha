@@ -126,6 +126,7 @@ export const SECURITY_EVENT_CATEGORIES = [
   'sign-in',
   'session',
   'password',
+  'email',
   'mfa',
   'passkey',
   'step-up',

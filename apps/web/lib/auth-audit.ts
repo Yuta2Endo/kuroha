@@ -5,6 +5,7 @@ export type AuthAuditAction =
   | 'auth.session_ended'
   | 'auth.password_changed'
   | 'auth.password_reset'
+  | 'auth.email_verified'
   | 'auth.mfa_enrolment_started'
   | 'auth.mfa_enabled'
   | 'auth.mfa_disabled'
@@ -244,6 +245,54 @@ export async function auditPasswordReset(
     console.error('Authentication audit write failed.', {
       action: entry.action,
       path: '/reset-password',
+      message: error instanceof Error ? error.message : 'unknown error',
+    });
+  }
+
+  return entry;
+}
+
+/**
+ * Maps a completed email verification to an audit entry.
+ *
+ * The verification link is unauthenticated, so the account comes from Better
+ * Auth's `afterEmailVerification` callback rather than from the request.
+ */
+export function resolveEmailVerificationAudit(
+  userId: string | null | undefined,
+): AuthAuditEntry | null {
+  if (!userId) {
+    return null;
+  }
+
+  return {
+    userId,
+    action: 'auth.email_verified',
+    metadata: {},
+  };
+}
+
+/**
+ * Writes an email-verification event best-effort.
+ *
+ * The address is already verified by the time this runs. An audit failure must
+ * not turn a completed verification into a failed request.
+ */
+export async function auditEmailVerification(
+  userId: string | null | undefined,
+  write: (entry: AuthAuditEntry) => Promise<void>,
+): Promise<AuthAuditEntry | null> {
+  const entry = resolveEmailVerificationAudit(userId);
+  if (!entry) {
+    return null;
+  }
+
+  try {
+    await write(entry);
+  } catch (error) {
+    console.error('Authentication audit write failed.', {
+      action: entry.action,
+      path: '/verify-email',
       message: error instanceof Error ? error.message : 'unknown error',
     });
   }

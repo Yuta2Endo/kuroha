@@ -257,15 +257,16 @@ history as `{events:[{id,action,metadataRedacted,createdAt}],nextCursor,total}`,
 newest first. `total` is the number of matching events for the current filters and
 does not change when a cursor is supplied. It requires a session, reads only rows where `actor_user_id` is the
 caller, and includes only `auth.*` actions (password, passkey, OIDC, TOTP, and
-backup-code sign-ins; session ends; password changes and resets; factor changes;
-and step-up events). `auth.step_up` metadata is `{method, scope}`; the account UI
-names the permission the confirmation unlocked. `auth.session_ended` is
-deliberately generic: it records that a session row was deleted, not whether that
-came from sign-out, revocation, password-reset cleanup, or expiry. The default
-page size is 25 and no page exceeds 100; pass the returned `nextCursor` as
-`?cursor=` to load older events. `?category=` filters by `all` (default),
-`sign-in`, `session`, `password`, `mfa`, `passkey`, or `step-up`; the `password`
-category includes both password changes and password resets. `?from=` and `?to=`
+backup-code sign-ins; session ends; password changes and resets; email
+verification; factor changes; and step-up events). `auth.step_up` metadata is
+`{method, scope}`; the account UI names the permission the confirmation unlocked.
+`auth.session_ended` is deliberately generic: it records that a session row was
+deleted, not whether that came from sign-out, revocation, password-reset cleanup,
+or expiry. The default page size is 25 and no page exceeds 100; pass the returned
+`nextCursor` as `?cursor=` to load older events. `?category=` filters by `all`
+(default), `sign-in`, `session`, `password`, `email`, `mfa`, `passkey`, or
+`step-up`; the `password` category includes both password changes and password
+resets, and `email` holds completed address verifications. `?from=` and `?to=`
 accept ISO 8601 timestamps: `from` is inclusive and `to` is exclusive. Both are
 optional and compose with the category and cursor. A range whose start is not
 before its end returns 400 `SECURITY_EVENT_RANGE_INVALID`. An unknown category or

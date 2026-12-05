@@ -89,7 +89,8 @@ form: they show which actions are currently confirmed, when they expire, and a
 control that clears every confirmation for the session. Security history names
 the permission each confirmation unlocked, along with the method. The dialog
 cancels with Escape and traps keyboard focus; Playwright covers both on desktop
-and mobile.
+and mobile. History also records completed email verifications and offers an
+`email` category.
 
 Account settings also ask for an inline confirmation before revoking a single
 session, not only before signing out every other session.

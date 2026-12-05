@@ -185,6 +185,7 @@ describe('Account security history (e2e)', () => {
     await recordEvent(user.id, 'auth.session_ended', '2026-12-05T10:01:00.000Z');
     await recordEvent(user.id, 'auth.password_changed', '2026-12-05T10:02:00.000Z');
     await recordEvent(user.id, 'auth.password_reset', '2026-12-05T10:02:30.000Z');
+    await recordEvent(user.id, 'auth.email_verified', '2026-12-05T10:02:45.000Z');
     await recordEvent(user.id, 'auth.mfa_enabled', '2026-12-05T10:03:00.000Z');
     await recordEvent(user.id, 'auth.passkey_added', '2026-12-05T10:04:00.000Z');
     await recordEvent(user.id, 'auth.step_up', '2026-12-05T10:05:00.000Z');
@@ -194,6 +195,7 @@ describe('Account security history (e2e)', () => {
       ['sign-in', ['auth.signed_in']],
       ['session', ['auth.session_ended']],
       ['password', ['auth.password_reset', 'auth.password_changed']],
+      ['email', ['auth.email_verified']],
       ['mfa', ['auth.mfa_enabled']],
       ['passkey', ['auth.passkey_added']],
       ['step-up', ['auth.step_up']],
@@ -210,7 +212,7 @@ describe('Account security history (e2e)', () => {
       expect(response.body.events.map((event: { action: string }) => event.action)).toEqual(
         actions,
       );
-      expect(response.body.total).toBe(category === 'all' ? 8 : actions.length);
+      expect(response.body.total).toBe(category === 'all' ? 9 : actions.length);
     }
 
     await request(app.getHttpServer())
