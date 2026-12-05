@@ -6,6 +6,7 @@ import { buttonVariants, Container, EmptyState, SectionHeading } from '@kuroha/u
 
 import { CategoryCard } from '@/components/category-card';
 import { DemoBanner } from '@/components/demo-banner';
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPortalData } from '@/lib/portal-data';
 
@@ -15,7 +16,9 @@ export const metadata: Metadata = createPageMetadata({
   path: '/categories',
 });
 
-export default function CategoriesPage() {
+export default async function CategoriesPage() {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const data = getPortalData();
 
   return (
@@ -24,9 +27,13 @@ export default function CategoriesPage() {
       <Container className="py-16 sm:py-20">
         <SectionHeading
           as="h1"
-          eyebrow="Categories"
-          title="Browse by subject"
-          description="Categories help readers move across independent wikis without flattening their local editorial choices."
+          eyebrow={ru ? 'Категории' : 'Categories'}
+          title={ru ? 'По темам' : 'Browse by subject'}
+          description={
+            ru
+              ? 'Категории помогают читателям переходить между независимыми вики, не стирая их локальные редакционные решения.'
+              : 'Categories help readers move across independent wikis without flattening their local editorial choices.'
+          }
         />
 
         {data.categories.length > 0 ? (
@@ -39,11 +46,15 @@ export default function CategoriesPage() {
           <div className="mt-8">
             <EmptyState
               icon={<Compass className="size-8" aria-hidden="true" />}
-              title="No categories yet"
-              description="Categories will appear when public content is connected."
+              title={ru ? 'Категорий пока нет' : 'No categories yet'}
+              description={
+                ru
+                  ? 'Категории появятся, когда будет подключён публичный контент.'
+                  : 'Categories will appear when public content is connected.'
+              }
               action={
                 <Link href="/" className={buttonVariants({ variant: 'secondary' })}>
-                  Back to the portal
+                  {ru ? 'На главную портала' : 'Back to the portal'}
                 </Link>
               }
             />
