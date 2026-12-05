@@ -10,8 +10,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid locale' }, { status: 400 });
   }
 
+  const base = new URL(request.url);
   const referer = request.headers.get('referer');
-  const redirectTo = referer && referer.startsWith(new URL(request.url).origin) ? referer : '/';
+  const redirectTo = referer && referer.startsWith(base.origin) ? referer : new URL('/', base);
   const res = NextResponse.redirect(redirectTo, 303);
   res.cookies.set(localeCookieName, locale, {
     path: '/',
