@@ -9,7 +9,7 @@
   - Compose: `/opt/kuroha/deploy/compose/staging.compose.yml` + `docker-compose.override.yml`
   - Env/secrets: `/opt/kuroha/deploy/compose/.env` (root-only, not in git)
   - Portainer Agent: `:9001` (restricted to VPS2 IP by iptables DOCKER-USER)
-  - Backups: `/opt/kuroha/backup-db.sh` (pg_dump, daily 03:15 UTC, 14-day), `/opt/kuroha/backup-base.sh` (pg_basebackup, weekly Sun 03:45 UTC, 14-day). WAL archiving enabled on VPS1 postgres (`archive_mode=on`, `archive_timeout=300`, WAL dir `/opt/backups/kuroha/wal`). This is local PITR preparation, not managed PITR.
+  - Backups: `/opt/kuroha/backup-db.sh` (pg_dump, daily 03:15 UTC, 14-day), `/opt/kuroha/backup-base.sh` (pg_basebackup, weekly Sun 03:45 UTC, 14-day), `/opt/kuroha/backup-offsite.sh` (sync dumps/base/WAL to R2 `s3://kuroha/backups/<host>/`, daily 03:30 UTC + Sun 04:00 UTC). WAL archiving enabled on VPS1 postgres (`archive_mode=on`, `archive_timeout=300`, WAL dir `/opt/backups/kuroha/wal`). Local PITR preparation + offsite copy to R2; still not managed HA/PITR.
 
 - **VPS2 (staging + tools)**: `82.147.89.193` (`staging.kuroha.org`, `api-staging.kuroha.org`)
   - Ubuntu 24.04, Docker + Compose
