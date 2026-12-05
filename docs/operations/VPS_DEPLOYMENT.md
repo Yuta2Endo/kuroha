@@ -17,7 +17,7 @@
   - Services: Caddy (80/443) -> local compose (`web` on `127.0.0.1:8080`, `api` on `127.0.0.1:8081`)
   - Compose: `/opt/kuroha/deploy/compose/staging.compose.yml` + `docker-compose.override.yml`
   - Env/secrets: `/opt/kuroha/deploy/compose/.env` (root-only, not in git)
-  - Portainer Server: `https://82.147.89.193:9443`
+  - Portainer Server: `https://portainer.kuroha.org` (Caddy -> localhost:9000; 8000/9000/9443 bound to localhost only)
   - Registry: `82.147.89.193:5000` (basic auth, restricted to VPS1/VPS2 by iptables DOCKER-USER)
   - Backups: `/opt/kuroha/backup-db.sh`, cron `25 3 * * * UTC`, 7-day retention
 
@@ -25,12 +25,12 @@
 
 - Cloudflare zone `kuroha.org` (proxied).
 - `kuroha.org`, `api.kuroha.org`, `www` -> VPS1.
-- `staging.kuroha.org`, `api-staging.kuroha.org` -> VPS2.
+- `staging.kuroha.org`, `api-staging.kuroha.org`, `portainer.kuroha.org` -> VPS2.
 - Origin TLS: Cloudflare Origin CA cert on both VPS (`/etc/kuroha/certs/`), Caddy terminates TLS.
 
 ## Security notes
 
-- UFW enabled on both VPS: allow 22/80/443 (+9443 on VPS2).
+- UFW enabled on both VPS: allow 22/80/443.
 - Docker published app ports bound to localhost; Docker-bypass ports restricted with iptables `DOCKER-USER` where needed.
 - `fail2ban` and `unattended-upgrades` enabled.
 - No secrets in git. Registry password stored on VPS2 at `/opt/registry/auth/password.txt` (root-only).
