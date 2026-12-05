@@ -202,8 +202,9 @@ managed database and real data remains an owner action.
 - Uploads remain type- and size-limited with a controlled delivery route.
 - Request logs contain no query strings, cookies, bodies, or content.
 - Secrets are not committed; `pnpm security:secrets` and
-  `pnpm audit --prod --audit-level high` pass. Five moderate npm advisories
-  remain below the blocking threshold.
+  `pnpm audit --prod --audit-level moderate` pass. The earlier five moderate
+  `sanitize-html` advisories were cleared by the 2026-12-05 upgrade to 2.18.2
+  (see `docs/reports/STAGE_11_SANITIZE_HTML_UPGRADE.md`).
 
 ## 5. Residual and production blockers
 
@@ -223,7 +224,7 @@ managed database and real data remains an owner action.
 ```bash
 pnpm test:api
 pnpm security:secrets
-pnpm audit --prod --audit-level high
+pnpm audit --prod --audit-level moderate
 ```
 
 `apps/api/test/security.e2e-spec.ts` and

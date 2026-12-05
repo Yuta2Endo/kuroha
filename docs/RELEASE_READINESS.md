@@ -13,7 +13,7 @@ before a production release. A checked local item is not a production guarantee.
 - [x] Formatting, lint, typecheck, unit tests, API integration tests, production
       build, and Playwright pass locally.
 - [x] CI runs the same quality gates on Node 26 and PostgreSQL 18.
-- [x] Dependency audit blocks high/critical production vulnerabilities.
+- [x] Dependency audit blocks moderate/high/critical production vulnerabilities.
 - [x] Repository secret scan blocks tracked secret-bearing files and common key
       patterns.
 - [x] Dependabot proposes weekly npm and GitHub Actions updates.
