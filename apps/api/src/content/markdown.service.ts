@@ -6,7 +6,7 @@ import type { PageHeading } from '@kuroha/contracts';
 
 export const MAX_CONTENT_LENGTH = 200_000;
 export const MAX_CONTENT_LINES = 5_000;
-export const RENDERER_VERSION = 'markdown-it-15/sanitize-html-2.17';
+export const RENDERER_VERSION = 'markdown-it-15/sanitize-html-2.18';
 
 const ALLOWED_TAGS = [
   'p',

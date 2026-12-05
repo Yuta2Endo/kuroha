@@ -17,7 +17,7 @@
     "audit:verify": "node scripts/verify-audit-chain.mjs",
     "search:reindex": "node scripts/reindex-search.mjs",
     "platform:grant": "node scripts/grant-platform-role.mjs",
-    "test": "jest --runInBand",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -35,7 +35,7 @@
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "sanitize-html": "2.17.0",
+    "sanitize-html": "2.18.2",
     "sharp": "0.35.6"
   },
   "devDependencies": {

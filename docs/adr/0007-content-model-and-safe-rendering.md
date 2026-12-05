@@ -23,7 +23,7 @@ Pages use a constrained Markdown source. The API renders it with:
 
 - `markdown-it` 15.0.3 with raw HTML disabled, linkification enabled, typographic
   replacement disabled, line breaks disabled, and maximum nesting 20;
-- `sanitize-html` 2.17.0 with a fixed tag and attribute allowlist;
+- `sanitize-html` 2.18.2 with a fixed tag and attribute allowlist;
 - `http`, `https`, and `mailto` URL schemes only;
 - escaped code blocks and inline code;
 - a 200,000-character and 5,000-line input cap;
@@ -33,9 +33,13 @@ Pages use a constrained Markdown source. The API renders it with:
 The renderer version is stored with every revision. The web reader receives only
 the sanitized HTML string and does not attempt client-side Markdown rendering.
 
-`sanitize-html` 2.17.0 is pinned deliberately. Version 2.18 depends on the
-ESM-only `htmlparser2` 12, which does not load in the CommonJS Jest setup used by
-the API tests. Revisit the pin when the API test tooling can load it reliably.
+`sanitize-html` is pinned exactly at 2.18.2. The earlier 2.17.0 pin existed
+because 2.18 depends on the ESM-only `htmlparser2` 12, which did not load in the
+CommonJS Jest setup. The API test command now runs Jest with
+`--experimental-vm-modules`, so Node's native `require(esm)` path loads the
+dependency; the production build runs on Node 26, where `require(esm)` is
+available without a flag. The upgrade clears all five moderate `sanitize-html`
+advisories that affected 2.17.0.
 
 ### Two revision pointers
 
