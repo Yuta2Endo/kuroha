@@ -45,7 +45,7 @@ describe('apiEnvSchema', () => {
     });
   });
 
-  it('requires MFA and step-up flags in production', () => {
+  it('requires MFA, step-up flags, and a cursor secret in production', () => {
     const production = {
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://localhost/kuroha',
@@ -56,7 +56,7 @@ describe('apiEnvSchema', () => {
 
     expect(() => apiEnvSchema.parse({ ...production, REQUIRE_PLATFORM_MFA: 'true' })).toThrow();
 
-    expect(
+    expect(() =>
       apiEnvSchema.parse({
         ...production,
         REQUIRE_PLATFORM_MFA: 'true',
@@ -64,7 +64,19 @@ describe('apiEnvSchema', () => {
         REQUIRE_PLATFORM_STEP_UP: 'true',
         REQUIRE_WIKI_STEP_UP: 'true',
       }),
+    ).toThrow();
+
+    expect(
+      apiEnvSchema.parse({
+        ...production,
+        CURSOR_HMAC_SECRET: 'a-production-cursor-signing-secret',
+        REQUIRE_PLATFORM_MFA: 'true',
+        REQUIRE_WIKI_OWNER_MFA: 'true',
+        REQUIRE_PLATFORM_STEP_UP: 'true',
+        REQUIRE_WIKI_STEP_UP: 'true',
+      }),
     ).toMatchObject({
+      CURSOR_HMAC_SECRET: 'a-production-cursor-signing-secret',
       REQUIRE_PLATFORM_MFA: true,
       REQUIRE_WIKI_OWNER_MFA: true,
       REQUIRE_PLATFORM_STEP_UP: true,

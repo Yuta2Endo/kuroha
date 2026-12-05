@@ -309,6 +309,19 @@ describe('Platform administration (e2e)', () => {
       .expect(400);
     expect(invalidCursor.body.error.code).toBe('AUDIT_CURSOR_INVALID');
 
+    const tamperedParts = Buffer.from(firstPage.body.nextCursor as string, 'base64url')
+      .toString('utf8')
+      .split('|');
+    const tamperedId = tamperedParts[2] ?? '';
+    tamperedParts[2] = `${tamperedId.slice(0, -1)}${tamperedId.endsWith('0') ? '1' : '0'}`;
+    const tamperedCursor = Buffer.from(tamperedParts.join('|'), 'utf8').toString('base64url');
+
+    const tamperedCursorResponse = await request(app.getHttpServer())
+      .get(`/api/v1/platform/audit?cursor=${tamperedCursor}`)
+      .set(as(admin))
+      .expect(400);
+    expect(tamperedCursorResponse.body.error.code).toBe('AUDIT_CURSOR_INVALID');
+
     const actions = await request(app.getHttpServer())
       .get('/api/v1/platform/audit/actions')
       .set(as(admin))

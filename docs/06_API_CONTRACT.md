@@ -154,7 +154,11 @@ Discussions: public `GET /api/v1/public/wikis/{slug}/discussions`; member routes
 
 Platform: `GET /api/v1/platform/session`, `GET /api/v1/platform/overview`, `GET /api/v1/platform/tenants`, `GET /api/v1/platform/tenants/{wikiId}`, `POST /api/v1/platform/tenants/{wikiId}/lifecycle`, and staff `GET/POST /api/v1/platform/staff` plus `PATCH /api/v1/platform/staff/{userId}`. Audit: `GET /api/v1/platform/audit`, `GET /api/v1/platform/audit/actions`, and `GET /api/v1/platform/audit/verification`. Access review: `GET/POST /api/v1/platform/access-review`. Support: `GET /api/v1/platform/support-access`, `POST /api/v1/platform/wikis/{wikiId}/support-access`, `POST /api/v1/platform/support-access/{grantId}/revoke`, and `GET /api/v1/platform/wikis/{wikiId}/support-view`. Flags: `GET /api/v1/public/features`, `GET/POST /api/v1/platform/feature-flags`, `PATCH /api/v1/platform/feature-flags/{key}`, and `PUT/DELETE /api/v1/platform/feature-flags/{key}/overrides/{wikiId}`. Every platform route requires an active platform role and a specific permission. See `docs/adr/0010-platform-administration.md`.
 
-The platform audit list accepts optional `action`, `actorUserId`, `wikiId`, `targetType`, ISO-8601 `from`/`to` (both inclusive), `cursor`, and `limit` (clamped to 1-200). It returns `{events, nextCursor, total}`; `total` counts every event matching the effective filters and ignores `cursor` and `limit`. The cursor is bound to the effective filter set but not the page size. Reusing it with different filters returns 400 `AUDIT_CURSOR_MISMATCH`; a malformed cursor returns 400 `AUDIT_CURSOR_INVALID`; invalid dates or a reversed range return 400 `AUDIT_FILTER_INVALID`. See `docs/reports/STAGE_11_PLATFORM_AUDIT_PAGINATION.md`.
+The platform audit list accepts optional `action`, `actorUserId`, `wikiId`, `targetType`, ISO-8601 `from`/`to` (both inclusive), `cursor`, and `limit` (clamped to 1-200). It returns `{events, nextCursor, total}`; `total` counts every event matching the effective filters and ignores `cursor` and `limit`. The cursor is bound to the effective filter set but not the page size. Cursors are HMAC-signed with
+`CURSOR_HMAC_SECRET`, so a changed payload is rejected. Reusing a cursor with
+different filters returns 400 `AUDIT_CURSOR_MISMATCH`; a malformed or tampered
+cursor returns 400 `AUDIT_CURSOR_INVALID`; invalid dates or a reversed range
+return 400 `AUDIT_FILTER_INVALID`. See `docs/reports/STAGE_11_PLATFORM_AUDIT_PAGINATION.md`.
 
 ## 3e. Stage 10 implementation note
 
@@ -273,8 +277,10 @@ before its end returns 400 `SECURITY_EVENT_RANGE_INVALID`. An unknown category o
 invalid timestamp fails validation with 400. A cursor is bound to the caller and
 the effective category and date range; page size is not part of the binding, so
 the page size may change between pages. Presenting a cursor with different
-filters returns 400 `SECURITY_EVENT_CURSOR_MISMATCH`. A malformed or legacy
-cursor returns 400 `SECURITY_EVENT_CURSOR_INVALID`. The endpoint does not expose
+filters returns 400 `SECURITY_EVENT_CURSOR_MISMATCH`. Cursors are HMAC-signed
+with `CURSOR_HMAC_SECRET`; `CURSOR_HMAC_SECRET_PREVIOUS` keeps earlier cursors
+valid during rotation. A malformed or tampered cursor returns 400
+`SECURITY_EVENT_CURSOR_INVALID`. The endpoint does not expose
 other users' events or Wiki activity. See
 `docs/reports/STAGE_11_SECURITY_HISTORY.md`,
 `docs/reports/STAGE_11_SECURITY_HISTORY_FILTERS.md`,

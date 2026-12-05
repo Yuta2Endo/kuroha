@@ -359,6 +359,34 @@ describe('Account security history (e2e)', () => {
     ]);
   });
 
+  it('rejects a cursor whose payload was changed', async () => {
+    const user = await createUser();
+
+    await recordEvent(user.id, 'auth.signed_in', '2026-12-05T10:00:00.000Z');
+    await recordEvent(user.id, 'auth.signed_in', '2026-12-05T10:01:00.000Z');
+
+    const firstPage = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'sign-in', limit: 1 })
+      .set(as(user))
+      .expect(200);
+
+    const parts = Buffer.from(firstPage.body.nextCursor as string, 'base64url')
+      .toString('utf8')
+      .split('|');
+    const id = parts[2] ?? '';
+    parts[2] = `${id.slice(0, -1)}${id.endsWith('0') ? '1' : '0'}`;
+    const tampered = Buffer.from(parts.join('|'), 'utf8').toString('base64url');
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/auth/security-events')
+      .query({ category: 'sign-in', cursor: tampered })
+      .set(as(user))
+      .expect(400);
+
+    expect(response.body.error.code).toBe('SECURITY_EVENT_CURSOR_INVALID');
+  });
+
   it('rejects an invalid cursor', async () => {
     const user = await createUser();
 

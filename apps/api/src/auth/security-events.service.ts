@@ -2,8 +2,19 @@ import { createHash } from 'node:crypto';
 
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
-import type { SecurityEvent, SecurityEventCategory, SecurityEventList } from '@kuroha/contracts';
+import type {
+  ApiEnv,
+  SecurityEvent,
+  SecurityEventCategory,
+  SecurityEventList,
+} from '@kuroha/contracts';
 
+import {
+  resolveCursorSecrets,
+  signCursorPayload,
+  verifyCursorSignature,
+} from '../common/cursor-signature';
+import { API_ENV } from '../config/config.module';
 import { DatabaseService } from '../database/database.service';
 
 const DEFAULT_LIMIT = 25;
@@ -57,25 +68,29 @@ function filterFingerprint(
     .slice(0, 22);
 }
 
-function encodeCursor(row: SecurityEventRow, fingerprint: string): string {
-  return Buffer.from(
-    `${CURSOR_VERSION}|${row.created_at.toISOString()}|${row.id}|${fingerprint}`,
-    'utf8',
-  ).toString('base64url');
+function encodeCursor(row: SecurityEventRow, fingerprint: string, secrets: string[]): string {
+  const payload = `${CURSOR_VERSION}|${row.created_at.toISOString()}|${row.id}|${fingerprint}`;
+  const signature = signCursorPayload(payload, secrets[0]!);
+  return Buffer.from(`${payload}|${signature}`, 'utf8').toString('base64url');
 }
 
-function decodeCursor(token: string): SecurityEventCursor {
+function decodeCursor(token: string, secrets: string[]): SecurityEventCursor {
   const decoded = Buffer.from(token, 'base64url').toString('utf8');
-  const [version, timestamp, id, fingerprint, ...rest] = decoded.split('|');
+  const [version, timestamp, id, fingerprint, signature, ...rest] = decoded.split('|');
 
   if (
     version !== CURSOR_VERSION ||
     !timestamp ||
     !id ||
     !fingerprint ||
+    !signature ||
     rest.length > 0 ||
     !FINGERPRINT_PATTERN.test(fingerprint)
   ) {
+    throw invalidCursor();
+  }
+
+  if (!verifyCursorSignature([version, timestamp, id, fingerprint].join('|'), signature, secrets)) {
     throw invalidCursor();
   }
 
@@ -104,14 +119,18 @@ function cursorMismatch(): BadRequestException {
 
 @Injectable()
 export class SecurityEventsService {
-  constructor(@Inject(DatabaseService) private readonly database: DatabaseService) {}
+  constructor(
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
 
   async listForUser(
     userId: string,
     options: SecurityEventPageOptions = {},
   ): Promise<SecurityEventList> {
     const limit = Math.min(Math.max(Math.trunc(options.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
-    const cursor = options.cursor ? decodeCursor(options.cursor) : null;
+    const secrets = resolveCursorSecrets(this.env);
+    const cursor = options.cursor ? decodeCursor(options.cursor, secrets) : null;
     const category = options.category ?? 'all';
     const actions = category === 'all' ? null : CATEGORY_ACTIONS[category];
     const from = options.from ? new Date(options.from) : null;
@@ -175,7 +194,7 @@ export class SecurityEventsService {
         metadataRedacted: row.metadata_redacted ?? {},
         createdAt: row.created_at.toISOString(),
       })),
-      nextCursor: hasMore && lastRow ? encodeCursor(lastRow, fingerprint) : null,
+      nextCursor: hasMore && lastRow ? encodeCursor(lastRow, fingerprint, secrets) : null,
       total: Number(countResult.rows[0]?.count ?? 0),
     };
   }

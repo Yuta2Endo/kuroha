@@ -30,6 +30,8 @@ export const apiEnvSchema = z
     DATABASE_URL: z.string().min(1),
     MEDIA_STORAGE_DIR: z.string().min(1).default('var/media'),
     METRICS_TOKEN: z.string().min(16).optional(),
+    CURSOR_HMAC_SECRET: z.string().min(16).optional(),
+    CURSOR_HMAC_SECRET_PREVIOUS: z.string().min(16).optional(),
     TRUSTED_ORIGINS: z.string().optional(),
     REQUIRE_PLATFORM_MFA: z
       .enum(['true', 'false'])
@@ -64,6 +66,13 @@ export const apiEnvSchema = z
         code: 'custom',
         path: ['METRICS_TOKEN'],
         message: 'METRICS_TOKEN is required in production.',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.CURSOR_HMAC_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['CURSOR_HMAC_SECRET'],
+        message: 'CURSOR_HMAC_SECRET is required in production.',
       });
     }
     if (env.NODE_ENV === 'production' && !env.REQUIRE_PLATFORM_MFA) {

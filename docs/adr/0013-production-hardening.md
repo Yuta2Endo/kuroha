@@ -90,7 +90,11 @@ control that clears every confirmation for the session. Security history names
 the permission each confirmation unlocked, along with the method. The dialog
 cancels with Escape and traps keyboard focus; Playwright covers both on desktop
 and mobile. History also records completed email verifications and offers an
-`email` category.
+`email` category. Security-history and platform-audit cursors are HMAC-signed
+with `CURSOR_HMAC_SECRET`, so editing a cursor payload is rejected instead of
+returning a different page; `CURSOR_HMAC_SECRET_PREVIOUS` keeps earlier cursors
+valid during rotation, and production refuses to start without the current
+secret.
 
 Account settings also ask for an inline confirmation before revoking a single
 session, not only before signing out every other session.

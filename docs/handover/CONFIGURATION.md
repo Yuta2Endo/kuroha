@@ -48,6 +48,8 @@
 | `DATABASE_URL` | yes | none | PostgreSQL connection string |
 | `MEDIA_STORAGE_DIR` | no | `var/media` | Must be a persistent, writable directory |
 | `METRICS_TOKEN` | production | unset | At least 16 characters; required when `NODE_ENV=production` |
+| `CURSOR_HMAC_SECRET` | production | dev fallback | At least 16 characters; signs security-history and platform-audit cursors; required when `NODE_ENV=production` |
+| `CURSOR_HMAC_SECRET_PREVIOUS` | no | unset | Previous cursor secret accepted during rotation |
 | `REQUIRE_PLATFORM_MFA` | production | `false` | Must be `true` in production |
 | `REQUIRE_WIKI_OWNER_MFA` | production | `false` | Must be `true` in production |
 | `REQUIRE_PLATFORM_STEP_UP` | production | `false` | Require a recent password, TOTP, or passkey step-up for platform mutations; must be `true` in production |
@@ -59,8 +61,8 @@
 | `TRUSTED_ORIGINS` | no | unset | Comma-separated additional allowed origins |
 
 The API validates this set with `apiEnvSchema` at startup and refuses to start on
-an invalid production configuration. Both MFA flags and `METRICS_TOKEN` are
-mandatory in production.
+an invalid production configuration. Both MFA flags, `METRICS_TOKEN`, and
+`CURSOR_HMAC_SECRET` are mandatory in production.
 
 ## Worker (`apps/worker`)
 
@@ -78,6 +80,7 @@ database or a queue yet.
 | `BETTER_AUTH_SECRET` | Web | Invalidates sessions and verification tokens |
 | `DATABASE_URL` password | Web, API, scripts | Requires coordinated connection-string update |
 | `METRICS_TOKEN` | API, scraper | Scrape breaks until updated |
+| `CURSOR_HMAC_SECRET` | API | Existing audit and security-history cursors are rejected; clients restart from the first page |
 | `RESEND_API_KEY` | Web | Mail delivery stops until updated |
 | `OIDC_CLIENT_SECRET` | Web | OIDC login fails until updated |
 
@@ -116,6 +119,7 @@ AUTH_INTERNAL_URL=https://kuroha.org/api/auth
 DATABASE_URL=postgresql://kuroha_app:<password>@db.internal:5432/kuroha
 MEDIA_STORAGE_DIR=/var/lib/kuroha/media
 METRICS_TOKEN=<32-byte random>
+CURSOR_HMAC_SECRET=<32-byte random>
 REQUIRE_PLATFORM_MFA=true
 REQUIRE_WIKI_OWNER_MFA=true
 REQUIRE_PLATFORM_STEP_UP=true

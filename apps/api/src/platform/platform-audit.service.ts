@@ -3,12 +3,19 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
 import type {
+  ApiEnv,
   PlatformAuditActions,
   PlatformAuditEvent,
   PlatformAuditList,
   PlatformAuditVerification,
 } from '@kuroha/contracts';
 
+import {
+  resolveCursorSecrets,
+  signCursorPayload,
+  verifyCursorSignature,
+} from '../common/cursor-signature';
+import { API_ENV } from '../config/config.module';
 import { DatabaseService } from '../database/database.service';
 
 export type PlatformAuditFilters = {
@@ -52,7 +59,10 @@ const FINGERPRINT_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
 @Injectable()
 export class PlatformAuditService {
-  constructor(@Inject(DatabaseService) private readonly database: DatabaseService) {}
+  constructor(
+    @Inject(DatabaseService) private readonly database: DatabaseService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
 
   async list(filters: PlatformAuditFilters): Promise<PlatformAuditList> {
     const clauses: string[] = [];
@@ -236,10 +246,10 @@ export class PlatformAuditService {
   }
 
   private encodeCursor(row: AuditRow, fingerprint: string): string {
-    return Buffer.from(
-      `${CURSOR_VERSION}|${row.created_at.toISOString()}|${row.id}|${fingerprint}`,
-      'utf8',
-    ).toString('base64url');
+    const payload = `${CURSOR_VERSION}|${row.created_at.toISOString()}|${row.id}|${fingerprint}`;
+    const secrets = resolveCursorSecrets(this.env);
+    const signature = signCursorPayload(payload, secrets[0]!);
+    return Buffer.from(`${payload}|${signature}`, 'utf8').toString('base64url');
   }
 
   private fingerprint(filters: {
@@ -265,14 +275,19 @@ export class PlatformAuditService {
     try {
       const decoded = Buffer.from(value, 'base64url').toString('utf8');
       const parts = decoded.split('|');
-      if (parts.length !== 4 || parts[0] !== CURSOR_VERSION) {
+      if (parts.length !== 5 || parts[0] !== CURSOR_VERSION) {
         throw new Error('invalid cursor shape');
       }
       const createdAt = parts[1];
       const id = parts[2];
       const fingerprint = parts[3];
-      if (!createdAt || !id || !fingerprint) {
+      const signature = parts[4];
+      if (!createdAt || !id || !fingerprint || !signature) {
         throw new Error('missing cursor field');
+      }
+      const payload = [parts[0], createdAt, id, fingerprint].join('|');
+      if (!verifyCursorSignature(payload, signature, resolveCursorSecrets(this.env))) {
+        throw new Error('invalid cursor signature');
       }
       this.parseDate(createdAt);
       if (!UUID_PATTERN.test(id) || !FINGERPRINT_PATTERN.test(fingerprint)) {

@@ -29,10 +29,12 @@ before a production release. A checked local item is not a production guarantee.
       verification, and factor changes are audited, and the current account can review and filter
       its `auth.*` history by category and date range from account settings, sees
       the total matching count, and has pagination cursors bound to the active
-      filters. A step-up confirmation names the permission it unlocked.
+      filters and signed with a server secret. A step-up confirmation names the
+      permission it unlocked.
 - [x] Platform audit history shows the total matching count, and its pagination
-      cursors are bound to the active filters. Paging keeps using the applied
-      filters even after the form is edited without a new search.
+      cursors are bound to the active filters and signed with a server secret.
+      Paging keeps using the applied filters even after the form is edited
+      without a new search.
 - [x] Support access is time-boxed, read-only, reason-coded, and audited.
 - [x] Metrics can be protected with `METRICS_TOKEN`.
 - [x] Unsafe API requests with a foreign `Origin` are rejected.
