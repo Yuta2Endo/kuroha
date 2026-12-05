@@ -4,12 +4,16 @@ import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { primaryNav } from '@kuroha/config';
-
+import { t, type Locale } from '@/lib/i18n';
 import { AccountNav } from './account-nav';
 import { SearchForm } from './search-form';
 
-export function MobileMenu() {
+export function MobileMenu({ locale = 'en' }: { locale?: Locale }) {
+  const nav = [
+    { href: '/discover', label: t(locale, 'nav.discover') },
+    { href: '/wikis', label: t(locale, 'nav.wikis') },
+    { href: '/community', label: t(locale, 'nav.community') },
+  ];
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -51,7 +55,7 @@ export function MobileMenu() {
         type="button"
         aria-expanded={open}
         aria-controls="mobile-menu"
-        aria-label={open ? 'Close menu' : 'Open menu'}
+        aria-label={open ? (locale === 'ru' ? 'Закрыть меню' : 'Close menu') : (locale === 'ru' ? 'Открыть меню' : 'Open menu')}
         onClick={() => setOpen((value) => !value)}
         className="inline-flex size-10 items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface-1 text-text transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
@@ -69,7 +73,7 @@ export function MobileMenu() {
           className="absolute inset-x-0 top-full z-50 border-b border-border bg-bg p-4 shadow-lg"
         >
           <nav aria-label="Mobile primary" className="space-y-1">
-            {primaryNav.map((item) => (
+            {nav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -81,10 +85,10 @@ export function MobileMenu() {
             ))}
           </nav>
           <div className="mt-2">
-            <AccountNav variant="mobile" />
+            <AccountNav variant="mobile" locale={locale} />
           </div>
           <div className="mt-4 border-t border-border pt-4">
-            <SearchForm id="mobile-search" />
+            <SearchForm id="mobile-search" locale={locale} />
           </div>
         </div>
       ) : null}

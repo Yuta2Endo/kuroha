@@ -5,9 +5,10 @@ import type { ReactNode } from 'react';
 
 import { SkipLink } from '@kuroha/ui';
 
+import { StepUpGate } from '@/components/auth/step-up-gate';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { StepUpGate } from '@/components/auth/step-up-gate';
+import { getLocale } from '@/lib/locale';
 
 import './globals.css';
 
@@ -50,10 +51,11 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
   const theme = cookieStore.get('kuroha-theme')?.value === 'light' ? 'light' : 'dark';
+  const locale = await getLocale();
 
   return (
     <html
-      lang="en"
+      lang={locale}
       data-theme={theme}
       data-scroll-behavior="smooth"
       className={`${exo.variable} ${inter.variable}`}
@@ -61,9 +63,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     >
       <body className="min-h-dvh bg-bg text-text antialiased">
         <SkipLink />
-        <SiteHeader initialTheme={theme} />
+        <SiteHeader initialTheme={theme} locale={locale} />
         <main id="main-content">{children}</main>
-        <SiteFooter />
+        <SiteFooter locale={locale} />
         <StepUpGate />
       </body>
     </html>

@@ -1,8 +1,37 @@
 import Link from 'next/link';
 
-import { brand, footerNav } from '@kuroha/config';
+import { brand } from '@kuroha/config';
 
-export function SiteFooter() {
+import { t, type Locale } from '@/lib/i18n';
+
+export function SiteFooter({ locale = 'en' }: { locale?: Locale }) {
+  const footerNav = [
+    {
+      title: t(locale, 'footer.product'),
+      links: [
+        { href: '/discover', label: t(locale, 'nav.discover') },
+        { href: '/wikis', label: t(locale, 'nav.wikis') },
+        { href: '/create', label: t(locale, 'nav.createWiki') },
+      ],
+    },
+    {
+      title: t(locale, 'footer.help'),
+      links: [
+        { href: '/help', label: t(locale, 'nav.help') },
+        { href: '/feedback', label: t(locale, 'nav.feedback') },
+        { href: '/about', label: t(locale, 'nav.about') },
+        { href: '/community', label: t(locale, 'nav.community') },
+      ],
+    },
+    {
+      title: t(locale, 'footer.legal'),
+      links: [
+        { href: '/legal/privacy', label: t(locale, 'nav.privacy') },
+        { href: '/legal/terms', label: t(locale, 'nav.terms') },
+      ],
+    },
+  ];
+
   return (
     <footer className="border-t border-border bg-surface-1">
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_2fr] lg:px-8">
@@ -10,7 +39,7 @@ export function SiteFooter() {
           <p className="font-display text-lg font-semibold tracking-[0.22em] text-text">
             {brand.name}
           </p>
-          <p className="text-sm leading-relaxed text-text-muted">{brand.description}</p>
+          <p className="text-sm leading-relaxed text-text-muted">{t(locale, 'footer.tagline')}</p>
           <p className="text-xs text-text-subtle">{brand.tagline}</p>
         </div>
 
@@ -39,8 +68,8 @@ export function SiteFooter() {
 
       <div className="border-t border-border">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-text-subtle sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} KUROHA. All rights reserved.</p>
-          <p>KUROHA beta · Accounts, publishing, and moderation are in controlled testing.</p>
+          <p>© {new Date().getFullYear()} KUROHA. {t(locale, 'footer.rights')}</p>
+          <p>{t(locale, 'footer.note')}</p>
         </div>
       </div>
     </footer>

@@ -12,9 +12,10 @@ import {
   signInWithPasskey,
   verifyTwoFactorCode,
 } from '@/lib/auth-api';
+import { t, type Locale } from '@/lib/i18n';
 import { useHydrated } from '@/lib/use-hydrated';
 
-export function LoginForm({ verified = false }: { verified?: boolean }) {
+export function LoginForm({ verified = false, locale = 'en' }: { verified?: boolean; locale?: Locale }) {
   const hydrated = useHydrated();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -86,27 +87,27 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
-        <CardTitle>Sign in</CardTitle>
+        <CardTitle>{t(locale, 'auth.signIn')}</CardTitle>
       </CardHeader>
       <CardContent>
         <form className="space-y-5" onSubmit={handleSubmit} noValidate>
           {verified ? (
-            <Alert variant="success">Your email address is verified. You can sign in now.</Alert>
+            <Alert variant="success">{t(locale, 'auth.verified')}</Alert>
           ) : null}
           {error ? <Alert variant="danger">{error}</Alert> : null}
           {twoFactorRequired ? (
             <Alert variant="info">
-              Enter the six-digit code from your authenticator app, or a backup code.
+              {t(locale, 'auth.twoFactorPrompt')}
             </Alert>
           ) : null}
 
           {twoFactorRequired ? (
             <Input
-              label="Authentication code"
+              label={t(locale, 'auth.authCode')}
               name="code"
               inputMode="numeric"
               autoComplete="one-time-code"
-              hint="Six-digit TOTP code or a backup code."
+              hint={t(locale, 'auth.authCodeHint')}
               required
               value={code}
               onChange={(event) => setCode(event.target.value)}
@@ -114,7 +115,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
           ) : (
             <>
               <Input
-                label="Email"
+                label={t(locale, 'auth.email')}
                 type="email"
                 name="email"
                 autoComplete="email"
@@ -123,7 +124,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
                 onChange={(event) => setEmail(event.target.value)}
               />
               <Input
-                label="Password"
+                label={t(locale, 'auth.password')}
                 type="password"
                 name="password"
                 autoComplete="current-password"
@@ -135,7 +136,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
           )}
 
           <Button type="submit" isLoading={pending} disabled={!hydrated} className="w-full">
-            {twoFactorRequired ? 'Verify and sign in' : 'Sign in'}
+            {twoFactorRequired ? t(locale, 'auth.verifyAndSignIn') : t(locale, 'auth.signIn')}
           </Button>
           {twoFactorRequired ? (
             <Button
@@ -148,7 +149,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
                 setError(null);
               }}
             >
-              Use a different account
+              {t(locale, 'auth.useDifferentAccount')}
             </Button>
           ) : null}
         </form>
@@ -163,7 +164,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
               onClick={() => void handlePasskey()}
               className="w-full"
             >
-              Sign in with a passkey
+              {t(locale, 'auth.passkey')}
             </Button>
           </div>
         ) : null}
@@ -177,7 +178,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
               onClick={handleOidc}
               className="w-full"
             >
-              Continue with single sign-on
+              {t(locale, 'auth.sso')}
             </Button>
           </div>
         ) : null}
@@ -187,13 +188,13 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
             href="/forgot-password"
             className="text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            Forgot password?
+            {t(locale, 'auth.forgotPassword')}
           </Link>
           <Link
             href="/register"
             className="text-text-muted underline-offset-4 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            Create an account
+            {t(locale, 'auth.createAccount')}
           </Link>
         </div>
       </CardContent>

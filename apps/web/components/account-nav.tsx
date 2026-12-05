@@ -6,18 +6,22 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { AUTH_CHANGED_EVENT, getCurrentUser, signOut, type AuthUser } from '@/lib/auth-api';
+import { t, type Locale } from '@/lib/i18n';
 
 export type AccountNavProps = {
   variant?: 'desktop' | 'mobile';
+  locale?: Locale;
 };
 
 const linkClassName =
   'rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
-export function AccountNav({ variant = 'desktop' }: AccountNavProps) {
+export function AccountNav({ variant = 'desktop', locale = 'en' }: AccountNavProps) {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
   const [signingOut, setSigningOut] = useState(false);
+  const signInLabel = t(locale, 'nav.signIn');
+  const signOutLabel = t(locale, 'nav.signOut');
 
   useEffect(() => {
     let active = true;
@@ -67,7 +71,7 @@ export function AccountNav({ variant = 'desktop' }: AccountNavProps) {
         href="/login"
         className={variant === 'mobile' ? 'block' : `hidden sm:inline-flex ${linkClassName}`}
       >
-        Sign in
+        {signInLabel}
       </Link>
     );
   }
@@ -88,7 +92,7 @@ export function AccountNav({ variant = 'desktop' }: AccountNavProps) {
           className="flex w-full items-center gap-2 rounded-[var(--radius-control)] px-3 py-2.5 text-left text-sm font-medium text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         >
           <LogOut className="size-4" aria-hidden="true" />
-          {signingOut ? 'Signing out…' : 'Sign out'}
+          {signingOut ? (locale === 'ru' ? 'Выходим…' : 'Signing out…') : signOutLabel}
         </button>
       </div>
     );
@@ -106,7 +110,7 @@ export function AccountNav({ variant = 'desktop' }: AccountNavProps) {
         type="button"
         onClick={handleSignOut}
         disabled={signingOut}
-        aria-label="Sign out"
+        aria-label={signOutLabel}
         className="inline-flex size-9 items-center justify-center rounded-[var(--radius-control)] text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
       >
         <LogOut className="size-4" aria-hidden="true" />
