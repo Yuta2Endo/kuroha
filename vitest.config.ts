@@ -40,6 +40,7 @@ export default defineConfig({
       'packages/ui/src/**/*.test.{ts,tsx}',
       'apps/web/**/*.test.{ts,tsx}',
       'apps/worker/src/**/*.test.ts',
+      'apps/api/scripts/**/*.test.mjs',
     ],
     exclude: ['**/node_modules/**', '**/.next/**', '**/dist/**', '**/e2e/**'],
     css: false,

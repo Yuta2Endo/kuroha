@@ -137,6 +137,27 @@ connection pool. Policies on tenant tables compare `wiki_id` with
   upload-token completion, notification delivery, report moderator lookup, and
   operator scripts.
 
+## Inventory guard
+
+`apps/api/scripts/rls-inventory.mjs` classifies every ordinary table in the
+`public` schema. `db:verify-rls` compares that inventory with the live database
+before it runs the cross-tenant checks:
+
+- every protected table must have RLS enabled, forced, and at least one policy;
+- every exempt table must have RLS disabled and a written reason;
+- an unclassified table, a missing table, or an exempt table that gained RLS
+  fails the check.
+
+The current inventory has 28 protected tables and 16 exemptions. The exemptions
+cover Better Auth identity tables, legacy identity tables from `001_identity.sql`
+that no runtime code reads, owner/service-only state (`audit_chain_state`,
+`auth_rate_limits`, `schema_migrations`), and the session-scoped
+`step_up_passkey_challenges` exception described above. A migration that adds or
+removes a public table must update the inventory in the same change.
+
+The guard proves classification, not policy correctness. An overly permissive
+policy still needs review whenever a table or route is added.
+
 ## Staged plan (completed locally)
 
 1. **Stage A - observability.** Request context helper, transaction-local
@@ -162,11 +183,17 @@ connection pool. Policies on tenant tables compare `wiki_id` with
 - Restore and migration scripts work with the migrator/owner role.
 - Connection pooling does not leak context between requests.
 - The full unit, API, build, and Playwright suites pass with the app role.
+- Every public table is classified as protected or exempt, every protected table
+  has forced RLS and a policy, and every exemption gives a reason.
+- The inventory comparator rejects an unclassified table, a missing table, a
+  protected table without enabled/forced RLS or a policy, and an exempt table
+  that has RLS.
 
 ## Residual risks
 
-- A policy that is too permissive is still a data-exposure bug; policies need
-  review whenever a table or route is added.
+- The inventory catches a table without RLS, but a policy that is too permissive
+  is still a data-exposure bug; policies need review whenever a table or route is
+  added.
 - Public routes that forget `@PublicRead()` fail closed, but they will return
   404/empty rather than a helpful error.
 - Identity tables are not covered by RLS.

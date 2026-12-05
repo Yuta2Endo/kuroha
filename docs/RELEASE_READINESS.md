@@ -85,8 +85,11 @@ before a production release. A checked local item is not a production guarantee.
       configurable with `PLATFORM_SESSION_MAX_AGE_SECONDS`.
 - [x] PostgreSQL row-level security as defense in depth. Forced policies, request,
       public, and scoped platform contexts, and a non-owner runtime role are
-      enforced locally and exercised by the full app-role suites. The production
-      policy review remains in the blocker list. See `docs/security/RLS_DESIGN.md`.
+      enforced locally and exercised by the full app-role suites. `db:verify-rls`
+      also classifies every public table against an explicit inventory, so a new
+      table without forced RLS, a policy, or a written exemption fails CI. The
+      production policy review remains in the blocker list. See
+      `docs/security/RLS_DESIGN.md`.
 - [ ] Production secret manager and rotation procedure.
 - [ ] Production antivirus for uploaded media.
 - [ ] Independent security review and penetration test.

@@ -13,6 +13,8 @@ import path from 'node:path';
 
 import { Client } from 'pg';
 
+import { compareRlsInventory, RLS_EXEMPT_TABLES, RLS_PROTECTED_TABLES } from './rls-inventory.mjs';
+
 try {
   process.loadEnvFile(path.join(process.cwd(), '.env'));
 } catch {
@@ -34,30 +36,24 @@ let transactionOpen = false;
 await client.connect();
 
 try {
-  const enabled = await client.query(
-    `select relname
-       from pg_class
-      where relnamespace = 'public'::regnamespace
-        and relkind = 'r'
-        and relname = any($1::text[])
-        and relrowsecurity`,
-    [
-      [
-        'beta_feedback',
-        'notifications',
-        'notification_preferences',
-        'audit_events',
-        'pages',
-        'wikis',
-      ],
-    ],
+  const inventory = await client.query(
+    `select klass.relname as table_name,
+            klass.relrowsecurity as enabled,
+            klass.relforcerowsecurity as forced,
+            count(policy.oid)::integer as policy_count
+       from pg_class klass
+       join pg_namespace namespace on namespace.oid = klass.relnamespace
+       left join pg_policy policy on policy.polrelid = klass.oid
+      where namespace.nspname = 'public'
+        and klass.relkind = 'r'
+      group by klass.relname, klass.relrowsecurity, klass.relforcerowsecurity
+      order by klass.relname`,
   );
 
-  if (enabled.rowCount !== 6) {
-    throw new Error(
-      `RLS is not enabled on every checked table (found ${enabled.rowCount}/6). Run db:migrate first.`,
-    );
-  }
+  compareRlsInventory(inventory.rows);
+  console.log(
+    `RLS inventory: ${RLS_PROTECTED_TABLES.length} protected tables, ${Object.keys(RLS_EXEMPT_TABLES).length} documented exemptions.`,
+  );
 
   await client.query(`create role ${role}`);
   roleCreated = true;
