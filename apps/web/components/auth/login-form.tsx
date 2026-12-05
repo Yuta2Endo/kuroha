@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@kuroha/ui';
@@ -16,7 +15,6 @@ import {
 import { useHydrated } from '@/lib/use-hydrated';
 
 export function LoginForm({ verified = false }: { verified?: boolean }) {
-  const router = useRouter();
   const hydrated = useHydrated();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,8 +35,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
     try {
       if (twoFactorRequired) {
         await verifyTwoFactorCode(code.trim());
-        router.push('/account');
-        router.refresh();
+        window.location.assign('/account');
         return;
       }
       const data = await signIn({ email, password });
@@ -46,8 +43,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
         setTwoFactorRequired(true);
         return;
       }
-      router.push('/account');
-      router.refresh();
+      window.location.assign('/account');
     } catch (caught) {
       setError(
         caught instanceof AuthApiError ? caught.message : 'Sign-in failed. Please try again.',
@@ -75,8 +71,7 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
     setPasskeyPending(true);
     try {
       await signInWithPasskey();
-      router.push('/account');
-      router.refresh();
+      window.location.assign('/account');
     } catch (caught) {
       setError(
         caught instanceof AuthApiError
