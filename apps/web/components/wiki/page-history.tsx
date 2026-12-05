@@ -22,15 +22,16 @@ import {
   restorePageRevision,
 } from '@/lib/wiki-api';
 
-type PageHistoryProps = { slug: string; pageId: string };
+type PageHistoryProps = { slug: string; pageId: string; locale?: 'en' | 'ru' };
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(
+function formatDate(value: string, loc: 'en' | 'ru'): string {
+  return new Intl.DateTimeFormat(loc, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(value),
   );
 }
 
-export function PageHistory({ slug, pageId }: PageHistoryProps) {
+export function PageHistory({ slug, pageId, locale = 'en' }: PageHistoryProps) {
+  const ru = locale === 'ru';
   const router = useRouter();
   const [page, setPage] = useState<PageDetail | null>(null);
   const [revisions, setRevisions] = useState<PageRevisionSummary[]>([]);
@@ -136,13 +137,13 @@ export function PageHistory({ slug, pageId }: PageHistoryProps) {
       {page ? (
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="neutral">{page.title}</Badge>
-          <Badge variant="accent">Current revision {page.revisionNumber}</Badge>
+          <Badge variant="accent">{ru ? `Текущая ревизия ${page.revisionNumber}` : `Current revision ${page.revisionNumber}`}</Badge>
           {page.publishedRevision ? (
             <Badge variant="success">
-              Published revision {page.publishedRevision.revisionNumber}
+              {ru ? `Опубликованная ревизия ${page.publishedRevision.revisionNumber}` : `Published revision ${page.publishedRevision.revisionNumber}`}
             </Badge>
           ) : (
-            <Badge variant="warning">Not published</Badge>
+            <Badge variant="warning">{ru ? 'Не опубликовано' : 'Not published'}</Badge>
           )}
         </div>
       ) : null}
@@ -158,15 +159,15 @@ export function PageHistory({ slug, pageId }: PageHistoryProps) {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-display text-base font-semibold text-text">
-                          Revision {revision.revisionNumber}
+                          {ru ? `Ревизия ${revision.revisionNumber}` : `Revision ${revision.revisionNumber}`}
                         </h2>
-                        {isCurrent ? <Badge variant="accent">Working revision</Badge> : null}
+                        {isCurrent ? <Badge variant="accent">{ru ? 'Рабочая ревизия' : 'Working revision'}</Badge> : null}
                       </div>
                       <p className="mt-1 text-sm text-text-muted">
-                        {revision.summary || 'No edit summary.'}
+                        {revision.summary || (ru ? 'Без описания правки.' : 'No edit summary.')}
                       </p>
                       <p className="mt-1 text-xs text-text-subtle">
-                        {revision.authorName} · {formatDate(revision.createdAt)}
+                        {revision.authorName} · {formatDate(revision.createdAt, locale)}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -177,7 +178,7 @@ export function PageHistory({ slug, pageId }: PageHistoryProps) {
                         isLoading={busy === `view-${revision.id}`}
                       >
                         <Eye className="size-4" aria-hidden="true" />
-                        View
+                        {ru ? 'Просмотр' : 'View'}
                       </Button>
                       {!isCurrent ? (
                         <>
@@ -188,7 +189,7 @@ export function PageHistory({ slug, pageId }: PageHistoryProps) {
                             isLoading={busy === `diff-${revision.id}`}
                           >
                             <ArrowLeftRight className="size-4" aria-hidden="true" />
-                            Compare to current
+                            {ru ? 'Сравнить с текущей' : 'Compare to current'}
                           </Button>
                           <Button
                             variant="secondary"
@@ -197,7 +198,7 @@ export function PageHistory({ slug, pageId }: PageHistoryProps) {
                             isLoading={busy === `restore-${revision.id}`}
                           >
                             <RotateCcw className="size-4" aria-hidden="true" />
-                            Restore
+                            {ru ? 'Восстановить' : 'Restore'}
                           </Button>
                         </>
                       ) : null}
@@ -215,10 +216,10 @@ export function PageHistory({ slug, pageId }: PageHistoryProps) {
           <CardContent className="p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-lg font-semibold text-text">
-                Revision {selected.revisionNumber} source
+                {ru ? `Исходник ревизии ${selected.revisionNumber}` : `Revision ${selected.revisionNumber} source`}
               </h2>
               <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
-                Close
+                {ru ? 'Закрыть' : 'Close'}
               </Button>
             </div>
             <pre className="mt-4 max-h-96 overflow-auto rounded-[var(--radius-card)] border border-border bg-surface-2 p-4 text-sm leading-relaxed text-text">
@@ -236,7 +237,7 @@ export function PageHistory({ slug, pageId }: PageHistoryProps) {
                 Revision {diff.fromRevision} compared with {diff.toRevision}
               </h2>
               <Button variant="ghost" size="sm" onClick={() => setDiff(null)}>
-                Close
+                {ru ? 'Закрыть' : 'Close'}
               </Button>
             </div>
             <ol className="mt-4 max-h-96 overflow-auto rounded-[var(--radius-card)] border border-border font-mono text-sm">

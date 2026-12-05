@@ -40,7 +40,7 @@ export default async function PageHistoryPage({ params }: PageProps) {
         </Link>
       </p>
       <div className="mt-8">
-        <PageHistory slug={slug} pageId={pageId} />
+        <PageHistory slug={slug} pageId={pageId} locale={locale} />
       </div>
     </Container>
   );
