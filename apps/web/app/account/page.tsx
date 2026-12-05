@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import { Container, SectionHeading } from '@kuroha/ui';
 
 import { AccountPanel } from '@/components/auth/account-panel';
+import { t } from '@/lib/i18n';
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = createPageMetadata({
@@ -11,17 +13,18 @@ export const metadata: Metadata = createPageMetadata({
   path: '/account',
 });
 
-export default function AccountPage() {
+export default async function AccountPage() {
+  const locale = await getLocale();
   return (
     <Container className="py-16 sm:py-20">
       <SectionHeading
         as="h1"
-        eyebrow="Account"
-        title="Your account"
-        description="Update your profile and preferences, review active sessions, or sign out."
+        eyebrow={locale === 'ru' ? 'Аккаунт' : 'Account'}
+        title={t(locale, 'account.title')}
+        description={t(locale, 'account.subtitle')}
       />
       <div className="mt-8">
-        <AccountPanel />
+        <AccountPanel locale={locale} />
       </div>
     </Container>
   );

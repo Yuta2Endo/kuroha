@@ -31,6 +31,7 @@ import {
   type AuthUser,
 } from '@/lib/auth-api';
 import { getPlatformSession } from '@/lib/platform-api';
+import { t, type Locale } from '@/lib/i18n';
 import { TwoFactorSettings } from './two-factor-settings';
 import { PasskeySettings } from './passkey-settings';
 import { SecurityHistory } from './security-history';
@@ -43,7 +44,7 @@ function formatTimestamp(value: string | Date): string {
   });
 }
 
-export function AccountPanel() {
+export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [currentSession, setCurrentSession] = useState<AuthSession | null>(null);
@@ -143,7 +144,7 @@ export function AccountPanel() {
       if (refreshed) {
         setUser(refreshed);
       }
-      setNotice('Profile and preferences saved.');
+      setNotice(uiLocale === 'ru' ? 'Профиль и настройки сохранены.' : 'Profile and preferences saved.');
     } catch (caught) {
       setError(caught instanceof AuthApiError ? caught.message : 'The profile could not be saved.');
     } finally {
@@ -157,12 +158,12 @@ export function AccountPanel() {
     setPasswordNotice(null);
 
     if (newPassword.length < 12) {
-      setPasswordError('The new password must be at least 12 characters.');
+      setPasswordError(uiLocale === 'ru' ? 'Новый пароль должен быть не короче 12 символов.' : 'The new password must be at least 12 characters.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('The new passwords do not match.');
+      setPasswordError(uiLocale === 'ru' ? 'Новые пароли не совпадают.' : 'The new passwords do not match.');
       return;
     }
 
@@ -180,8 +181,8 @@ export function AccountPanel() {
       setConfirmPassword('');
       setPasswordNotice(
         revokeOthersOnChange
-          ? 'Password changed. Other sessions were signed out.'
-          : 'Password changed.',
+          ? (uiLocale === 'ru' ? 'Пароль изменён. Другие сессии завершены.' : 'Password changed. Other sessions were signed out.')
+          : (uiLocale === 'ru' ? 'Пароль изменён.' : 'Password changed.'),
       );
 
       try {
@@ -239,10 +240,10 @@ export function AccountPanel() {
       setSessions((current) =>
         current.filter((session) => session.token === currentSession?.token),
       );
-      setNotice('Other sessions were signed out.');
+      setNotice(uiLocale === 'ru' ? 'Другие сессии завершены.' : 'Other sessions were signed out.');
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : 'Other sessions could not be signed out.',
+        caught instanceof AuthApiError ? caught.message : (uiLocale === 'ru' ? 'Не удалось завершить другие сессии.' : 'Other sessions could not be signed out.'),
       );
     } finally {
       setRevokingOthers(false);
@@ -258,7 +259,7 @@ export function AccountPanel() {
       router.refresh();
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : 'Sign-out could not be completed.',
+        caught instanceof AuthApiError ? caught.message : (uiLocale === 'ru' ? 'Не удалось выйти.' : 'Sign-out could not be completed.'),
       );
       setSigningOut(false);
     }
@@ -289,20 +290,20 @@ export function AccountPanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Profile</CardTitle>
+          <CardTitle>{uiLocale === 'ru' ? 'Профиль' : 'Profile'}</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="space-y-5" onSubmit={handleProfileSubmit} noValidate>
             <div className="rounded-[var(--radius-control)] border border-border bg-surface-2 p-4 text-sm">
-              <p className="text-text-muted">Email</p>
+              <p className="text-text-muted">{uiLocale === 'ru' ? 'Эл. почта' : 'Email'}</p>
               <p className="mt-1 font-medium text-text">{user.email}</p>
               <p className="mt-2 text-xs text-text-muted">
-                {user.emailVerified ? 'Email verified' : 'Email not verified'}
+                {user.emailVerified ? (uiLocale === 'ru' ? 'Почта подтверждена' : 'Email verified') : (uiLocale === 'ru' ? 'Почта не подтверждена' : 'Email not verified')}
               </p>
             </div>
 
             <Input
-              label="Display name"
+              label={uiLocale === 'ru' ? 'Имя' : 'Display name'}
               name="displayName"
               autoComplete="nickname"
               required
@@ -310,10 +311,10 @@ export function AccountPanel() {
               onChange={(event) => setDisplayName(event.target.value)}
             />
             <Input
-              label="Locale"
+              label={uiLocale === 'ru' ? 'Язык' : 'Locale'}
               name="locale"
               autoComplete="language"
-              hint="BCP 47 language tag, for example en or ja."
+              hint={uiLocale === 'ru' ? 'Тег языка BCP 47, например en или ru.' : 'BCP 47 language tag, for example en or ja.'}
               value={locale}
               onChange={(event) => setLocale(event.target.value)}
             />
@@ -321,7 +322,7 @@ export function AccountPanel() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <label htmlFor="account-theme" className="block text-sm font-medium text-text">
-                  Theme preference
+                  {uiLocale === 'ru' ? 'Тема' : 'Theme preference'}
                 </label>
                 <select
                   id="account-theme"
@@ -329,9 +330,9 @@ export function AccountPanel() {
                   onChange={(event) => setTheme(event.target.value)}
                   className="h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
-                  <option value="dark">Dark</option>
-                  <option value="light">Light</option>
-                  <option value="system">System</option>
+                  <option value="dark">{uiLocale === 'ru' ? 'Тёмная' : 'Dark'}</option>
+                  <option value="light">{uiLocale === 'ru' ? 'Светлая' : 'Light'}</option>
+                  <option value="system">{uiLocale === 'ru' ? 'Системная' : 'System'}</option>
                 </select>
               </div>
               <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-border bg-surface-2 p-4 text-sm">
@@ -345,10 +346,10 @@ export function AccountPanel() {
                 />
                 <div>
                   <label htmlFor="account-reduce-motion" className="block font-medium text-text">
-                    Reduce motion
+                    {uiLocale === 'ru' ? 'Меньше анимации' : 'Reduce motion'}
                   </label>
                   <p id="account-reduce-motion-description" className="mt-1 text-text-muted">
-                    Prefer minimal animation in the interface.
+                    {uiLocale === 'ru' ? 'Минимум анимации в интерфейсе.' : 'Prefer minimal animation in the interface.'}
                   </p>
                 </div>
               </div>
@@ -356,7 +357,7 @@ export function AccountPanel() {
 
             <div className="flex flex-wrap gap-3">
               <Button type="submit" isLoading={saving}>
-                Save profile
+                {uiLocale === 'ru' ? 'Сохранить профиль' : 'Save profile'}
               </Button>
               <Button
                 type="button"
@@ -373,12 +374,12 @@ export function AccountPanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Password</CardTitle>
+          <CardTitle>{uiLocale === 'ru' ? 'Пароль' : 'Password'}</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="space-y-5" onSubmit={handlePasswordSubmit} noValidate>
             <Input
-              label="Current password"
+              label={uiLocale === 'ru' ? 'Текущий пароль' : 'Current password'}
               name="currentPassword"
               type="password"
               autoComplete="current-password"
@@ -388,7 +389,7 @@ export function AccountPanel() {
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
-                label="New password"
+                label={uiLocale === 'ru' ? 'Новый пароль' : 'New password'}
                 name="newPassword"
                 type="password"
                 autoComplete="new-password"
@@ -399,7 +400,7 @@ export function AccountPanel() {
                 onChange={(event) => setNewPassword(event.target.value)}
               />
               <Input
-                label="Confirm new password"
+                label={uiLocale === 'ru' ? 'Подтвердите новый пароль' : 'Confirm new password'}
                 name="confirmPassword"
                 type="password"
                 autoComplete="new-password"
@@ -424,7 +425,7 @@ export function AccountPanel() {
                   htmlFor="account-revoke-other-sessions"
                   className="block font-medium text-text"
                 >
-                  Sign out other sessions
+                  {uiLocale === 'ru' ? 'Завершить другие сессии' : 'Sign out other sessions'}
                 </label>
                 <p id="account-revoke-other-sessions-description" className="mt-1 text-text-muted">
                   Other devices will need to sign in again after the change.
@@ -436,7 +437,7 @@ export function AccountPanel() {
             {passwordNotice ? <Alert variant="success">{passwordNotice}</Alert> : null}
 
             <Button type="submit" isLoading={changingPassword}>
-              Change password
+              {uiLocale === 'ru' ? 'Сменить пароль' : 'Change password'}
             </Button>
           </form>
         </CardContent>
@@ -492,7 +493,7 @@ export function AccountPanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Sessions</CardTitle>
+          <CardTitle>{uiLocale === 'ru' ? 'Сессии' : 'Sessions'}</CardTitle>
         </CardHeader>
         <CardContent>
           {otherSessionCount > 0 ? (
@@ -536,7 +537,7 @@ export function AccountPanel() {
                     disabled={revokingToken !== null}
                     onClick={() => setConfirmingOthers(true)}
                   >
-                    Sign out other sessions ({otherSessionCount})
+                    {uiLocale === 'ru' ? `Завершить другие сессии (${otherSessionCount})` : `Sign out other sessions (${otherSessionCount})`}
                   </Button>
                 </div>
               )}
