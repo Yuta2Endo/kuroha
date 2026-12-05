@@ -4,6 +4,7 @@ import { STEP_UP_SCOPE_LABELS } from './step-up-scope-labels';
 
 const ACTION_LABELS: Record<string, string> = {
   'auth.signed_in': 'Signed in',
+  'auth.sign_in_failed': 'Sign-in failed',
   'auth.session_ended': 'Session ended',
   'auth.password_changed': 'Password changed',
   'auth.password_reset': 'Password reset',
@@ -31,6 +32,13 @@ const REASON_LABELS: Record<string, string> = {
   'auth.backup_codes_regenerated': 'backup codes regenerated',
 };
 
+const FAILURE_REASON_LABELS: Record<string, string> = {
+  invalid_credentials: 'invalid credentials',
+  invalid_code: 'invalid code',
+  rate_limited: 'rate limited',
+  unknown: 'unknown reason',
+};
+
 function methodLabel(method: string): string {
   return METHOD_LABELS[method] ?? method;
 }
@@ -51,6 +59,24 @@ export function describeSecurityEvent(event: SecurityEvent): string {
 
   if (event.action === 'auth.step_up_revoked' && typeof reason === 'string' && reason.length > 0) {
     return `${label} (${REASON_LABELS[reason] ?? reason})`;
+  }
+
+  if (event.action === 'auth.sign_in_failed') {
+    const reasonLabel =
+      typeof reason === 'string' && reason.length > 0
+        ? (FAILURE_REASON_LABELS[reason] ?? reason)
+        : null;
+    const methodSuffix =
+      typeof method === 'string' && method.length > 0 ? methodLabel(method) : null;
+    if (methodSuffix && reasonLabel) {
+      return `${label} (${methodSuffix}, ${reasonLabel})`;
+    }
+    if (methodSuffix) {
+      return `${label} (${methodSuffix})`;
+    }
+    if (reasonLabel) {
+      return `${label} (${reasonLabel})`;
+    }
   }
 
   if (typeof method === 'string' && method.length > 0) {

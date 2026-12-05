@@ -212,6 +212,28 @@ export const auth = betterAuth({
       if (returned === undefined && !newSessionUserId) {
         return;
       }
+
+      let resolvedUserId: string | null = null;
+      if (
+        ctx.path === '/sign-in/email' &&
+        !(returned !== undefined && returned !== null && !(returned instanceof Error)) &&
+        typeof (ctx.body as { email?: unknown } | undefined)?.email === 'string'
+      ) {
+        const email = ((ctx.body as { email: string }).email ?? '').trim().toLowerCase();
+        if (email) {
+          try {
+            const result = await pool.query<{ id: string }>(
+              'select id from "user" where lower(email) = $1 limit 1',
+              [email],
+            );
+            resolvedUserId = result.rows[0]?.id ?? null;
+          } catch {
+            // Best-effort only: a lookup failure must not affect the sign-in response.
+            resolvedUserId = null;
+          }
+        }
+      }
+
       const entry = await auditAuthRequest(
         {
           path: ctx.path,
@@ -221,6 +243,7 @@ export const auth = betterAuth({
           previousTwoFactorEnabled: ctx.context.session
             ? ctx.context.session.user.twoFactorEnabled === true
             : null,
+          resolvedUserId,
         },
         (auditEntry) => recordAuthAudit(auditEntry, pool),
       );

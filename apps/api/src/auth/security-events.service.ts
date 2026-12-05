@@ -24,7 +24,7 @@ const FINGERPRINT_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CATEGORY_ACTIONS: Record<Exclude<SecurityEventCategory, 'all'>, string[]> = {
-  'sign-in': ['auth.signed_in'],
+  'sign-in': ['auth.signed_in', 'auth.sign_in_failed'],
   session: ['auth.session_ended'],
   password: ['auth.password_changed', 'auth.password_reset'],
   email: ['auth.email_verified'],

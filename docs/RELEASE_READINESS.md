@@ -25,7 +25,8 @@ before a production release. A checked local item is not a production guarantee.
 
 - [x] Tenant roles, platform roles, append-only audit, and audit hash-chain
       verification are implemented. Password, passkey, OIDC, authenticator-app,
-      and backup-code sign-ins, session ends, password changes and resets, email
+      and backup-code sign-ins, known-account failed sign-ins (coarse reason,
+      no credentials/email), session ends, password changes and resets, email
       verification, and factor changes are audited, and the current account can review and filter
       its `auth.*` history by category and date range from account settings, sees
       the total matching count, and has pagination cursors bound to the active

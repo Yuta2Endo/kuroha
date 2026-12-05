@@ -11,6 +11,7 @@ import {
   resolveEmailVerificationAudit,
   resolvePasswordResetAudit,
   resolveSessionEndedAudit,
+  resolveSignInFailureAudit,
   resolveStepUpRevocationAudit,
 } from './auth-audit';
 
@@ -290,6 +291,67 @@ describe('resolveAuthAudit', () => {
         path: '/sign-in/email',
         userId: null,
         returned: new Error('invalid credentials'),
+      }),
+    ).toBeNull();
+  });
+
+  it('records a failed password sign-in only for a resolved known account', () => {
+    expect(
+      resolveSignInFailureAudit({
+        path: '/sign-in/email',
+        userId: null,
+        resolvedUserId: USER_ID,
+        returned: new Error('Invalid email or password'),
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.sign_in_failed',
+      metadata: { method: 'password', reason: 'invalid_credentials' },
+    });
+
+    expect(
+      resolveSignInFailureAudit({
+        path: '/sign-in/email',
+        userId: null,
+        resolvedUserId: null,
+        returned: new Error('Invalid email or password'),
+      }),
+    ).toBeNull();
+  });
+
+  it('records failed second-factor sign-ins without codes or secrets', () => {
+    expect(
+      resolveSignInFailureAudit({
+        path: '/two-factor/verify-totp',
+        userId: USER_ID,
+        returned: { status: 401, message: 'Invalid two factor authentication' },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.sign_in_failed',
+      metadata: { method: 'totp', reason: 'invalid_code' },
+    });
+
+    expect(
+      resolveSignInFailureAudit({
+        path: '/two-factor/verify-backup-code',
+        userId: USER_ID,
+        returned: { status: 429, message: 'Too many requests' },
+      }),
+    ).toEqual({
+      userId: USER_ID,
+      action: 'auth.sign_in_failed',
+      metadata: { method: 'backup-code', reason: 'rate_limited' },
+    });
+  });
+
+  it('does not record a two-factor redirect as a failed sign-in', () => {
+    expect(
+      resolveSignInFailureAudit({
+        path: '/sign-in/email',
+        userId: null,
+        resolvedUserId: USER_ID,
+        returned: { twoFactorRedirect: true },
       }),
     ).toBeNull();
   });

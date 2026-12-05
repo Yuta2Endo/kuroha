@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 
 export type AuthAuditAction =
   | 'auth.signed_in'
+  | 'auth.sign_in_failed'
   | 'auth.session_ended'
   | 'auth.password_changed'
   | 'auth.password_reset'
@@ -26,6 +27,12 @@ export type AuthAuditInput = {
   newSessionUserId?: string | null;
   returned?: unknown;
   previousTwoFactorEnabled?: boolean | null;
+  /**
+   * Known account id resolved by the caller (for example by normalized email on
+   * a failed password sign-in). Never derived from user input stored in audit
+   * metadata.
+   */
+  resolvedUserId?: string | null;
 };
 
 const OAUTH_CALLBACK_PATH = /^\/callback\/([a-z0-9_-]{1,40})$/i;
@@ -36,6 +43,57 @@ const TWO_FACTOR_SIGN_IN_METHODS: Record<string, string> = {
   '/two-factor/verify-totp': 'totp',
   '/two-factor/verify-backup-code': 'backup-code',
 };
+
+const SIGN_IN_FAILURE_METHODS: Record<string, string> = {
+  '/sign-in/email': 'password',
+  '/passkey/verify-authentication': 'passkey',
+  '/two-factor/verify-totp': 'totp',
+  '/two-factor/verify-backup-code': 'backup-code',
+  '/callback': 'oidc',
+};
+
+function signInFailureMethod(path: string): string | null {
+  if (path in SIGN_IN_FAILURE_METHODS) {
+    return SIGN_IN_FAILURE_METHODS[path] ?? null;
+  }
+  return /^\/callback\/[a-z0-9_-]{1,40}$/i.test(path) ? 'oidc' : null;
+}
+
+function signInFailureReason(
+  returned: unknown,
+): 'invalid_credentials' | 'invalid_code' | 'rate_limited' | 'unknown' {
+  const record = asRecord(returned);
+  const errorMessage = returned instanceof Error ? returned.message : '';
+  const message = (
+    typeof record?.message === 'string' ? record.message : errorMessage
+  ).toLowerCase();
+  const code = typeof record?.code === 'string' ? record.code.toUpperCase() : '';
+  const status = typeof record?.status === 'number' ? record.status : null;
+
+  if (status === 429 || code.includes('RATE_LIMIT') || message.includes('too many')) {
+    return 'rate_limited';
+  }
+  if (
+    code === 'INVALID_TWO_FACTOR_AUTHENTICATION' ||
+    code === 'INVALID_CODE' ||
+    (code.includes('TWO_FACTOR') && code.includes('INVALID')) ||
+    message.includes('invalid code') ||
+    message.includes('invalid two factor')
+  ) {
+    return 'invalid_code';
+  }
+  if (
+    code === 'INVALID_EMAIL_OR_PASSWORD' ||
+    code === 'INVALID_PASSWORD' ||
+    code === 'INVALID_CREDENTIALS' ||
+    message.includes('invalid email or password') ||
+    message.includes('invalid password') ||
+    message.includes('invalid credentials')
+  ) {
+    return 'invalid_credentials';
+  }
+  return 'unknown';
+}
 
 const DIRECT_ACTIONS: Record<string, AuthAuditAction> = {
   '/sign-in/email': 'auth.signed_in',
@@ -57,7 +115,37 @@ function safeMethod(value: unknown, fallback: string): string {
 }
 
 function succeeded(returned: unknown): boolean {
-  return returned !== undefined && returned !== null && !(returned instanceof Error);
+  return (
+    returned !== undefined &&
+    returned !== null &&
+    !(returned instanceof Error) &&
+    !isAuthFailure(returned)
+  );
+}
+
+function isAuthFailure(returned: unknown): boolean {
+  if (returned instanceof Error) {
+    return true;
+  }
+  const record = asRecord(returned);
+  if (!record) {
+    return false;
+  }
+  const status = typeof record.status === 'number' ? record.status : null;
+  const statusCode = typeof record.statusCode === 'number' ? record.statusCode : null;
+  if ((status !== null && status >= 400) || (statusCode !== null && statusCode >= 400)) {
+    return true;
+  }
+  if (record.ok === false) {
+    return true;
+  }
+  if (typeof record.error === 'string' && record.error.length > 0) {
+    return true;
+  }
+  if (asRecord(record.error)) {
+    return true;
+  }
+  return false;
 }
 
 function responseUserId(
@@ -199,6 +287,53 @@ export function resolveAuthAudit(input: AuthAuditInput): AuthAuditEntry | null {
     userId,
     action,
     metadata: { method: 'totp' },
+  };
+}
+
+/**
+ * Maps a failed sign-in attempt to a local audit entry.
+ *
+ * Privacy-safe default: only recorded when the account can be attributed to an
+ * existing user id (authenticated context, response user id, or a caller-resolved
+ * id). Unknown-account attempts are intentionally not recorded, which avoids
+ * storing arbitrary emails and prevents account-enumeration records. Metadata
+ * contains only the auth method and a coarse reason — never passwords, OTP codes,
+ * reset tokens, emails, or raw provider errors.
+ */
+export function resolveSignInFailureAudit(input: AuthAuditInput): AuthAuditEntry | null {
+  if (!input.path) {
+    return null;
+  }
+
+  const method = signInFailureMethod(input.path);
+  if (!method) {
+    return null;
+  }
+
+  // Successful/redirecting sign-ins are handled by resolveAuthAudit.
+  if (!isAuthFailure(input.returned)) {
+    return null;
+  }
+
+  // A 2FA challenge response is not a failure.
+  const returned = asRecord(input.returned);
+  if (input.path === '/sign-in/email' && returned?.twoFactorRedirect === true) {
+    return null;
+  }
+
+  const userId =
+    input.userId ?? input.resolvedUserId ?? responseUserId(input.path, returned) ?? null;
+  if (!userId) {
+    return null;
+  }
+
+  return {
+    userId,
+    action: 'auth.sign_in_failed',
+    metadata: {
+      method,
+      reason: signInFailureReason(input.returned),
+    },
   };
 }
 
@@ -446,7 +581,7 @@ export async function auditAuthRequest(
   input: AuthAuditInput,
   write: (entry: AuthAuditEntry) => Promise<void>,
 ): Promise<AuthAuditEntry | null> {
-  const entry = resolveAuthAudit(input);
+  const entry = resolveAuthAudit(input) ?? resolveSignInFailureAudit(input);
   if (!entry) {
     return null;
   }

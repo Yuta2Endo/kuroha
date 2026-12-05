@@ -53,6 +53,19 @@ describe('describeSecurityEvent', () => {
     ).toBe('Signed in (Example)');
   });
 
+  it('labels a failed sign-in with method and reason', () => {
+    expect(
+      describeSecurityEvent(
+        event('auth.sign_in_failed', { method: 'password', reason: 'invalid_credentials' }),
+      ),
+    ).toBe('Sign-in failed (password, invalid credentials)');
+    expect(
+      describeSecurityEvent(
+        event('auth.sign_in_failed', { method: 'totp', reason: 'invalid_code' }),
+      ),
+    ).toBe('Sign-in failed (authenticator app, invalid code)');
+  });
+
   it('labels a completed email verification', () => {
     expect(describeSecurityEvent(event('auth.email_verified'))).toBe('Email verified');
   });
