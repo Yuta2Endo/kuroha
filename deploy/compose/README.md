@@ -32,6 +32,7 @@ Generate real local values instead of the placeholders:
 
 ```bash
 openssl rand -base64 32   # POSTGRES_PASSWORD
+openssl rand -base64 32   # KUROHA_APP_PASSWORD
 openssl rand -base64 48   # BETTER_AUTH_SECRET (at least 32 characters)
 openssl rand -base64 24   # METRICS_TOKEN (at least 16 characters)
 ```
@@ -45,8 +46,10 @@ docker compose -f staging.compose.yml up --build -d
 ```
 
 This builds three runtime images (`web`, `api`, `worker`) from the root
-`Dockerfile`, starts PostgreSQL 18, runs migrations once in a `migrate` service,
-then starts the API, web, and worker.
+`Dockerfile`, starts PostgreSQL 18, runs migrations as the database owner,
+provisions the non-owner `kuroha_app` runtime role and table grants, then starts
+the API, web, and worker. The API and web connect as `kuroha_app` so the RLS role
+split is exercised locally.
 
 Check status and logs:
 
@@ -104,16 +107,21 @@ Because the compose file sets `REQUIRE_PLATFORM_MFA=true` and
 `PLATFORM_MFA_REQUIRED` or `WIKI_MFA_REQUIRED` until the account enrols TOTP at
 <http://localhost:8080/account>.
 
-## Migrations
+## Migrations and RLS roles
 
-The `migrate` service applies `apps/api/db/migrations` transactionally and
-exits. On a later release:
+The `migrate` service applies `apps/api/db/migrations` transactionally as the
+database owner and exits. The `provision-rls` service then creates or updates
+the non-owner runtime roles (`kuroha_app`, `kuroha_migrator`) and grants the
+table privileges the API needs. On a later release:
 
 ```bash
 docker compose -f staging.compose.yml run --rm migrate
+docker compose -f staging.compose.yml run --rm provision-rls
 ```
 
-Do not edit applied migration files. Add a new numbered migration.
+Do not edit applied migration files. Add a new numbered migration. If a migration
+adds a public table, update `apps/api/scripts/rls-inventory.mjs` and run
+`db:verify-rls` before release.
 
 ## Common operations
 
@@ -139,6 +147,9 @@ docker compose -f staging.compose.yml down -v
 - The web container renders server-side requests through `API_INTERNAL_URL`;
   the browser talks to the API through `NEXT_PUBLIC_API_BASE_URL`.
 - The API and web share one PostgreSQL instance and one media volume.
+- The API and web connect as `kuroha_app`; migrations and role provisioning use
+  the owner connection. This matches the RLS design but is not a production
+  secret-manager setup.
 - Media files live in a Docker volume, not object storage.
 - There is no TLS, WAF, CDN, or rate limiting at the edge.
 - The worker is a heartbeat process; it does not process a queue yet.

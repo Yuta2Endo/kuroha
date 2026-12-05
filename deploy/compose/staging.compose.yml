@@ -9,7 +9,8 @@ x-api-env: &api-env
   PORT: '3001'
   WEB_ORIGIN: http://localhost:8080
   AUTH_INTERNAL_URL: http://web:3000/api/auth
-  DATABASE_URL: postgresql://kuroha:${POSTGRES_PASSWORD}@postgres:5432/kuroha
+  # Runtime connects as the non-owner role so PostgreSQL RLS stays enforced.
+  DATABASE_URL: postgresql://kuroha_app:${KUROHA_APP_PASSWORD}@postgres:5432/kuroha
   # Mounted below as a named volume. Docker copies the image directory into an
   # empty volume, so the node user already owns it on first start.
   MEDIA_STORAGE_DIR: /app/var/media
@@ -41,10 +42,26 @@ services:
       context: ../..
       target: api
     command: ['node', 'scripts/migrate.mjs']
-    environment: *api-env
+    environment:
+      # Migrations run as the database owner; runtime does not.
+      MIGRATION_DATABASE_URL: postgresql://kuroha:${POSTGRES_PASSWORD}@postgres:5432/kuroha
     depends_on:
       postgres:
         condition: service_healthy
+    restart: 'no'
+
+  provision-rls:
+    build:
+      context: ../..
+      target: api
+    command: ['node', 'scripts/provision-rls-roles.mjs']
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://kuroha:${POSTGRES_PASSWORD}@postgres:5432/kuroha
+      KUROHA_APP_PASSWORD: ${KUROHA_APP_PASSWORD}
+      RLS_PROVISION_CONFIRM: 'yes'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     restart: 'no'
 
   api:
@@ -57,7 +74,7 @@ services:
     volumes:
       - media:/app/var/media
     depends_on:
-      migrate:
+      provision-rls:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
@@ -84,7 +101,9 @@ services:
         NEXT_PUBLIC_DEMO_MODE: 'false'
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://kuroha:${POSTGRES_PASSWORD}@postgres:5432/kuroha
+      # Better Auth tables are in the RLS-exempt inventory, but the web still
+      # connects as the non-owner role to match production and avoid superuser.
+      DATABASE_URL: postgresql://kuroha_app:${KUROHA_APP_PASSWORD}@postgres:5432/kuroha
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: http://localhost:8080
       NEXT_PUBLIC_APP_URL: http://localhost:8080
