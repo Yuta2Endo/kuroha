@@ -14,6 +14,7 @@ import {
 } from '@kuroha/ui';
 
 import { createPageMetadata } from '@/lib/metadata';
+import { getLocale } from '@/lib/locale';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'About',
@@ -49,14 +50,16 @@ const principles = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   return (
     <Container className="py-16 sm:py-20">
       <SectionHeading
         as="h1"
-        eyebrow="About"
-        title="A calmer model for shared knowledge"
-        description="KUROHA is designed as a network of independent wikis: distinct communities, shared infrastructure, and durable public records."
+        eyebrow={ru ? 'О проекте' : 'About'}
+          title={ru ? 'Спокойная модель общего знания' : 'A calmer model for shared knowledge'}
+          description={ru ? 'KUROHA — сеть независимых вики: разные сообщества, общая инфраструктура и долговечная публичная запись.' : 'KUROHA is designed as a network of independent wikis: distinct communities, shared infrastructure, and durable public records.'}
       />
 
       <div className="mt-10 grid gap-5 sm:grid-cols-2">

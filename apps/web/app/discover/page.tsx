@@ -17,6 +17,7 @@ import {
   paginate,
   parsePage,
 } from '@/lib/portal-data';
+import { getLocale } from '@/lib/locale';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'Discover',
@@ -30,6 +31,8 @@ type DiscoverPageProps = {
 };
 
 export default async function DiscoverPage({ searchParams }: DiscoverPageProps) {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const params = await searchParams;
   const data = getPortalData();
   const page = paginate(data.articles, parsePage(params.page), 6);
@@ -42,9 +45,9 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
       <Container className="py-16 sm:py-20">
         <SectionHeading
           as="h1"
-          eyebrow="Discover"
-          title="Find your next rabbit hole"
-          description="A reader-friendly view of public updates across independent wikis. Sample content is shown in this preview."
+          eyebrow={ru ? 'Обзор' : 'Discover'}
+          title={ru ? 'Найдите следующую тему для погружения' : 'Find your next rabbit hole'}
+          description={ru ? 'Удобный просмотр публичных обновлений независимых вики. В этом превью показан пример контента.' : 'A reader-friendly view of public updates across independent wikis. Sample content is shown in this preview.'}
         />
 
         {!data.demo ? (

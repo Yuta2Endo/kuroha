@@ -8,6 +8,7 @@ import { DemoBanner } from '@/components/demo-banner';
 import { WikiCard } from '@/components/wiki-card';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPortalData, getWikisForCategory } from '@/lib/portal-data';
+import { getLocale } from '@/lib/locale';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'Wikis',
@@ -20,6 +21,8 @@ type WikisPageProps = {
 };
 
 export default async function WikisPage({ searchParams }: WikisPageProps) {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const params = await searchParams;
   const rawCategory = Array.isArray(params.category) ? params.category[0] : params.category;
   const data = getPortalData();
@@ -34,9 +37,9 @@ export default async function WikisPage({ searchParams }: WikisPageProps) {
       <Container className="py-16 sm:py-20">
         <SectionHeading
           as="h1"
-          eyebrow="Wikis"
-          title="Independent knowledge spaces"
-          description="Every wiki has its own community, governance, and editorial identity while sharing KUROHA's foundations."
+          eyebrow={ru ? 'Вики' : 'Wikis'}
+          title={ru ? 'Независимые пространства знаний' : 'Independent knowledge spaces'}
+          description={ru ? 'У каждой вики своё сообщество, правила и редакционная идентичность при общих основах KUROHA.' : "Every wiki has its own community, governance, and editorial identity while sharing KUROHA's foundations."}
         />
 
         <div className="mt-8 flex flex-wrap gap-2" aria-label="Filter wikis by category">

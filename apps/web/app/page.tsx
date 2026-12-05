@@ -62,21 +62,20 @@ export default async function HomePage() {
       <Container className="space-y-20 py-16 sm:py-20">
         {!data.demo ? (
           <Alert variant="info">
-            Portal content is not connected in this build. The layout and empty states are ready for
-            the public data layer.
+            {ru ? 'Контент портала не подключён в этой сборке. Макет и пустые состояния готовы к подключению публичного слоя данных.' : 'Portal content is not connected in this build. The layout and empty states are ready for the public data layer.'}
           </Alert>
         ) : null}
 
         <section aria-labelledby="featured-wikis">
           <SectionHeading
             id="featured-wikis"
-            eyebrow="Featured"
-            title="Independent wikis worth exploring"
-            description="A sample of the kinds of communities KUROHA is designed to host."
+            eyebrow={ru ? 'Подборка' : 'Featured'}
+            title={ru ? 'Независимые вики, которые стоит изучить' : 'Independent wikis worth exploring'}
+            description={ru ? 'Пример сообществ, для которых создан KUROHA.' : 'A sample of the kinds of communities KUROHA is designed to host.'}
             action={
               featuredWikis.length > 0 ? (
                 <Link href="/wikis" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                  View all wikis
+                  {ru ? 'Все вики' : 'View all wikis'}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               ) : undefined
@@ -92,11 +91,11 @@ export default async function HomePage() {
             <div className="mt-8">
               <EmptyState
                 icon={<Library className="size-8" aria-hidden="true" />}
-                title="No public wikis yet"
-                description="Featured wikis will appear here once public discovery is connected."
+                title={ru ? 'Публичных вики пока нет' : 'No public wikis yet'}
+                description={ru ? 'Подборка появится здесь, когда будет подключён публичный каталог.' : 'Featured wikis will appear here once public discovery is connected.'}
                 action={
                   <Link href="/about" className={buttonVariants({ variant: 'secondary' })}>
-                    Learn about KUROHA
+                    {ru ? 'О KUROHA' : 'Learn about KUROHA'}
                   </Link>
                 }
               />
@@ -107,9 +106,9 @@ export default async function HomePage() {
         <section aria-labelledby="explore-categories">
           <SectionHeading
             id="explore-categories"
-            eyebrow="Explore"
-            title="Find a subject that pulls you in"
-            description="Browse sample categories, then follow the links into a wiki when they are connected."
+            eyebrow={ru ? 'Обзор' : 'Explore'}
+            title={ru ? 'Найдите тему, которая вас увлечёт' : 'Find a subject that pulls you in'}
+            description={ru ? 'Просматривайте категории и переходите в вики, когда они подключены.' : 'Browse sample categories, then follow the links into a wiki when they are connected.'}
             action={
               data.categories.length > 0 ? (
                 <Link
@@ -117,7 +116,7 @@ export default async function HomePage() {
                   className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                 >
                   <Compass className="size-4" aria-hidden="true" />
-                  All categories
+                  {ru ? 'Все категории' : 'All categories'}
                 </Link>
               ) : undefined
             }
@@ -132,8 +131,8 @@ export default async function HomePage() {
             <div className="mt-8">
               <EmptyState
                 icon={<Compass className="size-8" aria-hidden="true" />}
-                title="Categories are not available yet"
-                description="Subject browsing will return when public content is connected."
+                title={ru ? "Категории пока недоступны" : "Categories are not available yet"}
+                description={ru ? "Навигация по темам появится, когда будет подключён публичный контент." : "Subject browsing will return when public content is connected."}
               />
             </div>
           )}
@@ -143,9 +142,9 @@ export default async function HomePage() {
           <section aria-labelledby="trending-articles">
             <SectionHeading
               id="trending-articles"
-              eyebrow="Trending"
-              title="What readers are exploring"
-              description="Sample articles with transparent, non-personalized ordering."
+              eyebrow={ru ? "Популярное" : "Trending"}
+              title={ru ? "Что читают сейчас" : "What readers are exploring"}
+              description={ru ? "Примеры статей с прозрачной неперсонализированной сортировкой." : "Sample articles with transparent, non-personalized ordering."}
             />
             <div className="mt-6">
               {trendingArticles.length > 0 ? (
@@ -155,8 +154,8 @@ export default async function HomePage() {
               ) : (
                 <EmptyState
                   icon={<TrendingUp className="size-8" aria-hidden="true" />}
-                  title="No trending articles yet"
-                  description="Trending placements require transparent ranking signals and public content."
+                  title={ru ? "Пока нет популярных статей" : "No trending articles yet"}
+                  description={ru ? "Для подборки нужны прозрачные сигналы ранжирования и публичный контент." : "Trending placements require transparent ranking signals and public content."}
                 />
               )}
             </div>
@@ -165,9 +164,9 @@ export default async function HomePage() {
           <section aria-labelledby="recent-articles">
             <SectionHeading
               id="recent-articles"
-              eyebrow="Recently updated"
-              title="Fresh from the community"
-              description="Sample updates from public wikis."
+              eyebrow={ru ? "Недавно обновлено" : "Recently updated"}
+              title={ru ? "Свежее от сообщества" : "Fresh from the community"}
+              description={ru ? "Примеры обновлений из публичных вики." : "Sample updates from public wikis."}
             />
             <div className="mt-6">
               {recentArticles.length > 0 ? (
@@ -175,8 +174,8 @@ export default async function HomePage() {
               ) : (
                 <EmptyState
                   icon={<Clock3 className="size-8" aria-hidden="true" />}
-                  title="No recent updates yet"
-                  description="Recent public changes will appear here when the content layer is connected."
+                  title={ru ? "Пока нет свежих обновлений" : "No recent updates yet"}
+                  description={ru ? "Недавние публичные изменения появятся здесь после подключения контента." : "Recent public changes will appear here when the content layer is connected."}
                 />
               )}
             </div>
@@ -186,9 +185,9 @@ export default async function HomePage() {
         <section aria-labelledby="community-highlights">
           <SectionHeading
             id="community-highlights"
-            eyebrow="Community"
-            title="People making knowledge last"
-            description="Sample activities that show how contributors can collaborate."
+            eyebrow={ru ? "Сообщество" : "Community"}
+            title={ru ? "Люди, которые сохраняют знания" : "People making knowledge last"}
+            description={ru ? "Примеры того, как участники могут сотрудничать." : "Sample activities that show how contributors can collaborate."}
             action={
               data.highlights.length > 0 ? (
                 <Link
@@ -196,7 +195,7 @@ export default async function HomePage() {
                   className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                 >
                   <Users className="size-4" aria-hidden="true" />
-                  Visit community
+                  {ru ? "В сообщество" : "Visit community"}
                 </Link>
               ) : undefined
             }
@@ -215,7 +214,7 @@ export default async function HomePage() {
                       href={highlight.href}
                       className="rounded-sm text-sm font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
-                      Read more
+                      {ru ? "Подробнее" : "Read more"}
                     </Link>
                   </CardContent>
                 </Card>
@@ -225,8 +224,8 @@ export default async function HomePage() {
             <div className="mt-8">
               <EmptyState
                 icon={<Users className="size-8" aria-hidden="true" />}
-                title="Community activity is not available yet"
-                description="Public community highlights will appear after identity and moderation are connected."
+                title={ru ? "Активность сообщества пока недоступна" : "Community activity is not available yet"}
+                description={ru ? "Публичные события сообщества появятся после подключения identity и модерации." : "Public community highlights will appear after identity and moderation are connected."}
               />
             </div>
           )}
@@ -240,26 +239,25 @@ export default async function HomePage() {
             <div className="space-y-3">
               <Badge variant="accent">
                 <Sparkles className="mr-1 size-3.5" aria-hidden="true" />
-                Start a wiki
+                {ru ? "Создать вики" : "Start a wiki"}
               </Badge>
               <h2
                 id="create-wiki-cta"
                 className="font-display text-2xl font-semibold tracking-tight text-text sm:text-3xl"
               >
-                Bring a knowledge community home.
+                {ru ? "Дайте сообществу знаний дом." : "Bring a knowledge community home."}
               </h2>
               <p className="max-w-xl text-base text-text-muted">
-                Independent spaces, clear roles, and an editorial workflow designed for people who
-                care about the record they leave behind.
+                {ru ? 'Независимые пространства, понятные роли и редакционный процесс для тех, кому важна точность знаний.' : 'Independent spaces, clear roles, and an editorial workflow designed for people who care about the record they leave behind.'}
               </p>
             </div>
             <div className="flex flex-wrap gap-3 lg:justify-end">
               <Link href="/create" className={buttonVariants({ size: 'lg' })}>
-                Create a Wiki
+                {ru ? 'Создать вики' : 'Create a Wiki'}
                 <Plus className="size-4" aria-hidden="true" />
               </Link>
               <Link href="/about" className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
-                Learn more
+                {ru ? 'Подробнее' : 'Learn more'}
               </Link>
             </div>
           </div>

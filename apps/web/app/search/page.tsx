@@ -8,6 +8,7 @@ import { Alert, buttonVariants, Container, EmptyState, SectionHeading } from '@k
 import { SearchForm } from '@/components/search-form';
 import { createPageMetadata } from '@/lib/metadata';
 import { searchPublicContent, WikiApiError } from '@/lib/wiki-api';
+import { getLocale } from '@/lib/locale';
 
 type SearchPageProps = {
   searchParams: Promise<{ q?: string | string[] }>;
@@ -30,6 +31,8 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const query = getQuery(await searchParams);
   let results: SearchResponse | null = null;
   let error: string | null = null;
@@ -49,13 +52,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     <Container className="py-16 sm:py-20">
       <SectionHeading
         as="h1"
-        eyebrow="Search"
-        title={query ? `Results for "${query}"` : 'Search KUROHA'}
-        description="Search public Wikis and published articles. Private and suspended tenant content is excluded by the API before results are returned."
+        eyebrow={ru ? 'Поиск' : 'Search'}
+        title={query ? (ru ? `Результаты для "${query}"` : `Results for "${query}"`) : (ru ? 'Поиск по KUROHA' : 'Search KUROHA')}
+        description={ru ? 'Поиск по публичным вики и опубликованным статьям. Приватный и приостановленный контент исключается API.' : 'Search public Wikis and published articles. Private and suspended tenant content is excluded by the API before results are returned.'}
       />
 
       <div className="mt-8 max-w-3xl">
-        <SearchForm id="search-page-input" defaultValue={query} />
+        <SearchForm id="search-page-input" defaultValue={query} locale={locale} />
       </div>
 
       {error ? (
@@ -67,15 +70,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       {!query ? (
         <div className="mt-8 max-w-3xl space-y-6">
           <Alert variant="info">
-            Enter a subject, article title, or Wiki name. Search only returns public, published
-            content from active Wikis.
+            {ru ? 'Введите тему, название статьи или вики. Поиск возвращает только публичный опубликованный контент активных вики.' : 'Enter a subject, article title, or Wiki name. Search only returns public, published content from active Wikis.'}
           </Alert>
           <div className="flex flex-wrap gap-3">
             <Link href="/discover" className={buttonVariants({ variant: 'secondary' })}>
-              Browse recent updates
+              {ru ? 'Смотреть обновления' : 'Browse recent updates'}
             </Link>
             <Link href="/wikis" className={buttonVariants({ variant: 'secondary' })}>
-              Browse Wikis
+              {ru ? 'Смотреть вики' : 'Browse Wikis'}
             </Link>
           </div>
         </div>
@@ -84,18 +86,17 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       {query && results ? (
         <div className="mt-8 space-y-10">
           <p className="text-sm text-text-muted" aria-live="polite">
-            {results.total} {results.total === 1 ? 'result' : 'results'} for &quot;{results.query}
-            &quot;.
+            {results.total} {results.total === 1 ? (ru ? 'результат' : 'result') : (ru ? 'результатов' : 'results')} {ru ? 'по запросу' : 'for'} &quot;{results.query}&quot;.
           </p>
 
           {results.total === 0 ? (
             <EmptyState
               icon={<SearchX className="size-8" aria-hidden="true" />}
-              title="No public results"
-              description={`Nothing public matches "${results.query}". Try a broader term or check the spelling.`}
+              title={ru ? 'Нет публичных результатов' : 'No public results'}
+              description={ru ? `Ничего публичного не найдено по запросу "${results.query}". Попробуйте другой запрос.` : `Nothing public matches "${results.query}". Try a broader term or check the spelling.`}
               action={
                 <Link href="/discover" className={buttonVariants({ variant: 'secondary' })}>
-                  Browse the portal
+                  {ru ? 'Открыть портал' : 'Browse the portal'}
                 </Link>
               }
             />
@@ -104,7 +105,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           {results.wikis.length > 0 ? (
             <section aria-labelledby="search-wikis">
               <h2 id="search-wikis" className="font-display text-2xl font-semibold text-text">
-                Wikis <span className="text-text-subtle">({results.wikis.length})</span>
+                {ru ? 'Вики' : 'Wikis'} <span className="text-text-subtle">({results.wikis.length})</span>
               </h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {results.wikis.map((wiki) => (

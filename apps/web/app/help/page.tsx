@@ -14,6 +14,7 @@ import {
 } from '@kuroha/ui';
 
 import { createPageMetadata } from '@/lib/metadata';
+import { getLocale } from '@/lib/locale';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'Help',
@@ -72,14 +73,16 @@ const faqs = [
   },
 ];
 
-export default function HelpPage() {
+export default async function HelpPage() {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   return (
     <Container className="py-16 sm:py-20">
       <SectionHeading
         as="h1"
-        eyebrow="Help"
-        title="Guidance for this preview"
-        description="A short map of what works now, what is intentionally unavailable, and where the product is going."
+        eyebrow={ru ? 'Помощь' : 'Help'}
+          title={ru ? 'Подсказки по этому превью' : 'Guidance for this preview'}
+          description={ru ? 'Короткая карта того, что работает сейчас, что намеренно недоступно и куда движется продукт.' : 'A short map of what works now, what is intentionally unavailable, and where the product is going.'}
       />
 
       <section aria-labelledby="help-available" className="mt-10">

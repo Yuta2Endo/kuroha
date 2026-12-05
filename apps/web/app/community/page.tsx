@@ -18,6 +18,7 @@ import {
 import { DemoBanner } from '@/components/demo-banner';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPortalData } from '@/lib/portal-data';
+import { getLocale } from '@/lib/locale';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'Community',
@@ -47,7 +48,9 @@ const communityPrinciples = [
   },
 ];
 
-export default function CommunityPage() {
+export default async function CommunityPage() {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const data = getPortalData();
 
   return (
@@ -56,9 +59,9 @@ export default function CommunityPage() {
       <Container className="py-16 sm:py-20">
         <SectionHeading
           as="h1"
-          eyebrow="Community"
-          title="Knowledge is a collective effort"
-          description="KUROHA is designed for communities that want durable public records, thoughtful governance, and a calmer pace of collaboration."
+          eyebrow={ru ? 'Сообщество' : 'Community'}
+          title={ru ? 'Знание — коллективная работа' : 'Knowledge is a collective effort'}
+          description={ru ? 'KUROHA создан для сообществ, которым важны долговечные записи, продуманное управление и спокойный темп сотрудничества.' : 'KUROHA is designed for communities that want durable public records, thoughtful governance, and a calmer pace of collaboration.'}
         />
 
         <section aria-labelledby="community-principles" className="mt-12">
@@ -122,8 +125,8 @@ export default function CommunityPage() {
             <div className="mt-6">
               <EmptyState
                 icon={<Users className="size-8" aria-hidden="true" />}
-                title="Community activity is not connected yet"
-                description="Events, projects, and discussions will appear after identity and moderation are implemented."
+                title={ru ? 'Активность сообщества ещё не подключена' : 'Community activity is not connected yet'}
+                description={ru ? 'События, проекты и обсуждения появятся после подключения identity и модерации.' : 'Events, projects, and discussions will appear after identity and moderation are implemented.'}
               />
             </div>
           )}
