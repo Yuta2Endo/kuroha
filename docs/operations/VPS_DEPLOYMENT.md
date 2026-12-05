@@ -1,0 +1,48 @@
+# VPS Deployment (current)
+
+## Layout
+
+- **VPS1 (production)**: `185.175.156.196` (`kuroha.org`, `api.kuroha.org`)
+  - Ubuntu 22.04, Docker + Compose
+  - Role: production runtime
+  - Services: Caddy (80/443) -> local compose (`web` on `127.0.0.1:8080`, `api` on `127.0.0.1:8081`)
+  - Compose: `/opt/kuroha/deploy/compose/staging.compose.yml` + `docker-compose.override.yml`
+  - Env/secrets: `/opt/kuroha/deploy/compose/.env` (root-only, not in git)
+  - Portainer Agent: `:9001` (restricted to VPS2 IP by iptables DOCKER-USER)
+  - Backups: `/opt/kuroha/backup-db.sh`, cron `15 3 * * * UTC`, 14-day retention, `/opt/backups/kuroha/`
+
+- **VPS2 (staging + tools)**: `82.147.89.193` (`staging.kuroha.org`, `api-staging.kuroha.org`)
+  - Ubuntu 24.04, Docker + Compose
+  - Role: staging runtime + Portainer Server + local registry
+  - Services: Caddy (80/443) -> local compose (`web` on `127.0.0.1:8080`, `api` on `127.0.0.1:8081`)
+  - Compose: `/opt/kuroha/deploy/compose/staging.compose.yml` + `docker-compose.override.yml`
+  - Env/secrets: `/opt/kuroha/deploy/compose/.env` (root-only, not in git)
+  - Portainer Server: `https://82.147.89.193:9443`
+  - Registry: `82.147.89.193:5000` (basic auth, restricted to VPS1/VPS2 by iptables DOCKER-USER)
+  - Backups: `/opt/kuroha/backup-db.sh`, cron `25 3 * * * UTC`, 7-day retention
+
+## DNS / TLS
+
+- Cloudflare zone `kuroha.org` (proxied).
+- `kuroha.org`, `api.kuroha.org`, `www` -> VPS1.
+- `staging.kuroha.org`, `api-staging.kuroha.org` -> VPS2.
+- Origin TLS: Cloudflare Origin CA cert on both VPS (`/etc/kuroha/certs/`), Caddy terminates TLS.
+
+## Security notes
+
+- UFW enabled on both VPS: allow 22/80/443 (+9443 on VPS2).
+- Docker published app ports bound to localhost; Docker-bypass ports restricted with iptables `DOCKER-USER` where needed.
+- `fail2ban` and `unattended-upgrades` enabled.
+- No secrets in git. Registry password stored on VPS2 at `/opt/registry/auth/password.txt` (root-only).
+
+## Image flow
+
+- VPS2 build/push: `/opt/kuroha/deploy/compose/push-images.sh [staging]`
+- Promote registry tag only: `/opt/kuroha/deploy/compose/promote-prod.sh` (`staging` -> `prod`, no deploy)
+- VPS1 pull: `/opt/kuroha/deploy/compose/pull-prod.sh [prod]` then manual compose recreate with `--no-build`.
+
+## Known caveats
+
+- VPS2 staging images use a sharp stub workaround due old CPU (x86-64-v2 prebuilt issue). VPS1 prod builds native sharp.
+- `useSecureCookies` is patched on VPS deploy copies (not committed) to trust HTTPS `BETTER_AUTH_URL`.
+- Production DB is fresh (no data migration). Backups are local pg_dump only; no managed PITR/restore drill.
