@@ -1,4 +1,5 @@
 'use client';
+import type { Locale } from '@/lib/i18n';
 
 import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 import { ShieldCheck } from 'lucide-react';
@@ -25,7 +26,8 @@ function toUiMethod(method: StepUpMethod): Method {
   return method === 'totp' ? 'code' : method;
 }
 
-export function StepUpGate() {
+export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
+  const ru = locale === 'ru';
   const [challenge, setChallenge] = useState<StepUpChallenge | null>(null);
   const [methods, setMethods] = useState<Method[]>([]);
   const [method, setMethod] = useState<Method>('password');
@@ -147,7 +149,7 @@ export function StepUpGate() {
         method === 'passkey' &&
         (caught as { name?: string } | null)?.name === 'NotAllowedError'
       ) {
-        setError('Passkey confirmation was cancelled.');
+        setError(ru ? 'Подтверждение passkey отменено.' : 'Passkey confirmation was cancelled.');
       } else {
         setError(stepUpErrorMessage(caught));
       }
@@ -235,7 +237,7 @@ export function StepUpGate() {
                   aria-pressed={method === 'code'}
                   onClick={() => setMethod('code')}
                 >
-                  Authenticator code
+                  {ru ? 'Код аутентификатора' : 'Authenticator code'}
                 </Button>
               ) : null}
               {methods.includes('passkey') ? (
@@ -264,7 +266,7 @@ export function StepUpGate() {
             />
           ) : method === 'code' ? (
             <Input
-              label="Authenticator code"
+              label={ru ? 'Код аутентификатора' : 'Authenticator code'}
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"

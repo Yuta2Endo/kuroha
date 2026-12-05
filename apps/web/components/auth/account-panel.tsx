@@ -443,13 +443,13 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
         </CardContent>
       </Card>
 
-      <TwoFactorSettings enabled={user.twoFactorEnabled === true} />
+      <TwoFactorSettings enabled={user.twoFactorEnabled === true} locale={uiLocale} />
 
-      <PasskeySettings />
+      <PasskeySettings locale={uiLocale} />
 
-      <StepUpSettings />
+      <StepUpSettings locale={uiLocale} />
 
-      <SecurityHistory />
+      <SecurityHistory locale={uiLocale} />
 
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">

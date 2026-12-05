@@ -9,17 +9,20 @@ import { Alert, Button, Card, CardContent, CardHeader, CardTitle } from '@kuroha
 import { listSecurityEvents } from '@/lib/security-api';
 import { describeSecurityEvent } from '@/lib/security-event-description';
 import { WikiApiError } from '@/lib/wiki-api';
+import type { Locale } from '@/lib/i18n';
 
-const CATEGORY_OPTIONS: { value: SecurityEventCategory; label: string }[] = [
-  { value: 'all', label: 'All activity' },
-  { value: 'sign-in', label: 'Sign-ins' },
-  { value: 'session', label: 'Sessions' },
-  { value: 'password', label: 'Password changes' },
-  { value: 'email', label: 'Email verification' },
-  { value: 'mfa', label: 'Two-factor' },
-  { value: 'passkey', label: 'Passkeys' },
-  { value: 'step-up', label: 'Sensitive actions' },
-];
+function categoryOptions(ru: boolean): { value: SecurityEventCategory; label: string }[] {
+  return [
+    { value: 'all', label: ru ? 'Все действия' : 'All activity' },
+    { value: 'sign-in', label: ru ? 'Входы' : 'Sign-ins' },
+    { value: 'session', label: ru ? 'Сессии' : 'Sessions' },
+    { value: 'password', label: ru ? 'Пароли' : 'Password changes' },
+    { value: 'email', label: ru ? 'Подтверждение email' : 'Email verification' },
+    { value: 'mfa', label: ru ? '2FA' : 'Two-factor' },
+    { value: 'passkey', label: 'Passkeys' },
+    { value: 'step-up', label: ru ? 'Чувствительные действия' : 'Sensitive actions' },
+  ];
+}
 
 type DateRange = {
   from: string | null;
@@ -58,7 +61,9 @@ function formatTimestamp(value: string): string {
     : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function SecurityHistory() {
+export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
+  const ru = locale === 'ru';
+  const CATEGORY_OPTIONS = categoryOptions(ru);
   const [events, setEvents] = useState<SecurityEvent[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
@@ -86,7 +91,7 @@ export function SecurityHistory() {
       setError(
         caught instanceof WikiApiError
           ? caught.message
-          : 'The security activity could not be loaded.',
+          : (ru ? 'Не удалось загрузить историю безопасности.' : 'The security activity could not be loaded.'),
       );
     } finally {
       setBusy(false);
@@ -110,12 +115,12 @@ export function SecurityHistory() {
     const to = toInput ? parseDateInput(toInput) : null;
 
     if ((fromInput && !from) || (toInput && !to)) {
-      setError('Choose valid start and end dates.');
+      setError(ru ? 'Выберите корректные даты начала и конца.' : 'Choose valid start and end dates.');
       return;
     }
 
     if (from && to && from.getTime() > to.getTime()) {
-      setError('The start date must be on or before the end date.');
+      setError(ru ? 'Дата начала должна быть не позже даты окончания.' : 'The start date must be on or before the end date.');
       return;
     }
 
@@ -161,7 +166,7 @@ export function SecurityHistory() {
       setError(
         caught instanceof WikiApiError
           ? caught.message
-          : 'More security activity could not be loaded.',
+          : (ru ? 'Не удалось загрузить больше событий.' : 'More security activity could not be loaded.'),
       );
     } finally {
       setLoadingMore(false);
@@ -178,7 +183,7 @@ export function SecurityHistory() {
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle className="flex items-center gap-2">
           <History className="size-4 text-accent-text" aria-hidden="true" />
-          Security activity
+          {ru ? 'История безопасности' : 'Security activity'}
         </CardTitle>
         <Button
           type="button"
@@ -189,17 +194,17 @@ export function SecurityHistory() {
           onClick={() => void load(category, range)}
         >
           <RefreshCw className="size-4" aria-hidden="true" />
-          Refresh
+          {ru ? 'Обновить' : 'Refresh'}
         </Button>
       </CardHeader>
       <CardContent>
         <p className="text-sm text-text-muted">
-          Recent authentication changes for this account, newest first.
+          {ru ? 'Недавние изменения аутентификации для этого аккаунта, сначала новые.' : 'Recent authentication changes for this account, newest first.'}
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label htmlFor="security-activity-filter" className="text-sm text-text-muted">
-            Show
+            {ru ? 'Показать' : 'Show'}
           </label>
           <select
             id="security-activity-filter"
@@ -220,7 +225,7 @@ export function SecurityHistory() {
             htmlFor="security-activity-from"
             className="flex flex-col gap-1 text-xs font-medium text-text-muted"
           >
-            From
+            {ru ? 'С' : 'From'}
             <input
               id="security-activity-from"
               type="date"
@@ -233,7 +238,7 @@ export function SecurityHistory() {
             htmlFor="security-activity-to"
             className="flex flex-col gap-1 text-xs font-medium text-text-muted"
           >
-            To
+            {ru ? 'По' : 'To'}
             <input
               id="security-activity-to"
               type="date"
@@ -249,7 +254,7 @@ export function SecurityHistory() {
             isLoading={busy}
             disabled={loadingMore}
           >
-            Apply dates
+            {ru ? 'Применить даты' : 'Apply dates'}
           </Button>
           {range.from || range.to ? (
             <Button
@@ -259,14 +264,14 @@ export function SecurityHistory() {
               disabled={busy || loadingMore}
               onClick={handleClearRange}
             >
-              Clear dates
+              {ru ? 'Сбросить даты' : 'Clear dates'}
             </Button>
           ) : null}
         </form>
 
         {events !== null && events.length > 0 ? (
           <p className="mt-4 text-xs text-text-muted" aria-live="polite">
-            Showing {events.length} of {total} {total === 1 ? 'event' : 'events'}
+            {ru ? 'Показать' : 'Show'}ing {events.length} of {total} {total === 1 ? 'event' : 'events'}
           </p>
         ) : null}
 
@@ -283,8 +288,8 @@ export function SecurityHistory() {
         ) : events.length === 0 ? (
           <p className="mt-4 text-sm text-text-muted">
             {category === 'all' && !range.from && !range.to
-              ? 'No authentication changes have been recorded yet.'
-              : 'No activity matches these filters.'}
+              ? (ru ? 'Изменений аутентификации пока нет.' : 'No authentication changes have been recorded yet.')
+              : (ru ? 'Нет событий по выбранным фильтрам.' : 'No activity matches these filters.')}
           </p>
         ) : (
           <div>
@@ -313,7 +318,7 @@ export function SecurityHistory() {
                 disabled={busy}
                 onClick={() => void loadMore()}
               >
-                Load more
+                {ru ? 'Показать ещё' : 'Load more'}
               </Button>
             ) : null}
           </div>

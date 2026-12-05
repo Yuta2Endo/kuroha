@@ -12,17 +12,19 @@ import {
   listPasskeys,
   type PasskeySummary,
 } from '@/lib/auth-api';
+import type { Locale } from '@/lib/i18n';
 
 function supportsPasskeys(): boolean {
   return typeof window !== 'undefined' && typeof window.PublicKeyCredential !== 'undefined';
 }
 
-function formatDate(value: string | Date): string {
+function formatDate(value: string | Date, locale: Locale): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleDateString();
+  return Number.isNaN(date.getTime()) ? (locale === 'ru' ? 'Неизвестная дата' : 'Unknown date') : date.toLocaleDateString(locale === 'ru' ? 'ru-RU' : 'en-US');
 }
 
-export function PasskeySettings() {
+export function PasskeySettings({ locale = 'en' }: { locale?: Locale }) {
+  const ru = locale === 'ru';
   const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState<'load' | 'add' | 'remove' | null>('load');
@@ -35,7 +37,7 @@ export function PasskeySettings() {
       setPasskeys(await listPasskeys());
       setError(null);
     } catch (caught) {
-      setError(caught instanceof AuthApiError ? caught.message : 'Passkeys could not be loaded.');
+      setError(caught instanceof AuthApiError ? caught.message : (ru ? 'Не удалось загрузить passkey-ключи.' : 'Passkeys could not be loaded.'));
     } finally {
       setBusy(null);
     }
@@ -54,13 +56,13 @@ export function PasskeySettings() {
     try {
       await addPasskey(name.trim() || 'Passkey');
       setName('');
-      setNotice('Passkey added. You can now use it to sign in.');
+      setNotice(ru ? 'Passkey добавлен. Теперь вы можете входить с его помощью.' : 'Passkey added. You can now use it to sign in.');
       await load();
     } catch (caught) {
       setError(
         caught instanceof AuthApiError
           ? caught.message
-          : 'The passkey could not be added. The browser may have cancelled the request.',
+          : (ru ? 'Не удалось добавить passkey. Браузер мог отменить запрос.' : 'The passkey could not be added. The browser may have cancelled the request.'),
       );
     } finally {
       setBusy(null);
@@ -73,11 +75,11 @@ export function PasskeySettings() {
     setBusy('remove');
     try {
       await deletePasskey(id);
-      setNotice('Passkey removed.');
+      setNotice(ru ? 'Passkey удалён.' : 'Passkey removed.');
       await load();
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : 'The passkey could not be removed.',
+        caught instanceof AuthApiError ? caught.message : (ru ? 'Не удалось удалить passkey.' : 'The passkey could not be removed.'),
       );
     } finally {
       setBusy(null);
@@ -91,22 +93,22 @@ export function PasskeySettings() {
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle className="flex items-center gap-2">
           <KeyRound aria-hidden className="size-5" />
-          Passkeys
+          {ru ? 'Passkey-ключи' : 'Passkeys'}
         </CardTitle>
         <Badge variant={passkeys.length > 0 ? 'success' : 'neutral'}>
-          {passkeys.length > 0 ? `${passkeys.length} registered` : 'Not set up'}
+          {passkeys.length > 0 ? (ru ? `${passkeys.length} зарегистрировано` : `${passkeys.length} registered`) : (ru ? 'Не настроено' : 'Not set up')}
         </Badge>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-text-muted">
-          A passkey signs you in with your device unlock, fingerprint, or security key instead of
-          typing a password. It is bound to this site and cannot be reused elsewhere.
+          {ru
+            ? 'Passkey позволяет входить с помощью разблокировки устройства, отпечатка или ключа безопасности вместо пароля. Он привязан к этому сайту.'
+            : 'A passkey signs you in with your device unlock, fingerprint, or security key instead of typing a password. It is bound to this site and cannot be reused elsewhere.'}
         </p>
 
         {!supported ? (
           <Alert variant="info">
-            This browser does not support passkeys. Try a current version of Chrome, Edge, Safari,
-            or Firefox.
+            {ru ? 'Этот браузер не поддерживает passkey. Попробуйте актуальную версию Chrome, Edge, Safari или Firefox.' : 'This browser does not support passkeys. Try a current version of Chrome, Edge, Safari, or Firefox.'}
           </Alert>
         ) : null}
 
@@ -114,9 +116,9 @@ export function PasskeySettings() {
         {notice ? <Alert variant="success">{notice}</Alert> : null}
 
         {busy === 'load' ? (
-          <p className="text-sm text-text-muted">Loading passkeys…</p>
+          <p className="text-sm text-text-muted">{ru ? 'Загрузка passkey…' : 'Loading passkeys…'}</p>
         ) : passkeys.length === 0 ? (
-          <p className="text-sm text-text-muted">No passkeys are registered yet.</p>
+          <p className="text-sm text-text-muted">{ru ? 'Passkey ещё не зарегистрированы.' : 'No passkeys are registered yet.'}</p>
         ) : (
           <ul className="space-y-3">
             {passkeys.map((passkey) => (
@@ -127,8 +129,8 @@ export function PasskeySettings() {
                 <div>
                   <p className="font-medium text-text">{passkey.name || 'Passkey'}</p>
                   <p className="text-sm text-text-muted">
-                    Added {formatDate(passkey.createdAt)}
-                    {passkey.deviceType === 'multiDevice' ? ' · synced across devices' : ''}
+                    {(ru ? 'Добавлен ' : 'Added ') + formatDate(passkey.createdAt, locale)}
+                    {passkey.deviceType === 'multiDevice' ? (ru ? ' · синхронизируется между устройствами' : ' · synced across devices') : ''}
                   </p>
                 </div>
                 <Button
@@ -138,7 +140,7 @@ export function PasskeySettings() {
                   disabled={busy !== null}
                   onClick={() => void handleRemove(passkey.id)}
                 >
-                  Remove
+                  {ru ? 'Удалить' : 'Remove'}
                 </Button>
               </li>
             ))}
@@ -148,14 +150,14 @@ export function PasskeySettings() {
         {supported ? (
           <form className="space-y-3" onSubmit={(event) => void handleAdd(event)}>
             <Input
-              label="Passkey name"
-              hint="Optional label, for example “Work laptop”."
+              label={ru ? 'Название passkey' : 'Passkey name'}
+              hint={ru ? 'Необязательная метка, например «Рабочий ноутбук».' : 'Optional label, for example "Work laptop".'}
               value={name}
               maxLength={64}
               onChange={(event) => setName(event.target.value)}
             />
             <Button type="submit" disabled={busy !== null}>
-              {busy === 'add' ? 'Waiting for your device…' : 'Add a passkey'}
+              {busy === 'add' ? (ru ? 'Ожидание устройства…' : 'Waiting for your device…') : (ru ? 'Добавить passkey' : 'Add a passkey')}
             </Button>
           </form>
         ) : null}
