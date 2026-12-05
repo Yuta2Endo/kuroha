@@ -24,6 +24,7 @@ import {
 type PageEditorProps = {
   slug: string;
   pageId?: string;
+  locale?: 'en' | 'ru';
 };
 
 type Preview = { html: string } | null;
@@ -35,22 +36,23 @@ function splitList(value: string): string[] {
     .filter(Boolean);
 }
 
-function pageStatusLabel(status: PageStatus | undefined): string {
+function pageStatusLabel(status: PageStatus | undefined, ru: boolean): string {
   switch (status) {
     case 'review_pending':
-      return 'In review';
+      return ru ? 'На проверке' : 'In review';
     case 'changes_requested':
-      return 'Changes requested';
+      return ru ? 'Нужны правки' : 'Changes requested';
     case 'published':
-      return 'Published';
+      return ru ? 'Опубликовано' : 'Published';
     case 'archived':
-      return 'Archived';
+      return ru ? 'В архиве' : 'Archived';
     default:
-      return 'Draft';
+      return ru ? 'Черновик' : 'Draft';
   }
 }
 
-export function PageEditor({ slug, pageId }: PageEditorProps) {
+export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
+  const ru = locale === 'ru';
   const router = useRouter();
   const [wikiId, setWikiId] = useState<string | null>(null);
   const [page, setPage] = useState<PageDetail | null>(null);
@@ -76,7 +78,7 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
         const wikis = await listMyWikis();
         const wiki = wikis.find((candidate) => candidate.slug === slug);
         if (!wiki) {
-          throw new Error('You do not have access to this Wiki.');
+          throw new Error(ru ? 'У вас нет доступа к этой вики.' : 'You do not have access to this Wiki.');
         }
         if (cancelled) {
           return;
@@ -97,7 +99,7 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : 'The editor could not load.');
+          setError(loadError instanceof Error ? loadError.message : (ru ? 'Не удалось загрузить редактор.' : 'The editor could not load.'));
         }
       } finally {
         if (!cancelled) {
@@ -166,13 +168,13 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
       setCategoryText(saved.categories.map((category) => category.slug).join(', '));
       setTagText(saved.tags.map((tag) => tag.name).join(', '));
       setEditSummary('');
-      setNotice(`Saved revision ${saved.revisionNumber}.`);
+      setNotice(ru ? `Сохранена ревизия ${saved.revisionNumber}.` : `Saved revision ${saved.revisionNumber}.`);
       if (!pageId) {
         router.replace(`/w/${slug}/pages/${saved.id}/edit`);
       }
       return saved;
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'The page could not be saved.');
+      setError(saveError instanceof Error ? saveError.message : (ru ? 'Не удалось сохранить страницу.' : 'The page could not be saved.'));
       return null;
     } finally {
       setBusy(null);
@@ -198,11 +200,11 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
       setNotice(
         action === 'submit'
           ? 'Submitted for review.'
-          : `Published revision ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.`,
+          : (ru ? `Опубликована ревизия ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.` : `Published revision ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.`),
       );
     } catch (actionError) {
       setError(
-        actionError instanceof Error ? actionError.message : 'The page action could not complete.',
+        actionError instanceof Error ? actionError.message : (ru ? 'Не удалось выполнить действие со страницей.' : 'The page action could not complete.'),
       );
     } finally {
       setBusy(null);
@@ -223,10 +225,10 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
         const separator = current.length === 0 || current.endsWith('\n') ? '' : '\n\n';
         return `${current}${separator}![${alt}](${asset.url})\n`;
       });
-      setNotice('Image uploaded. Save the draft to keep the inserted Markdown.');
+      setNotice(ru ? 'Изображение загружено. Сохраните черновик, чтобы оставить вставленный Markdown.' : 'Image uploaded. Save the draft to keep the inserted Markdown.');
     } catch (uploadError) {
       setError(
-        uploadError instanceof Error ? uploadError.message : 'The image could not be uploaded.',
+        uploadError instanceof Error ? uploadError.message : (ru ? 'Не удалось загрузить изображение.' : 'The image could not be uploaded.'),
       );
     } finally {
       setBusy(null);
@@ -246,7 +248,7 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
       const result = await previewPage(wikiId, content);
       setPreview({ html: result.html });
     } catch (previewError) {
-      setError(previewError instanceof Error ? previewError.message : 'Preview failed.');
+      setError(previewError instanceof Error ? previewError.message : (ru ? 'Не удалось показать предпросмотр.' : 'Preview failed.'));
     } finally {
       setBusy(null);
     }
@@ -278,7 +280,7 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
         <CardContent className="space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="neutral">{pageStatusLabel(status)}</Badge>
+              <Badge variant="neutral">{pageStatusLabel(status, ru)}</Badge>
               {page ? <Badge variant="neutral">Revision {page.revisionNumber}</Badge> : null}
               {dirty ? <Badge variant="warning">Unsaved changes</Badge> : null}
             </div>
@@ -288,14 +290,14 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
                 className="inline-flex items-center gap-2 text-sm text-text-muted underline-offset-4 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <History className="size-4" aria-hidden="true" />
-                Revision history
+                {ru ? "История ревизий" : "Revision history"}
               </Link>
             ) : null}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label="Title"
+              label={ru ? "Заголовок" : "Title"}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={200}
@@ -333,7 +335,7 @@ export function PageEditor({ slug, pageId }: PageEditorProps) {
               hint="Comma-separated slugs, for example reference, history."
             />
             <Input
-              label="Tags"
+              label={ru ? "Теги" : "Tags"}
               value={tagText}
               onChange={(event) => setTagText(event.target.value)}
               hint="Comma-separated labels, for example sources, research."
