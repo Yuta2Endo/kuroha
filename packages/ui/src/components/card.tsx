@@ -1,14 +1,27 @@
+import { cva, type VariantProps } from 'class-variance-authority';
 import type { ComponentPropsWithRef } from 'react';
 
 import { cn } from '../lib/cn';
 
-export function Card({ className, ...props }: ComponentPropsWithRef<'div'>) {
-  return (
-    <div
-      className={cn('rounded-[var(--radius-card)] border border-border bg-surface-1', className)}
-      {...props}
-    />
-  );
+const cardVariants = cva('rounded-[var(--radius-card)] border border-border bg-surface-1', {
+  variants: {
+    variant: {
+      default: '',
+      interactive:
+        'transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] hover:border-border-strong focus-within:border-border-strong',
+      stat: 'bg-surface-2',
+      media: 'overflow-hidden p-0',
+    },
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+});
+
+export type CardProps = ComponentPropsWithRef<'div'> & VariantProps<typeof cardVariants>;
+
+export function Card({ className, variant, ...props }: CardProps) {
+  return <div className={cn(cardVariants({ variant }), className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: ComponentPropsWithRef<'div'>) {
@@ -34,3 +47,5 @@ export function CardContent({ className, ...props }: ComponentPropsWithRef<'div'
 export function CardFooter({ className, ...props }: ComponentPropsWithRef<'div'>) {
   return <div className={cn('flex items-center gap-3 p-6 pt-0', className)} {...props} />;
 }
+
+export { cardVariants };

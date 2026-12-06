@@ -11,6 +11,7 @@ export {
 } from './components/card';
 export { Container, type ContainerProps } from './components/container';
 export { EmptyState, type EmptyStateProps } from './components/empty-state';
+export { EnsoMark, type EnsoMarkProps } from './components/enso-mark';
 export { Input, type InputProps } from './components/input';
 export { SectionHeading, type SectionHeadingProps } from './components/section-heading';
 export { Skeleton } from './components/skeleton';

@@ -19,25 +19,32 @@
   --warning: #e0b15c;
   --danger: #f07a82;
   --focus: #f2a0aa;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --tracking-display: -0.03em;
 }
 
 [data-theme='light'] {
   color-scheme: light;
 
-  --bg: #f4f2f0;
-  --surface-1: #ffffff;
-  --surface-2: #f8f7f6;
-  --surface-3: #eeeceb;
-  --border: #dedad8;
-  --border-strong: #c9c4c1;
-  --text: #17171d;
-  --text-muted: #66636a;
-  --text-subtle: #6e6a72;
+  --bg: #f3f0ec;
+  --surface-1: #fffdfa;
+  --surface-2: #f7f4f0;
+  --surface-3: #ece8e3;
+  --border: #e0dbd5;
+  --border-strong: #c7c1b9;
+  --text: #191820;
+  --text-muted: #625f66;
+  --text-subtle: #6b666d;
   --accent: #b51f35;
   --accent-hover: #94182b;
   --accent-text: #94182b;
   --on-accent: #ffffff;
-  --success: #2f7d5a;
+  --success: #256b49;
   --warning: #8a5a12;
   --danger: #b3261e;
   --focus: #b51f35;
@@ -128,4 +135,106 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes palette-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.palette-overlay {
+  animation: palette-fade 150ms ease-out;
+}
+
+.palette-panel {
+  animation: palette-in 180ms var(--ease-out);
+}
+
+@media (max-width: 639px) {
+  .palette-panel {
+    animation: sheet-in 240ms var(--ease-out);
+  }
+}
+
+@keyframes enso-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes skeleton-sheen {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@layer components {
+  .enso-draw {
+    stroke-dasharray: 100;
+    animation: enso-draw 1.4s var(--ease-out) both;
+  }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--surface-3);
+  }
+
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--text) 7%, transparent),
+      transparent
+    );
+    background-size: 200% 100%;
+    animation: skeleton-sheen 1.6s linear infinite;
+  }
+}
+
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out),
+    fill var(--duration-base) var(--ease-out),
+    stroke var(--duration-base) var(--ease-out) !important;
 }

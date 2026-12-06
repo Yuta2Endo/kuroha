@@ -106,3 +106,14 @@ Wiki owners may customize a constrained theme:
 - layout preset.
 
 Do not permit arbitrary CSS or JavaScript in the initial platform. Theme configuration must be schema-validated and contrast-checked. KUROHA platform controls and security UI remain consistent across tenants.
+
+## Motion, reading and interaction additions
+
+- Easing tokens: `--ease-out` and `--ease-in-out`; durations `--duration-fast` (150ms), `--duration-base` (200ms), `--duration-slow` (300ms).
+- Buttons respond with `active:scale-[0.97]`; transitions always list exact properties, never `all`.
+- `EnsoMark` is the brand motif (hero, footer, empty states, CTA, error pages). The `draw` variant animates once on load via `enso-draw`.
+- Cards have `interactive`, `stat` and `media` variants; use `interactive` for anything clickable.
+- Reading aids: `ReadingProgress` (top hairline), `ArticleToc` (sticky, IntersectionObserver), `ReadingTools` (text scale, column width, bookmark, resume) persisted in localStorage.
+- The command palette (`⌘K`) is the primary search entry on desktop and a bottom sheet on mobile.
+- Theme is tri-state (light/dark/system), stored in the `kuroha-theme` cookie and resolved before paint; color changes use the 200ms `.theme-transition` unless reduced motion is requested.
+- Skeletons use a shimmer (`skeleton`), not a pulse.

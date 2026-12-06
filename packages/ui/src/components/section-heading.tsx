@@ -25,14 +25,17 @@ export function SectionHeading({
     <div className={cn('flex flex-wrap items-end justify-between gap-4', className)}>
       <div className="max-w-2xl space-y-2">
         {eyebrow ? (
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-text">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent-text">
+            <span aria-hidden="true" className="h-px w-5 bg-accent/70" />
             {eyebrow}
           </p>
         ) : null}
         <Heading id={id} className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
           {title}
         </Heading>
-        {description ? <p className="text-base text-text-muted">{description}</p> : null}
+        {description ? (
+          <p className="max-w-xl text-base leading-relaxed text-text-muted">{description}</p>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
