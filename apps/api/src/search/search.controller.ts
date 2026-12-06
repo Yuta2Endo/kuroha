@@ -18,8 +18,12 @@ export class PublicSearchController {
   constructor(@Inject(SearchService) private readonly search: SearchService) {}
 
   @Get('search')
-  global(@Query('q') query?: string, @Query('limit') limit?: string): Promise<SearchResponse> {
-    return this.search.publicSearch(query ?? '', limit);
+  global(
+    @Query('q') query?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ): Promise<SearchResponse> {
+    return this.search.publicSearch(query ?? '', limit, offset);
   }
 
   @Get('wikis/:slug/search')

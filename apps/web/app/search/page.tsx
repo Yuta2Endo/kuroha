@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import type { SearchResponse } from '@kuroha/contracts';
-import { Alert, buttonVariants, Container, EmptyState, SectionHeading } from '@kuroha/ui';
+import { Alert, buttonVariants, cn, Container, EmptyState, SectionHeading } from '@kuroha/ui';
 
 import { RecentSearches } from '@/components/recent-searches';
 import { SearchForm } from '@/components/search-form';
@@ -13,13 +13,43 @@ import { pluralize } from '@/lib/plural';
 import { searchPublicContent, WikiApiError } from '@/lib/wiki-api';
 import { getLocale } from '@/lib/locale';
 
+type SearchType = 'all' | 'articles' | 'wikis';
+
+const PAGE_SIZE = 20;
+
 type SearchPageProps = {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    page?: string | string[];
+    type?: string | string[];
+  }>;
 };
 
 function getQuery(params: { q?: string | string[] }): string {
   const raw = Array.isArray(params.q) ? params.q[0] : params.q;
   return raw?.trim().slice(0, 120) ?? '';
+}
+
+function getPage(params: { page?: string | string[] }): number {
+  const raw = Array.isArray(params.page) ? params.page[0] : params.page;
+  const parsed = Number.parseInt(raw ?? '1', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function getType(params: { type?: string | string[] }): SearchType {
+  const raw = Array.isArray(params.type) ? params.type[0] : params.type;
+  return raw === 'articles' || raw === 'wikis' ? raw : 'all';
+}
+
+function searchHref(query: string, options: { page?: number; type?: SearchType } = {}): string {
+  const params = new URLSearchParams({ q: query });
+  if (options.type && options.type !== 'all') {
+    params.set('type', options.type);
+  }
+  if (options.page && options.page > 1) {
+    params.set('page', String(options.page));
+  }
+  return `/search?${params.toString()}`;
 }
 
 function escapeRegExp(value: string): string {
@@ -54,14 +84,17 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const locale = await getLocale();
   const ru = locale === 'ru';
-  const query = getQuery(await searchParams);
+  const params = await searchParams;
+  const query = getQuery(params);
+  const page = getPage(params);
+  const type = getType(params);
   const dateFormat = new Intl.DateTimeFormat(ru ? 'ru-RU' : 'en-US', { dateStyle: 'medium' });
   let results: SearchResponse | null = null;
   let error: string | null = null;
 
   if (query) {
     try {
-      results = await searchPublicContent(query, 20);
+      results = await searchPublicContent(query, PAGE_SIZE, (page - 1) * PAGE_SIZE);
     } catch (searchError) {
       error =
         searchError instanceof WikiApiError
@@ -69,6 +102,15 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           : 'Search is temporarily unavailable.';
     }
   }
+
+  const visibleCount = results
+    ? type === 'wikis'
+      ? results.wikis.length
+      : type === 'articles'
+        ? results.articles.length
+        : results.total
+    : 0;
+  const visibleHasMore = type === 'wikis' ? false : Boolean(results?.hasMore);
 
   return (
     <Container className="py-16 sm:py-20">
@@ -122,21 +164,51 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
       {query && results ? (
         <div className="mt-8 space-y-10">
-          <p className="text-sm text-text-muted" aria-live="polite">
-            {results.total}{' '}
-            {ru
-              ? pluralize(results.total, {
-                  one: 'результат',
-                  few: 'результата',
-                  many: 'результатов',
-                })
-              : results.total === 1
-                ? 'result'
-                : 'results'}{' '}
-            {ru ? 'по запросу' : 'for'} &quot;{results.query}&quot;.
-          </p>
+          <div className="space-y-4">
+            <p className="text-sm text-text-muted" aria-live="polite">
+              {visibleCount}
+              {visibleHasMore ? '+' : ''}{' '}
+              {ru
+                ? pluralize(visibleCount, {
+                    one: 'результат',
+                    few: 'результата',
+                    many: 'результатов',
+                  })
+                : visibleCount === 1
+                  ? 'result'
+                  : 'results'}{' '}
+              {ru ? 'по запросу' : 'for'} &quot;{results.query}&quot;.
+            </p>
 
-          {results.total === 0 ? (
+            <nav
+              aria-label={ru ? 'Фильтр результатов' : 'Filter results'}
+              className="flex flex-wrap gap-2"
+            >
+              {(
+                [
+                  { value: 'all', label: ru ? 'Все' : 'All' },
+                  { value: 'articles', label: ru ? 'Статьи' : 'Articles' },
+                  { value: 'wikis', label: ru ? 'Вики' : 'Wikis' },
+                ] as const
+              ).map((tab) => (
+                <Link
+                  key={tab.value}
+                  href={searchHref(query, { type: tab.value })}
+                  aria-current={type === tab.value ? 'page' : undefined}
+                  className={cn(
+                    'rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                    type === tab.value
+                      ? 'border-accent/40 bg-accent/10 text-text'
+                      : 'border-border text-text-muted hover:border-border-strong hover:text-text',
+                  )}
+                >
+                  {tab.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+
+          {results.total === 0 && page === 1 ? (
             <EmptyState
               icon={<SearchX className="size-8" aria-hidden="true" />}
               title={ru ? 'Нет публичных результатов' : 'No public results'}
@@ -153,7 +225,19 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             />
           ) : null}
 
-          {results.wikis.length > 0 ? (
+          {results.total === 0 && page > 1 ? (
+            <Alert variant="info">
+              {ru ? 'На этой странице больше нет результатов.' : 'No more results on this page.'}{' '}
+              <Link
+                href={searchHref(query, { type })}
+                className="rounded-sm font-medium text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {ru ? 'Вернуться к первой странице' : 'Back to the first page'}
+              </Link>
+            </Alert>
+          ) : null}
+
+          {(type === 'all' || type === 'wikis') && results.wikis.length > 0 ? (
             <section aria-labelledby="search-wikis">
               <h2 id="search-wikis" className="font-display text-2xl font-semibold text-text">
                 {ru ? 'Вики' : 'Wikis'}{' '}
@@ -188,7 +272,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             </section>
           ) : null}
 
-          {results.articles.length > 0 ? (
+          {(type === 'all' || type === 'articles') && results.articles.length > 0 ? (
             <section aria-labelledby="search-articles">
               <h2 id="search-articles" className="font-display text-2xl font-semibold text-text">
                 {ru ? 'Статьи' : 'Articles'}{' '}
@@ -221,6 +305,37 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 ))}
               </div>
             </section>
+          ) : null}
+
+          {type !== 'wikis' && (page > 1 || visibleHasMore) ? (
+            <nav
+              aria-label={ru ? 'Страницы результатов' : 'Result pages'}
+              className="flex items-center justify-between gap-3 border-t border-border pt-6"
+            >
+              {page > 1 ? (
+                <Link
+                  href={searchHref(query, { page: page - 1, type })}
+                  className={buttonVariants({ variant: 'secondary' })}
+                >
+                  {ru ? 'Назад' : 'Previous'}
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="text-sm tabular-nums text-text-subtle">
+                {ru ? `Страница ${page}` : `Page ${page}`}
+              </span>
+              {visibleHasMore ? (
+                <Link
+                  href={searchHref(query, { page: page + 1, type })}
+                  className={buttonVariants({ variant: 'secondary' })}
+                >
+                  {ru ? 'Дальше' : 'Next'}
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
           ) : null}
 
           <p>

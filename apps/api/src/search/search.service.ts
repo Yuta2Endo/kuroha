@@ -158,12 +158,17 @@ export class SearchService {
     return indexed;
   }
 
-  async publicSearch(rawQuery: string, rawLimit?: string): Promise<SearchResponse> {
+  async publicSearch(
+    rawQuery: string,
+    rawLimit?: string,
+    rawOffset?: string,
+  ): Promise<SearchResponse> {
     const query = rawQuery.trim().slice(0, MAX_QUERY_LENGTH);
     if (query.length === 0) {
       return { query, articles: [], wikis: [], total: 0 };
     }
     const limit = this.parseLimit(rawLimit);
+    const offset = this.parseOffset(rawOffset);
 
     const articles = await this.database.query<SearchArticleRow>(
       `with q as (select websearch_to_tsquery('simple', $1) as query)
@@ -188,8 +193,8 @@ export class SearchService {
           and w.visibility = 'public'
         where d.resource_type = 'page'
         order by ts_rank(d.search_vector, q.query) desc, p.published_at desc
-        limit $2`,
-      [query, limit],
+        limit $2 offset $3`,
+      [query, limit + 1, offset],
     );
 
     const wikis = await this.database.query<SearchWikiRow>(
@@ -203,13 +208,17 @@ export class SearchService {
       [query],
     );
 
-    const articleResults = articles.rows.map((row) => this.mapArticle(row));
+    const hasMore = articles.rows.length > limit;
+    const articleResults = articles.rows.slice(0, limit).map((row) => this.mapArticle(row));
     const wikiResults = wikis.rows.map((row) => this.mapWiki(row));
     return {
       query,
       articles: articleResults,
       wikis: wikiResults,
       total: articleResults.length + wikiResults.length,
+      page: Math.floor(offset / limit) + 1,
+      pageSize: limit,
+      hasMore,
     };
   }
 
@@ -295,6 +304,14 @@ export class SearchService {
       return 10;
     }
     return Math.max(1, Math.min(parsed, MAX_RESULTS));
+  }
+
+  private parseOffset(raw: string | undefined): number {
+    const parsed = Number.parseInt(raw ?? '', 10);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      return 0;
+    }
+    return Math.min(parsed, 10_000);
   }
 
   private mapArticle(row: SearchArticleRow): SearchArticle {

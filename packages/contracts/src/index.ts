@@ -114,7 +114,12 @@ export const apiEnvSchema = z
       });
     }
     if (env.STORAGE_DRIVER === 's3') {
-      for (const key of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+      for (const key of [
+        'S3_ENDPOINT',
+        'S3_BUCKET',
+        'S3_ACCESS_KEY_ID',
+        'S3_SECRET_ACCESS_KEY',
+      ] as const) {
         if (!env[key]) {
           context.addIssue({
             code: 'custom',
@@ -529,6 +534,9 @@ export const searchResponseSchema = z.object({
   articles: z.array(searchArticleSchema),
   wikis: z.array(searchWikiSchema),
   total: z.number().int().nonnegative(),
+  page: z.number().int().positive().optional(),
+  pageSize: z.number().int().positive().optional(),
+  hasMore: z.boolean().optional(),
 });
 
 export type SearchResponse = z.infer<typeof searchResponseSchema>;

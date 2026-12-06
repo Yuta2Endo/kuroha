@@ -331,9 +331,14 @@ export async function getPublicPage(
   return payload as PublicPage;
 }
 
-export async function searchPublicContent(query: string, limit = 10): Promise<SearchResponse> {
+export async function searchPublicContent(
+  query: string,
+  limit = 10,
+  offset = 0,
+): Promise<SearchResponse> {
+  const offsetParam = offset > 0 ? `&offset=${offset}` : '';
   const response = await fetch(
-    `${API_BASE_URL}/public/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+    `${API_BASE_URL}/public/search?q=${encodeURIComponent(query)}&limit=${limit}${offsetParam}`,
     { cache: 'no-store' },
   );
   const payload = (await response.json().catch(() => null)) as
