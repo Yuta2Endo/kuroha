@@ -1,73 +1,87 @@
 import type { SecurityEvent } from '@kuroha/contracts';
 
-import { STEP_UP_SCOPE_LABELS } from './step-up-scope-labels';
+import type { Locale } from './i18n';
+import { stepUpScopeLabel } from './step-up-scope-labels';
 
-const ACTION_LABELS: Record<string, string> = {
-  'auth.signed_in': 'Signed in',
-  'auth.sign_in_failed': 'Sign-in failed',
-  'auth.session_ended': 'Session ended',
-  'auth.password_changed': 'Password changed',
-  'auth.password_reset': 'Password reset',
-  'auth.email_verified': 'Email verified',
-  'auth.mfa_enrolment_started': 'Two-factor enrolment started',
-  'auth.mfa_enabled': 'Two-factor authentication enabled',
-  'auth.mfa_disabled': 'Two-factor authentication disabled',
-  'auth.backup_codes_regenerated': 'Backup codes regenerated',
-  'auth.passkey_added': 'Passkey added',
-  'auth.passkey_removed': 'Passkey removed',
-  'auth.step_up': 'Sensitive action confirmed',
-  'auth.step_up_revoked': 'Sensitive actions locked',
+const ACTION_LABELS: Record<string, [string, string]> = {
+  'auth.signed_in': ['Signed in', 'Вход выполнен'],
+  'auth.sign_in_failed': ['Sign-in failed', 'Неудачный вход'],
+  'auth.session_ended': ['Session ended', 'Сессия завершена'],
+  'auth.password_changed': ['Password changed', 'Пароль изменён'],
+  'auth.password_reset': ['Password reset', 'Пароль сброшен'],
+  'auth.email_verified': ['Email verified', 'Email подтверждён'],
+  'auth.mfa_enrolment_started': ['Two-factor enrolment started', 'Начата настройка 2FA'],
+  'auth.mfa_enabled': [
+    'Two-factor authentication enabled',
+    'Двухфакторная аутентификация включена',
+  ],
+  'auth.mfa_disabled': [
+    'Two-factor authentication disabled',
+    'Двухфакторная аутентификация отключена',
+  ],
+  'auth.backup_codes_regenerated': ['Backup codes regenerated', 'Резервные коды пересозданы'],
+  'auth.passkey_added': ['Passkey added', 'Passkey добавлен'],
+  'auth.passkey_removed': ['Passkey removed', 'Passkey удалён'],
+  'auth.step_up': ['Sensitive action confirmed', 'Чувствительное действие подтверждено'],
+  'auth.step_up_revoked': ['Sensitive actions locked', 'Чувствительные действия заблокированы'],
 };
 
-const METHOD_LABELS: Record<string, string> = {
-  'backup-code': 'backup code',
-  totp: 'authenticator app',
+const METHOD_LABELS: Record<string, [string, string]> = {
+  'backup-code': ['backup code', 'резервный код'],
+  totp: ['authenticator app', 'приложение-аутентификатор'],
 };
 
-const REASON_LABELS: Record<string, string> = {
-  'auth.password_changed': 'password change',
-  'auth.password_reset': 'password reset',
-  'auth.mfa_disabled': 'two-factor disabled',
-  'auth.passkey_removed': 'passkey removed',
-  'auth.backup_codes_regenerated': 'backup codes regenerated',
+const REASON_LABELS: Record<string, [string, string]> = {
+  'auth.password_changed': ['password change', 'смена пароля'],
+  'auth.password_reset': ['password reset', 'сброс пароля'],
+  'auth.mfa_disabled': ['two-factor disabled', '2FA отключена'],
+  'auth.passkey_removed': ['passkey removed', 'passkey удалён'],
+  'auth.backup_codes_regenerated': ['backup codes regenerated', 'резервные коды пересозданы'],
 };
 
-const FAILURE_REASON_LABELS: Record<string, string> = {
-  invalid_credentials: 'invalid credentials',
-  invalid_code: 'invalid code',
-  rate_limited: 'rate limited',
-  unknown: 'unknown reason',
+const FAILURE_REASON_LABELS: Record<string, [string, string]> = {
+  invalid_credentials: ['invalid credentials', 'неверные данные'],
+  invalid_code: ['invalid code', 'неверный код'],
+  rate_limited: ['rate limited', 'превышен лимит'],
+  unknown: ['unknown reason', 'неизвестная причина'],
 };
 
-function methodLabel(method: string): string {
-  return METHOD_LABELS[method] ?? method;
+function pick(labels: [string, string], ru: boolean): string {
+  return ru ? labels[1] : labels[0];
 }
 
-export function describeSecurityEvent(event: SecurityEvent): string {
-  const label = ACTION_LABELS[event.action] ?? event.action.replaceAll('_', ' ');
+function methodLabel(method: string, ru: boolean): string {
+  const labels = METHOD_LABELS[method];
+  return labels ? pick(labels, ru) : method;
+}
+
+export function describeSecurityEvent(event: SecurityEvent, locale: Locale = 'en'): string {
+  const ru = locale === 'ru';
+  const knownAction = ACTION_LABELS[event.action];
+  const label = knownAction ? pick(knownAction, ru) : event.action.replaceAll('_', ' ');
   const reason = event.metadataRedacted.reason;
   const method = event.metadataRedacted.method;
   const provider = event.metadataRedacted.provider;
   const scope = event.metadataRedacted.scope;
 
   if (event.action === 'auth.step_up' && typeof scope === 'string' && scope.length > 0) {
-    const action = STEP_UP_SCOPE_LABELS[scope] ?? scope;
+    const action = stepUpScopeLabel(scope, locale);
     return typeof method === 'string' && method.length > 0
-      ? `${label}: ${action} (${methodLabel(method)})`
+      ? `${label}: ${action} (${methodLabel(method, ru)})`
       : `${label}: ${action}`;
   }
 
   if (event.action === 'auth.step_up_revoked' && typeof reason === 'string' && reason.length > 0) {
-    return `${label} (${REASON_LABELS[reason] ?? reason})`;
+    const reasonLabels = REASON_LABELS[reason];
+    return `${label} (${reasonLabels ? pick(reasonLabels, ru) : reason})`;
   }
 
   if (event.action === 'auth.sign_in_failed') {
-    const reasonLabel =
-      typeof reason === 'string' && reason.length > 0
-        ? (FAILURE_REASON_LABELS[reason] ?? reason)
-        : null;
+    const reasonLabels =
+      typeof reason === 'string' && reason.length > 0 ? FAILURE_REASON_LABELS[reason] : undefined;
+    const reasonLabel = reasonLabels ? pick(reasonLabels, ru) : null;
     const methodSuffix =
-      typeof method === 'string' && method.length > 0 ? methodLabel(method) : null;
+      typeof method === 'string' && method.length > 0 ? methodLabel(method, ru) : null;
     if (methodSuffix && reasonLabel) {
       return `${label} (${methodSuffix}, ${reasonLabel})`;
     }
@@ -84,7 +98,7 @@ export function describeSecurityEvent(event: SecurityEvent): string {
       return `${label} (${provider})`;
     }
 
-    return `${label} (${methodLabel(method)})`;
+    return `${label} (${methodLabel(method, ru)})`;
   }
 
   return label;

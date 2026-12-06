@@ -15,7 +15,13 @@ import {
 import { t, type Locale } from '@/lib/i18n';
 import { useHydrated } from '@/lib/use-hydrated';
 
-export function LoginForm({ verified = false, locale = 'en' }: { verified?: boolean; locale?: Locale }) {
+export function LoginForm({
+  verified = false,
+  locale = 'en',
+}: {
+  verified?: boolean;
+  locale?: Locale;
+}) {
   const hydrated = useHydrated();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,7 +53,11 @@ export function LoginForm({ verified = false, locale = 'en' }: { verified?: bool
       window.location.assign('/account');
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : 'Sign-in failed. Please try again.',
+        caught instanceof AuthApiError
+          ? caught.message
+          : locale === 'ru'
+            ? 'Не удалось войти. Попробуйте ещё раз.'
+            : 'Sign-in failed. Please try again.',
       );
     } finally {
       setPending(false);
@@ -61,7 +71,11 @@ export function LoginForm({ verified = false, locale = 'en' }: { verified?: bool
       await signInWithOidc(oidcProvider);
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : 'Single sign-on could not be started.',
+        caught instanceof AuthApiError
+          ? caught.message
+          : locale === 'ru'
+            ? 'Не удалось начать единый вход.'
+            : 'Single sign-on could not be started.',
       );
       setOidcPending(false);
     }
@@ -77,7 +91,9 @@ export function LoginForm({ verified = false, locale = 'en' }: { verified?: bool
       setError(
         caught instanceof AuthApiError
           ? caught.message
-          : 'Passkey sign-in was cancelled or failed. You can still use your password.',
+          : locale === 'ru'
+            ? 'Вход по passkey отменён или не удался. Можно войти с паролем.'
+            : 'Passkey sign-in was cancelled or failed. You can still use your password.',
       );
     } finally {
       setPasskeyPending(false);
@@ -91,14 +107,10 @@ export function LoginForm({ verified = false, locale = 'en' }: { verified?: bool
       </CardHeader>
       <CardContent>
         <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-          {verified ? (
-            <Alert variant="success">{t(locale, 'auth.verified')}</Alert>
-          ) : null}
+          {verified ? <Alert variant="success">{t(locale, 'auth.verified')}</Alert> : null}
           {error ? <Alert variant="danger">{error}</Alert> : null}
           {twoFactorRequired ? (
-            <Alert variant="info">
-              {t(locale, 'auth.twoFactorPrompt')}
-            </Alert>
+            <Alert variant="info">{t(locale, 'auth.twoFactorPrompt')}</Alert>
           ) : null}
 
           {twoFactorRequired ? (

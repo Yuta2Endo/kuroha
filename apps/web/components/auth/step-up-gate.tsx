@@ -55,16 +55,24 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
           setMethods(available);
           setMethod(available[0] ?? 'password');
           if (available.length === 0) {
-            setError('No confirmation method is available for this account.');
+            setError(
+              ru
+                ? 'Для этого аккаунта нет доступного способа подтверждения.'
+                : 'No confirmation method is available for this account.',
+            );
           }
         })
         .catch(() => {
           setMethods([]);
-          setError('The confirmation methods could not be loaded.');
+          setError(
+            ru
+              ? 'Не удалось загрузить способы подтверждения.'
+              : 'The confirmation methods could not be loaded.',
+          );
         })
         .finally(() => setLoadingMethods(false));
     });
-  }, []);
+  }, [ru]);
 
   useEffect(() => {
     if (challenge) {
@@ -128,7 +136,11 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
     try {
       if (method === 'passkey') {
         if (!browserSupportsWebAuthn()) {
-          setError('This browser does not support passkeys.');
+          setError(
+            ru
+              ? 'Этот браузер не поддерживает passkey.'
+              : 'This browser does not support passkeys.',
+          );
           return;
         }
 
@@ -151,7 +163,7 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
       ) {
         setError(ru ? 'Подтверждение passkey отменено.' : 'Passkey confirmation was cancelled.');
       } else {
-        setError(stepUpErrorMessage(caught));
+        setError(stepUpErrorMessage(caught, locale));
       }
     } finally {
       setBusy(false);
@@ -197,11 +209,12 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
           <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 text-text-muted" />
           <div className="space-y-1">
             <h2 id="step-up-gate-title" className="text-lg font-semibold text-text">
-              Confirm this action
+              {ru ? 'Подтвердите действие' : 'Confirm this action'}
             </h2>
             <p id="step-up-gate-description" className="text-sm text-text-muted">
-              To {stepUpScopeLabel(challenge.scope)}, confirm with your password, authenticator
-              code, or a passkey. The confirmation is limited to this action.
+              {ru
+                ? `Чтобы ${stepUpScopeLabel(challenge.scope, locale)}, подтвердите паролем, кодом аутентификатора или passkey. Подтверждение действует только для этого действия.`
+                : `To ${stepUpScopeLabel(challenge.scope, locale)}, confirm with your password, authenticator code, or a passkey. The confirmation is limited to this action.`}
             </p>
           </div>
         </div>
@@ -211,7 +224,7 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
         <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">
             <p id="step-up-gate-method-label" className="text-sm font-medium text-text">
-              Confirmation method
+              {ru ? 'Способ подтверждения' : 'Confirmation method'}
             </p>
             <div
               className="flex flex-wrap gap-2"
@@ -226,7 +239,7 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
                   aria-pressed={method === 'password'}
                   onClick={() => setMethod('password')}
                 >
-                  Password
+                  {ru ? 'Пароль' : 'Password'}
                 </Button>
               ) : null}
               {methods.includes('code') ? (
@@ -257,7 +270,7 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
           {method === 'password' ? (
             <Input
               ref={passwordRef}
-              label="Password"
+              label={ru ? 'Пароль' : 'Password'}
               type="password"
               autoComplete="current-password"
               required
@@ -278,16 +291,18 @@ export function StepUpGate({ locale = 'en' }: { locale?: Locale }) {
             />
           ) : (
             <p className="rounded-md border border-border bg-surface-2 p-4 text-sm text-text-muted">
-              Your browser will ask for the passkey registered to this account.
+              {ru
+                ? 'Браузер запросит passkey, привязанный к этому аккаунту.'
+                : 'Your browser will ask for the passkey registered to this account.'}
             </p>
           )}
 
           <div className="flex items-center justify-end gap-3">
             <Button type="button" variant="secondary" disabled={busy} onClick={handleCancel}>
-              Cancel
+              {ru ? 'Отмена' : 'Cancel'}
             </Button>
             <Button type="submit" disabled={submitDisabled} isLoading={busy}>
-              Confirm
+              {ru ? 'Подтвердить' : 'Confirm'}
             </Button>
           </div>
         </form>

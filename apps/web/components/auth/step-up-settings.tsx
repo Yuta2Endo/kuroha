@@ -30,25 +30,49 @@ export function StepUpSettings({ locale = 'en' }: { locale?: Locale }) {
       setStatus(await getStepUpStatus());
       setError(null);
     } catch (caught) {
-      setError(caught instanceof WikiApiError ? caught.message : (ru ? 'Не удалось загрузить настройки подтверждения.' : 'The confirmation settings could not be loaded.'));
-    } finally { setBusy(null); }
+      setError(
+        caught instanceof WikiApiError
+          ? caught.message
+          : ru
+            ? 'Не удалось загрузить настройки подтверждения.'
+            : 'The confirmation settings could not be loaded.',
+      );
+    } finally {
+      setBusy(null);
+    }
   }
 
   useEffect(() => {
     void load();
-    function handleAuthChanged() { void load(); }
+    function handleAuthChanged() {
+      void load();
+    }
     window.addEventListener(AUTH_CHANGED_EVENT, handleAuthChanged);
     return () => window.removeEventListener(AUTH_CHANGED_EVENT, handleAuthChanged);
   }, []);
 
   async function handleLock() {
-    setBusy('lock'); setError(null); setNotice(null);
+    setBusy('lock');
+    setError(null);
+    setNotice(null);
     try {
       setStatus(await revokeStepUp());
-      setNotice(ru ? 'Все подтверждения для этой сессии сброшены.' : 'Every confirmation for this session has been cleared.');
+      setNotice(
+        ru
+          ? 'Все подтверждения для этой сессии сброшены.'
+          : 'Every confirmation for this session has been cleared.',
+      );
     } catch (caught) {
-      setError(caught instanceof WikiApiError ? caught.message : (ru ? 'Не удалось сбросить подтверждения.' : 'The confirmations could not be cleared.'));
-    } finally { setBusy(null); }
+      setError(
+        caught instanceof WikiApiError
+          ? caught.message
+          : ru
+            ? 'Не удалось сбросить подтверждения.'
+            : 'The confirmations could not be cleared.',
+      );
+    } finally {
+      setBusy(null);
+    }
   }
 
   const scopes = status?.scopes ?? [];
@@ -72,13 +96,24 @@ export function StepUpSettings({ locale = 'en' }: { locale?: Locale }) {
           <p className="text-sm">
             {ru ? 'Статус: ' : 'Status: '}
             {status?.active ? (
-              <Badge variant="success">{ru ? `Разблокировано до ${formatTime(status.expiresAt)}` : `Unlocked until ${formatTime(status.expiresAt)}`}</Badge>
+              <Badge variant="success">
+                {ru
+                  ? `Разблокировано до ${formatTime(status.expiresAt)}`
+                  : `Unlocked until ${formatTime(status.expiresAt)}`}
+              </Badge>
             ) : (
               <Badge variant="neutral">{ru ? 'Заблокировано' : 'Locked'}</Badge>
             )}
           </p>
           {status?.active ? (
-            <Button type="button" size="sm" variant="secondary" isLoading={busy === 'lock'} disabled={busy !== null} onClick={handleLock}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              isLoading={busy === 'lock'}
+              disabled={busy !== null}
+              onClick={handleLock}
+            >
               {ru ? 'Заблокировать сейчас' : 'Lock now'}
             </Button>
           ) : null}
@@ -86,8 +121,16 @@ export function StepUpSettings({ locale = 'en' }: { locale?: Locale }) {
 
         {scopes.length > 0 ? (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-text">{ru ? 'Подтверждённые действия' : 'Confirmed actions'}</p>
-            <ul className="flex flex-wrap gap-2">{scopes.map((scope) => (<li key={scope}><Badge variant="neutral">{stepUpScopeLabel(scope)}</Badge></li>))}</ul>
+            <p className="text-sm font-medium text-text">
+              {ru ? 'Подтверждённые действия' : 'Confirmed actions'}
+            </p>
+            <ul className="flex flex-wrap gap-2">
+              {scopes.map((scope) => (
+                <li key={scope}>
+                  <Badge variant="neutral">{stepUpScopeLabel(scope, locale)}</Badge>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
 

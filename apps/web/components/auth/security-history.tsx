@@ -11,6 +11,14 @@ import { describeSecurityEvent } from '@/lib/security-event-description';
 import { WikiApiError } from '@/lib/wiki-api';
 import type { Locale } from '@/lib/i18n';
 
+function eventWord(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'событие';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'события';
+  return 'событий';
+}
+
 function categoryOptions(ru: boolean): { value: SecurityEventCategory; label: string }[] {
   return [
     { value: 'all', label: ru ? 'Все действия' : 'All activity' },
@@ -91,7 +99,9 @@ export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
       setError(
         caught instanceof WikiApiError
           ? caught.message
-          : (ru ? 'Не удалось загрузить историю безопасности.' : 'The security activity could not be loaded.'),
+          : ru
+            ? 'Не удалось загрузить историю безопасности.'
+            : 'The security activity could not be loaded.',
       );
     } finally {
       setBusy(false);
@@ -115,12 +125,18 @@ export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
     const to = toInput ? parseDateInput(toInput) : null;
 
     if ((fromInput && !from) || (toInput && !to)) {
-      setError(ru ? 'Выберите корректные даты начала и конца.' : 'Choose valid start and end dates.');
+      setError(
+        ru ? 'Выберите корректные даты начала и конца.' : 'Choose valid start and end dates.',
+      );
       return;
     }
 
     if (from && to && from.getTime() > to.getTime()) {
-      setError(ru ? 'Дата начала должна быть не позже даты окончания.' : 'The start date must be on or before the end date.');
+      setError(
+        ru
+          ? 'Дата начала должна быть не позже даты окончания.'
+          : 'The start date must be on or before the end date.',
+      );
       return;
     }
 
@@ -166,7 +182,9 @@ export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
       setError(
         caught instanceof WikiApiError
           ? caught.message
-          : (ru ? 'Не удалось загрузить больше событий.' : 'More security activity could not be loaded.'),
+          : ru
+            ? 'Не удалось загрузить больше событий.'
+            : 'More security activity could not be loaded.',
       );
     } finally {
       setLoadingMore(false);
@@ -199,7 +217,9 @@ export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
       </CardHeader>
       <CardContent>
         <p className="text-sm text-text-muted">
-          {ru ? 'Недавние изменения аутентификации для этого аккаунта, сначала новые.' : 'Recent authentication changes for this account, newest first.'}
+          {ru
+            ? 'Недавние изменения аутентификации для этого аккаунта, сначала новые.'
+            : 'Recent authentication changes for this account, newest first.'}
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -271,7 +291,9 @@ export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
 
         {events !== null && events.length > 0 ? (
           <p className="mt-4 text-xs text-text-muted" aria-live="polite">
-            {ru ? 'Показать' : 'Show'}ing {events.length} of {total} {total === 1 ? 'event' : 'events'}
+            {ru
+              ? `Показано ${events.length} из ${total} ${eventWord(total)}`
+              : `Showing ${events.length} of ${total} ${total === 1 ? 'event' : 'events'}`}
           </p>
         ) : null}
 
@@ -283,13 +305,17 @@ export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
 
         {events === null ? (
           <p className="mt-4 text-sm text-text-muted" aria-live="polite">
-            Loading security activity…
+            {ru ? 'Загрузка истории безопасности…' : 'Loading security activity…'}
           </p>
         ) : events.length === 0 ? (
           <p className="mt-4 text-sm text-text-muted">
             {category === 'all' && !range.from && !range.to
-              ? (ru ? 'Изменений аутентификации пока нет.' : 'No authentication changes have been recorded yet.')
-              : (ru ? 'Нет событий по выбранным фильтрам.' : 'No activity matches these filters.')}
+              ? ru
+                ? 'Изменений аутентификации пока нет.'
+                : 'No authentication changes have been recorded yet.'
+              : ru
+                ? 'Нет событий по выбранным фильтрам.'
+                : 'No activity matches these filters.'}
           </p>
         ) : (
           <div>
@@ -300,7 +326,7 @@ export function SecurityHistory({ locale = 'en' }: { locale?: Locale }) {
                   className="flex flex-wrap items-baseline justify-between gap-2 py-3"
                 >
                   <span className="text-sm font-medium text-text">
-                    {describeSecurityEvent(event)}
+                    {describeSecurityEvent(event, locale)}
                   </span>
                   <time className="text-xs text-text-muted" dateTime={event.createdAt}>
                     {formatTimestamp(event.createdAt)}

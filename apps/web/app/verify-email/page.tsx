@@ -29,8 +29,14 @@ export default async function VerifyEmailPage() {
         }
       />
       <div className="mt-8">
-        <Suspense fallback={<Alert variant="info">Verifying your email address…</Alert>}>
-          <VerifyEmailPanel />
+        <Suspense
+          fallback={
+            <Alert variant="info">
+              {ru ? 'Проверяем адрес электронной почты…' : 'Verifying your email address…'}
+            </Alert>
+          }
+        >
+          <VerifyEmailPanel locale={locale} />
         </Suspense>
       </div>
     </Container>

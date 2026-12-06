@@ -108,7 +108,11 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
           router.replace('/login');
           return;
         }
-        setError('Your account could not be loaded. Please try again.');
+        setError(
+          uiLocale === 'ru'
+            ? 'Не удалось загрузить аккаунт. Попробуйте ещё раз.'
+            : 'Your account could not be loaded. Please try again.',
+        );
       })
       .finally(() => {
         if (active) {
@@ -144,9 +148,17 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
       if (refreshed) {
         setUser(refreshed);
       }
-      setNotice(uiLocale === 'ru' ? 'Профиль и настройки сохранены.' : 'Profile and preferences saved.');
+      setNotice(
+        uiLocale === 'ru' ? 'Профиль и настройки сохранены.' : 'Profile and preferences saved.',
+      );
     } catch (caught) {
-      setError(caught instanceof AuthApiError ? caught.message : 'The profile could not be saved.');
+      setError(
+        caught instanceof AuthApiError
+          ? caught.message
+          : uiLocale === 'ru'
+            ? 'Не удалось сохранить профиль.'
+            : 'The profile could not be saved.',
+      );
     } finally {
       setSaving(false);
     }
@@ -158,12 +170,18 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
     setPasswordNotice(null);
 
     if (newPassword.length < 12) {
-      setPasswordError(uiLocale === 'ru' ? 'Новый пароль должен быть не короче 12 символов.' : 'The new password must be at least 12 characters.');
+      setPasswordError(
+        uiLocale === 'ru'
+          ? 'Новый пароль должен быть не короче 12 символов.'
+          : 'The new password must be at least 12 characters.',
+      );
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError(uiLocale === 'ru' ? 'Новые пароли не совпадают.' : 'The new passwords do not match.');
+      setPasswordError(
+        uiLocale === 'ru' ? 'Новые пароли не совпадают.' : 'The new passwords do not match.',
+      );
       return;
     }
 
@@ -181,8 +199,12 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
       setConfirmPassword('');
       setPasswordNotice(
         revokeOthersOnChange
-          ? (uiLocale === 'ru' ? 'Пароль изменён. Другие сессии завершены.' : 'Password changed. Other sessions were signed out.')
-          : (uiLocale === 'ru' ? 'Пароль изменён.' : 'Password changed.'),
+          ? uiLocale === 'ru'
+            ? 'Пароль изменён. Другие сессии завершены.'
+            : 'Password changed. Other sessions were signed out.'
+          : uiLocale === 'ru'
+            ? 'Пароль изменён.'
+            : 'Password changed.',
       );
 
       try {
@@ -198,12 +220,22 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
       }
     } catch (caught) {
       if (caught instanceof AuthApiError && caught.code === 'INVALID_PASSWORD') {
-        setPasswordError('The current password is incorrect.');
+        setPasswordError(
+          uiLocale === 'ru'
+            ? 'Текущий пароль указан неверно.'
+            : 'The current password is incorrect.',
+        );
       } else if (caught instanceof AuthApiError && caught.code === 'PASSWORD_TOO_SHORT') {
-        setPasswordError('The new password is too short.');
+        setPasswordError(
+          uiLocale === 'ru' ? 'Новый пароль слишком короткий.' : 'The new password is too short.',
+        );
       } else {
         setPasswordError(
-          caught instanceof AuthApiError ? caught.message : 'The password could not be changed.',
+          caught instanceof AuthApiError
+            ? caught.message
+            : uiLocale === 'ru'
+              ? 'Не удалось сменить пароль.'
+              : 'The password could not be changed.',
         );
       }
     } finally {
@@ -220,10 +252,14 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
       await revokeSession(token);
       setSessions((current) => current.filter((session) => session.token !== token));
       setConfirmingToken(null);
-      setNotice('Session revoked.');
+      setNotice(uiLocale === 'ru' ? 'Сессия завершена.' : 'Session revoked.');
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : 'The session could not be revoked.',
+        caught instanceof AuthApiError
+          ? caught.message
+          : uiLocale === 'ru'
+            ? 'Не удалось завершить сессию.'
+            : 'The session could not be revoked.',
       );
     } finally {
       setRevokingToken(null);
@@ -243,7 +279,11 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
       setNotice(uiLocale === 'ru' ? 'Другие сессии завершены.' : 'Other sessions were signed out.');
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : (uiLocale === 'ru' ? 'Не удалось завершить другие сессии.' : 'Other sessions could not be signed out.'),
+        caught instanceof AuthApiError
+          ? caught.message
+          : uiLocale === 'ru'
+            ? 'Не удалось завершить другие сессии.'
+            : 'Other sessions could not be signed out.',
       );
     } finally {
       setRevokingOthers(false);
@@ -259,7 +299,11 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
       router.refresh();
     } catch (caught) {
       setError(
-        caught instanceof AuthApiError ? caught.message : (uiLocale === 'ru' ? 'Не удалось выйти.' : 'Sign-out could not be completed.'),
+        caught instanceof AuthApiError
+          ? caught.message
+          : uiLocale === 'ru'
+            ? 'Не удалось выйти.'
+            : 'Sign-out could not be completed.',
       );
       setSigningOut(false);
     }
@@ -298,7 +342,13 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
               <p className="text-text-muted">{uiLocale === 'ru' ? 'Эл. почта' : 'Email'}</p>
               <p className="mt-1 font-medium text-text">{user.email}</p>
               <p className="mt-2 text-xs text-text-muted">
-                {user.emailVerified ? (uiLocale === 'ru' ? 'Почта подтверждена' : 'Email verified') : (uiLocale === 'ru' ? 'Почта не подтверждена' : 'Email not verified')}
+                {user.emailVerified
+                  ? uiLocale === 'ru'
+                    ? 'Почта подтверждена'
+                    : 'Email verified'
+                  : uiLocale === 'ru'
+                    ? 'Почта не подтверждена'
+                    : 'Email not verified'}
               </p>
             </div>
 
@@ -314,7 +364,11 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
               label={uiLocale === 'ru' ? 'Язык' : 'Locale'}
               name="locale"
               autoComplete="language"
-              hint={uiLocale === 'ru' ? 'Тег языка BCP 47, например en или ru.' : 'BCP 47 language tag, for example en or ja.'}
+              hint={
+                uiLocale === 'ru'
+                  ? 'Тег языка BCP 47, например en или ru.'
+                  : 'BCP 47 language tag, for example en or ja.'
+              }
               value={locale}
               onChange={(event) => setLocale(event.target.value)}
             />
@@ -349,7 +403,9 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                     {uiLocale === 'ru' ? 'Меньше анимации' : 'Reduce motion'}
                   </label>
                   <p id="account-reduce-motion-description" className="mt-1 text-text-muted">
-                    {uiLocale === 'ru' ? 'Минимум анимации в интерфейсе.' : 'Prefer minimal animation in the interface.'}
+                    {uiLocale === 'ru'
+                      ? 'Минимум анимации в интерфейсе.'
+                      : 'Prefer minimal animation in the interface.'}
                   </p>
                 </div>
               </div>
@@ -365,7 +421,7 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                 isLoading={signingOut}
                 onClick={handleSignOut}
               >
-                Sign out
+                {uiLocale === 'ru' ? 'Выйти' : 'Sign out'}
               </Button>
             </div>
           </form>
@@ -395,7 +451,7 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                 autoComplete="new-password"
                 minLength={12}
                 required
-                hint="At least 12 characters."
+                hint={uiLocale === 'ru' ? 'Не менее 12 символов.' : 'At least 12 characters.'}
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
               />
@@ -428,7 +484,9 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                   {uiLocale === 'ru' ? 'Завершить другие сессии' : 'Sign out other sessions'}
                 </label>
                 <p id="account-revoke-other-sessions-description" className="mt-1 text-text-muted">
-                  Other devices will need to sign in again after the change.
+                  {uiLocale === 'ru'
+                    ? 'Другим устройствам потребуется войти заново после изменения.'
+                    : 'Other devices will need to sign in again after the change.'}
                 </p>
               </div>
             </div>
@@ -454,9 +512,13 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div>
-            <p className="font-medium text-text">Notifications</p>
+            <p className="font-medium text-text">
+              {uiLocale === 'ru' ? 'Уведомления' : 'Notifications'}
+            </p>
             <p className="mt-1 text-sm text-text-muted">
-              Replies and moderation updates for your content.
+              {uiLocale === 'ru'
+                ? 'Ответы и новости модерации по вашему контенту.'
+                : 'Replies and moderation updates for your content.'}
             </p>
           </div>
           <a
@@ -464,7 +526,7 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
             className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 text-sm font-medium text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <Bell className="size-4" aria-hidden="true" />
-            Open notifications
+            {uiLocale === 'ru' ? 'Открыть уведомления' : 'Open notifications'}
           </a>
         </CardContent>
       </Card>
@@ -475,17 +537,18 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
             <div>
               <p className="flex items-center gap-2 font-medium text-text">
                 <ShieldCheck className="size-4 text-accent-text" aria-hidden="true" />
-                Platform administration
+                {uiLocale === 'ru' ? 'Администрирование платформы' : 'Platform administration'}
               </p>
               <p className="mt-1 text-sm text-text-muted">
-                Signed in as {platformAccess.role.replaceAll('_', ' ')}.
+                {uiLocale === 'ru' ? 'Вы вошли как' : 'Signed in as'}{' '}
+                {platformAccess.role.replaceAll('_', ' ')}.
               </p>
             </div>
             <a
               href="/platform"
               className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-3 py-2 text-sm font-medium text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              Open platform
+              {uiLocale === 'ru' ? 'Открыть платформу' : 'Open platform'}
             </a>
           </CardContent>
         </Card>
@@ -501,9 +564,11 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
               {confirmingOthers ? (
                 <div className="flex flex-col gap-3" aria-live="polite">
                   <p className="text-sm text-text">
-                    Sign out {otherSessionCount} other{' '}
-                    {otherSessionCount === 1 ? 'session' : 'sessions'}? They will need to sign in
-                    again.
+                    {uiLocale === 'ru'
+                      ? `Завершить все другие сессии (${otherSessionCount})? Им потребуется войти снова.`
+                      : `Sign out ${otherSessionCount} other ${
+                          otherSessionCount === 1 ? 'session' : 'sessions'
+                        }? They will need to sign in again.`}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -513,7 +578,7 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                       isLoading={revokingOthers}
                       onClick={handleRevokeOtherSessions}
                     >
-                      Confirm sign-out
+                      {uiLocale === 'ru' ? 'Подтвердить выход' : 'Confirm sign-out'}
                     </Button>
                     <Button
                       type="button"
@@ -523,13 +588,17 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                       disabled={revokingOthers}
                       onClick={() => setConfirmingOthers(false)}
                     >
-                      Cancel
+                      {uiLocale === 'ru' ? 'Отмена' : 'Cancel'}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-text-muted">Sign out every session except this one.</p>
+                  <p className="text-sm text-text-muted">
+                    {uiLocale === 'ru'
+                      ? 'Завершить все сессии, кроме текущей.'
+                      : 'Sign out every session except this one.'}
+                  </p>
                   <Button
                     type="button"
                     variant="secondary"
@@ -537,14 +606,18 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                     disabled={revokingToken !== null}
                     onClick={() => setConfirmingOthers(true)}
                   >
-                    {uiLocale === 'ru' ? `Завершить другие сессии (${otherSessionCount})` : `Sign out other sessions (${otherSessionCount})`}
+                    {uiLocale === 'ru'
+                      ? `Завершить другие сессии (${otherSessionCount})`
+                      : `Sign out other sessions (${otherSessionCount})`}
                   </Button>
                 </div>
               )}
             </div>
           ) : null}
           {sessions.length === 0 ? (
-            <p className="text-sm text-text-muted">No active sessions were found.</p>
+            <p className="text-sm text-text-muted">
+              {uiLocale === 'ru' ? 'Активные сессии не найдены.' : 'No active sessions were found.'}
+            </p>
           ) : (
             <ul className="divide-y divide-border">
               {sessions.map((session) => {
@@ -557,19 +630,28 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-medium text-text">
-                          {session.userAgent ?? 'Unknown device'}
+                          {session.userAgent ??
+                            (uiLocale === 'ru' ? 'Неизвестное устройство' : 'Unknown device')}
                         </p>
-                        {isCurrent ? <Badge variant="accent">Current</Badge> : null}
+                        {isCurrent ? (
+                          <Badge variant="accent">
+                            {uiLocale === 'ru' ? 'Текущая' : 'Current'}
+                          </Badge>
+                        ) : null}
                       </div>
                       <p className="mt-1 text-xs text-text-muted">
-                        Created {formatTimestamp(session.createdAt)} · Expires{' '}
+                        {uiLocale === 'ru' ? 'Создана' : 'Created'}{' '}
+                        {formatTimestamp(session.createdAt)} ·{' '}
+                        {uiLocale === 'ru' ? 'истекает' : 'Expires'}{' '}
                         {formatTimestamp(session.expiresAt)}
                       </p>
                     </div>
                     {confirmingToken === session.token ? (
                       <div className="flex flex-col gap-2 sm:items-end" aria-live="polite">
                         <p className="max-w-xs text-sm text-text">
-                          Sign out this session? That device will need to sign in again.
+                          {uiLocale === 'ru'
+                            ? 'Завершить эту сессию? На этом устройстве потребуется войти снова.'
+                            : 'Sign out this session? That device will need to sign in again.'}
                         </p>
                         <div className="flex flex-wrap gap-2">
                           <Button
@@ -579,7 +661,7 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                             isLoading={revokingToken === session.token}
                             onClick={() => void handleRevoke(session.token)}
                           >
-                            Confirm revoke
+                            {uiLocale === 'ru' ? 'Подтвердить завершение' : 'Confirm revoke'}
                           </Button>
                           <Button
                             type="button"
@@ -588,7 +670,7 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                             disabled={revokingToken === session.token}
                             onClick={() => setConfirmingToken(null)}
                           >
-                            Cancel
+                            {uiLocale === 'ru' ? 'Отмена' : 'Cancel'}
                           </Button>
                         </div>
                       </div>
@@ -600,7 +682,13 @@ export function AccountPanel({ locale: uiLocale = 'en' }: { locale?: Locale }) {
                         disabled={isCurrent || revokingOthers || confirmingOthers}
                         onClick={() => setConfirmingToken(session.token)}
                       >
-                        {isCurrent ? 'Current session' : 'Revoke'}
+                        {isCurrent
+                          ? uiLocale === 'ru'
+                            ? 'Текущая сессия'
+                            : 'Current session'
+                          : uiLocale === 'ru'
+                            ? 'Завершить'
+                            : 'Revoke'}
                       </Button>
                     )}
                   </li>
