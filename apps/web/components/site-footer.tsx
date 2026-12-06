@@ -13,6 +13,7 @@ export function SiteFooter({ locale = 'en' }: { locale?: Locale }) {
       links: [
         { href: '/discover', label: t(locale, 'nav.discover') },
         { href: '/wikis', label: t(locale, 'nav.wikis') },
+        { href: '/statistics', label: t(locale, 'nav.statistics') },
         { href: '/create', label: t(locale, 'nav.createWiki') },
       ],
     },

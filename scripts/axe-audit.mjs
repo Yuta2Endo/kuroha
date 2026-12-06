@@ -8,6 +8,7 @@ const routes = [
   '/wikis',
   '/categories',
   '/community',
+  '/statistics',
   '/search?q=wiki',
   '/design',
   '/missing-page',
