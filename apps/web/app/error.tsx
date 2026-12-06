@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 
 import { Button, Container, EnsoMark } from '@kuroha/ui';
 
+import { useClientLocale } from '@/lib/use-client-locale';
+
 export default function Error({
   error,
   reset,
@@ -13,6 +15,7 @@ export default function Error({
   reset: () => void;
 }) {
   const router = useRouter();
+  const ru = useClientLocale() === 'ru';
 
   useEffect(() => {
     console.error(error);
@@ -22,22 +25,25 @@ export default function Error({
     <Container className="flex min-h-[60vh] flex-col items-center justify-center py-24 text-center">
       <EnsoMark className="mb-8 size-24 text-danger/60" />
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-danger">
-        Something broke
+        {ru ? 'Что-то сломалось' : 'Something broke'}
       </p>
       <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-        The page couldn&rsquo;t be drawn.
+        {ru ? 'Страницу не удалось отрисовать.' : 'The page couldn’t be drawn.'}
       </h1>
       <p className="mt-3 max-w-md text-text-muted">
-        An unexpected error interrupted this view. Nothing you wrote was lost &mdash; try again, or
-        head back to the portal.
+        {ru
+          ? 'Неожиданная ошибка прервала этот просмотр. Ничего из написанного не потеряно — попробуйте снова или вернитесь на портал.'
+          : 'An unexpected error interrupted this view. Nothing you wrote was lost — try again, or head back to the portal.'}
       </p>
       {error.digest ? (
-        <p className="mt-4 font-mono text-xs text-text-subtle">Reference: {error.digest}</p>
+        <p className="mt-4 font-mono text-xs text-text-subtle">
+          {ru ? 'Код ошибки:' : 'Reference:'} {error.digest}
+        </p>
       ) : null}
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Button onClick={reset}>Try again</Button>
+        <Button onClick={reset}>{ru ? 'Попробовать снова' : 'Try again'}</Button>
         <Button variant="secondary" onClick={() => router.push('/')}>
-          Back to the portal
+          {ru ? 'Вернуться на портал' : 'Back to the portal'}
         </Button>
       </div>
     </Container>
