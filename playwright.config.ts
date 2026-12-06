@@ -14,7 +14,7 @@ export default defineConfig({
     ? [['github'], ['html', { open: 'never' }]]
     : [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
     trace: 'on-first-retry',
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
@@ -23,13 +23,20 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-chromium',
-      testIgnore: /step-up-dialog\.spec\.ts$/,
+      testIgnore: [/step-up-dialog\.spec\.ts$/, /visual\.spec\.ts$/],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'mobile-chromium',
-      testIgnore: /step-up-dialog\.spec\.ts$/,
+      testIgnore: [/step-up-dialog\.spec\.ts$/, /visual\.spec\.ts$/],
       use: { ...devices['Pixel 7'] },
+    },
+    {
+      // Visual regressions run on their own so the regular suites stay fast and
+      // the screenshot baselines are easy to update.
+      name: 'visual',
+      testMatch: /visual\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'] },
     },
     {
       // The confirmation dialog only opens when the API enforces step-up, so it
@@ -47,82 +54,86 @@ export default defineConfig({
   // Always start dedicated servers against kuroha_test. Reusing a developer's
   // running server would point the API at the development database and produce
   // misleading failures (for example a foreign-key error on Wiki creation).
-  webServer: [
-    {
-      command: 'pnpm --filter @kuroha/api dev',
-      url: 'http://localhost:3001/api/v1/health',
-      reuseExistingServer: false,
-      timeout: 120_000,
-      env: {
-        DATABASE_URL: appDatabaseUrl,
-        AUTH_DEV_EXPOSE_TOKENS: 'true',
-        AUTH_RATE_LIMIT_MAX: '1000',
-        AUTH_REGISTER_RATE_LIMIT_MAX: '1000',
-        AUTH_RECOVERY_RATE_LIMIT_MAX: '1000',
-      },
-    },
-    {
-      command: 'pnpm --filter @kuroha/web dev',
-      url: 'http://localhost:3000',
-      reuseExistingServer: false,
-      timeout: 120_000,
-      env: {
-        DATABASE_URL: appDatabaseUrl,
-        BETTER_AUTH_SECRET: 'playwright-test-secret-at-least-32-characters-long',
-        BETTER_AUTH_URL: 'http://localhost:3000',
-        NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
-        NEXT_PUBLIC_DEMO_MODE: 'true',
-        AUTH_DEV_EXPOSE_TOKENS: 'true',
-        AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
-        AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
-        AUTH_RESET_RATE_LIMIT_MAX: '1000',
-        AUTH_TWO_FACTOR_RATE_LIMIT_MAX: '1000',
-        AUTH_CHANGE_PASSWORD_RATE_LIMIT_MAX: '1000',
-        AUTH_GENERAL_RATE_LIMIT_MAX: '100000',
-      },
-    },
-    {
-      // Step-up-enabled API for the confirmation dialog project. It shares the
-      // test database but validates sessions against the second web server.
-      command: 'pnpm --filter @kuroha/api dev',
-      url: 'http://localhost:3003/api/v1/health',
-      reuseExistingServer: false,
-      timeout: 120_000,
-      env: {
-        PORT: '3003',
-        DATABASE_URL: appDatabaseUrl,
-        WEB_ORIGIN: 'http://localhost:3002',
-        AUTH_INTERNAL_URL: 'http://localhost:3002/api/auth',
-        REQUIRE_PLATFORM_STEP_UP: 'true',
-        REQUIRE_WIKI_STEP_UP: 'true',
-        AUTH_DEV_EXPOSE_TOKENS: 'true',
-        AUTH_RATE_LIMIT_MAX: '1000',
-        AUTH_REGISTER_RATE_LIMIT_MAX: '1000',
-        AUTH_RECOVERY_RATE_LIMIT_MAX: '1000',
-      },
-    },
-    {
-      command: 'pnpm --filter @kuroha/web exec next dev --port 3002',
-      url: 'http://localhost:3002',
-      reuseExistingServer: false,
-      timeout: 120_000,
-      env: {
-        NEXT_DIST_DIR: '.next-step-up',
-        DATABASE_URL: appDatabaseUrl,
-        BETTER_AUTH_SECRET: 'playwright-test-secret-at-least-32-characters-long',
-        BETTER_AUTH_URL: 'http://localhost:3002',
-        NEXT_PUBLIC_APP_URL: 'http://localhost:3002',
-        NEXT_PUBLIC_API_BASE_URL: 'http://localhost:3003/api/v1',
-        API_INTERNAL_URL: 'http://localhost:3003/api/v1',
-        NEXT_PUBLIC_DEMO_MODE: 'true',
-        AUTH_DEV_EXPOSE_TOKENS: 'true',
-        AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
-        AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
-        AUTH_RESET_RATE_LIMIT_MAX: '1000',
-        AUTH_TWO_FACTOR_RATE_LIMIT_MAX: '1000',
-        AUTH_CHANGE_PASSWORD_RATE_LIMIT_MAX: '1000',
-        AUTH_GENERAL_RATE_LIMIT_MAX: '100000',
-      },
-    },
-  ],
+  // Set PLAYWRIGHT_EXTERNAL_SERVER=1 (with PLAYWRIGHT_BASE_URL) to reuse a
+  // server you started yourself, for example when updating visual baselines.
+  webServer: process.env.PLAYWRIGHT_EXTERNAL_SERVER
+    ? undefined
+    : [
+        {
+          command: 'pnpm --filter @kuroha/api dev',
+          url: 'http://localhost:3001/api/v1/health',
+          reuseExistingServer: false,
+          timeout: 120_000,
+          env: {
+            DATABASE_URL: appDatabaseUrl,
+            AUTH_DEV_EXPOSE_TOKENS: 'true',
+            AUTH_RATE_LIMIT_MAX: '1000',
+            AUTH_REGISTER_RATE_LIMIT_MAX: '1000',
+            AUTH_RECOVERY_RATE_LIMIT_MAX: '1000',
+          },
+        },
+        {
+          command: 'pnpm --filter @kuroha/web dev',
+          url: 'http://localhost:3000',
+          reuseExistingServer: false,
+          timeout: 120_000,
+          env: {
+            DATABASE_URL: appDatabaseUrl,
+            BETTER_AUTH_SECRET: 'playwright-test-secret-at-least-32-characters-long',
+            BETTER_AUTH_URL: 'http://localhost:3000',
+            NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+            NEXT_PUBLIC_DEMO_MODE: 'true',
+            AUTH_DEV_EXPOSE_TOKENS: 'true',
+            AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
+            AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
+            AUTH_RESET_RATE_LIMIT_MAX: '1000',
+            AUTH_TWO_FACTOR_RATE_LIMIT_MAX: '1000',
+            AUTH_CHANGE_PASSWORD_RATE_LIMIT_MAX: '1000',
+            AUTH_GENERAL_RATE_LIMIT_MAX: '100000',
+          },
+        },
+        {
+          // Step-up-enabled API for the confirmation dialog project. It shares the
+          // test database but validates sessions against the second web server.
+          command: 'pnpm --filter @kuroha/api dev',
+          url: 'http://localhost:3003/api/v1/health',
+          reuseExistingServer: false,
+          timeout: 120_000,
+          env: {
+            PORT: '3003',
+            DATABASE_URL: appDatabaseUrl,
+            WEB_ORIGIN: 'http://localhost:3002',
+            AUTH_INTERNAL_URL: 'http://localhost:3002/api/auth',
+            REQUIRE_PLATFORM_STEP_UP: 'true',
+            REQUIRE_WIKI_STEP_UP: 'true',
+            AUTH_DEV_EXPOSE_TOKENS: 'true',
+            AUTH_RATE_LIMIT_MAX: '1000',
+            AUTH_REGISTER_RATE_LIMIT_MAX: '1000',
+            AUTH_RECOVERY_RATE_LIMIT_MAX: '1000',
+          },
+        },
+        {
+          command: 'pnpm --filter @kuroha/web exec next dev --port 3002',
+          url: 'http://localhost:3002',
+          reuseExistingServer: false,
+          timeout: 120_000,
+          env: {
+            NEXT_DIST_DIR: '.next-step-up',
+            DATABASE_URL: appDatabaseUrl,
+            BETTER_AUTH_SECRET: 'playwright-test-secret-at-least-32-characters-long',
+            BETTER_AUTH_URL: 'http://localhost:3002',
+            NEXT_PUBLIC_APP_URL: 'http://localhost:3002',
+            NEXT_PUBLIC_API_BASE_URL: 'http://localhost:3003/api/v1',
+            API_INTERNAL_URL: 'http://localhost:3003/api/v1',
+            NEXT_PUBLIC_DEMO_MODE: 'true',
+            AUTH_DEV_EXPOSE_TOKENS: 'true',
+            AUTH_SIGNUP_RATE_LIMIT_MAX: '1000',
+            AUTH_SIGNIN_RATE_LIMIT_MAX: '1000',
+            AUTH_RESET_RATE_LIMIT_MAX: '1000',
+            AUTH_TWO_FACTOR_RATE_LIMIT_MAX: '1000',
+            AUTH_CHANGE_PASSWORD_RATE_LIMIT_MAX: '1000',
+            AUTH_GENERAL_RATE_LIMIT_MAX: '100000',
+          },
+        },
+      ],
 });
