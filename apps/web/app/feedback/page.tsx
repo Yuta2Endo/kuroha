@@ -64,7 +64,7 @@ export default async function FeedbackPage() {
       />
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <FeedbackForm defaultPagePath="/feedback" />
+        <FeedbackForm defaultPagePath="/feedback" locale={locale} />
 
         <section aria-labelledby="feedback-expectations">
           <h2 id="feedback-expectations" className="font-display text-xl font-semibold text-text">

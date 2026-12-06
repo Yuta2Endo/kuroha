@@ -19,18 +19,27 @@ import {
 import { submitFeedback } from '@/lib/feedback-api';
 import { WikiApiError } from '@/lib/wiki-api';
 
-const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
-  bug: 'Something is broken',
-  usability: 'Hard to use',
-  accessibility: 'Accessibility barrier',
-  performance: 'Slow or unresponsive',
-  content: 'Content or editorial issue',
-  other: 'Something else',
+type Locale = 'en' | 'ru';
+
+const CATEGORY_LABELS: Record<FeedbackCategory, { label: string; ru: string }> = {
+  bug: { label: 'Something is broken', ru: 'Что-то сломано' },
+  usability: { label: 'Hard to use', ru: 'Сложно использовать' },
+  accessibility: { label: 'Accessibility barrier', ru: 'Барьер доступности' },
+  performance: { label: 'Slow or unresponsive', ru: 'Медленно или не отвечает' },
+  content: { label: 'Content or editorial issue', ru: 'Проблема с контентом или редактурой' },
+  other: { label: 'Something else', ru: 'Что-то другое' },
 };
 
 const MAX_MESSAGE = 4000;
 
-export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: string }) {
+export function FeedbackForm({
+  defaultPagePath = '',
+  locale = 'en',
+}: {
+  defaultPagePath?: string;
+  locale?: Locale;
+}) {
+  const ru = locale === 'ru';
   const [category, setCategory] = useState<FeedbackCategory>('bug');
   const [message, setMessage] = useState('');
   const [pagePath, setPagePath] = useState(defaultPagePath);
@@ -47,7 +56,11 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
 
     const trimmed = message.trim();
     if (trimmed.length < 10) {
-      setError('Please describe the issue in at least 10 characters.');
+      setError(
+        ru
+          ? 'Опишите проблему минимум в 10 символах.'
+          : 'Please describe the issue in at least 10 characters.',
+      );
       return;
     }
 
@@ -66,10 +79,20 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
         return;
       }
       if (caught instanceof WikiApiError && caught.status === 429) {
-        setError('You have sent several reports recently. Please try again later.');
+        setError(
+          ru
+            ? 'Вы недавно отправляли несколько сообщений. Попробуйте позже.'
+            : 'You have sent several reports recently. Please try again later.',
+        );
         return;
       }
-      setError(caught instanceof Error ? caught.message : 'The report could not be sent.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось отправить сообщение.'
+            : 'The report could not be sent.',
+      );
     } finally {
       setBusy(false);
     }
@@ -78,13 +101,13 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Send beta feedback</CardTitle>
+        <CardTitle>{ru ? 'Отправить отзыв о бете' : 'Send beta feedback'}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label htmlFor="feedback-category" className="mb-1 block text-sm font-medium text-text">
-              What kind of feedback is this?
+              {ru ? 'Что это за отзыв?' : 'What kind of feedback is this?'}
             </label>
             <select
               id="feedback-category"
@@ -94,7 +117,7 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
             >
               {FEEDBACK_CATEGORIES.map((value) => (
                 <option key={value} value={value}>
-                  {CATEGORY_LABELS[value]}
+                  {ru ? CATEGORY_LABELS[value].ru : CATEGORY_LABELS[value].label}
                 </option>
               ))}
             </select>
@@ -103,22 +126,34 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
           <div>
             <Textarea
               id="feedback-message"
-              label="Describe the issue"
-              hint={`${message.length} / ${MAX_MESSAGE} characters. Do not include passwords or personal data about other people.`}
+              label={ru ? 'Опишите проблему' : 'Describe the issue'}
+              hint={
+                ru
+                  ? `${message.length} / ${MAX_MESSAGE} символов. Не указывайте пароли и личные данные других людей.`
+                  : `${message.length} / ${MAX_MESSAGE} characters. Do not include passwords or personal data about other people.`
+              }
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               rows={6}
               maxLength={MAX_MESSAGE}
               required
-              placeholder="What happened, what you expected, and what you were trying to do."
+              placeholder={
+                ru
+                  ? 'Что произошло, чего вы ожидали и что пытались сделать.'
+                  : 'What happened, what you expected, and what you were trying to do.'
+              }
             />
           </div>
 
           <div>
             <Input
               id="feedback-page"
-              label="Page (optional)"
-              hint="The path of the page you were on. It is filled in automatically but you can change it."
+              label={ru ? 'Страница (необязательно)' : 'Page (optional)'}
+              hint={
+                ru
+                  ? 'Путь страницы, на которой вы были. Он подставляется автоматически, но его можно изменить.'
+                  : 'The path of the page you were on. It is filled in automatically but you can change it.'
+              }
               value={pagePath}
               onChange={(event) => setPagePath(event.target.value)}
               maxLength={500}
@@ -128,12 +163,12 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
 
           {signedOut ? (
             <Alert variant="warning">
-              Sign in to send feedback.{' '}
+              {ru ? 'Войдите, чтобы отправить отзыв.' : 'Sign in to send feedback.'}{' '}
               <Link
                 href="/login?next=/feedback"
                 className="font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                Go to sign in
+                {ru ? 'Перейти ко входу' : 'Go to sign in'}
               </Link>
             </Alert>
           ) : null}
@@ -142,8 +177,9 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
 
           {submitted ? (
             <Alert variant="success">
-              Thank you. Your report is in the beta triage queue and will be reviewed by the
-              maintainers.
+              {ru
+                ? 'Спасибо. Ваше сообщение в очереди бета-сортировки, его рассмотрят сопровождающие.'
+                : 'Thank you. Your report is in the beta triage queue and will be reviewed by the maintainers.'}
             </Alert>
           ) : null}
 
@@ -152,7 +188,7 @@ export function FeedbackForm({ defaultPagePath = '' }: { defaultPagePath?: strin
             isLoading={busy}
             leftIcon={<Send className="size-4" aria-hidden="true" />}
           >
-            Send feedback
+            {ru ? 'Отправить отзыв' : 'Send feedback'}
           </Button>
         </form>
       </CardContent>
