@@ -27,10 +27,10 @@ describe('describeSecurityEvent', () => {
     ).toBe('Sensitive action confirmed: change Wiki settings (authenticator app)');
   });
 
-  it('falls back to the raw scope when it is not in the catalog', () => {
+  it('falls back to a generic label when the scope is not in the catalog', () => {
     expect(
       describeSecurityEvent(event('auth.step_up', { method: 'password', scope: 'archived:scope' })),
-    ).toBe('Sensitive action confirmed: archived:scope (password)');
+    ).toBe('Sensitive action confirmed: perform this sensitive action (password)');
   });
 
   it('omits the method when the event has none', () => {
