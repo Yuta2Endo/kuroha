@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PageDetail, PageStatus } from '@kuroha/contracts';
 import { Alert, Badge, Button, Card, CardContent, Input, Textarea } from '@kuroha/ui';
 
+import { draftMatchesPage, editorDraftKey, type StoredDraft } from '@/lib/editor-draft';
 import {
   createPage,
   getPage,
@@ -28,6 +29,8 @@ type PageEditorProps = {
 };
 
 type Preview = { html: string } | null;
+
+const AUTOSAVE_DELAY = 1000;
 
 function splitList(value: string): string[] {
   return value
@@ -68,7 +71,10 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [autosavedAt, setAutosavedAt] = useState<number | null>(null);
+  const [recovered, setRecovered] = useState<StoredDraft | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const draftKey = editorDraftKey(slug, pageId);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,11 +92,13 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
           return;
         }
         setWikiId(wiki.id);
+        let loadedPage: PageDetail | null = null;
         if (pageId) {
           const loaded = await getPage(wiki.id, pageId);
           if (cancelled) {
             return;
           }
+          loadedPage = loaded;
           setPage(loaded);
           setTitle(loaded.title);
           setPageSlug(loaded.slug);
@@ -98,6 +106,33 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
           setContent(loaded.currentRevision.contentSource);
           setCategoryText(loaded.categories.map((category) => category.slug).join(', '));
           setTagText(loaded.tags.map((tag) => tag.name).join(', '));
+        }
+        if (cancelled) {
+          return;
+        }
+        try {
+          const raw = window.localStorage.getItem(draftKey);
+          if (raw) {
+            const draft = JSON.parse(raw) as StoredDraft;
+            const unchanged = draftMatchesPage(
+              draft,
+              loadedPage
+                ? {
+                    title: loadedPage.title,
+                    slug: loadedPage.slug,
+                    summary: loadedPage.summary,
+                    contentSource: loadedPage.currentRevision.contentSource,
+                  }
+                : null,
+            );
+            if (unchanged) {
+              window.localStorage.removeItem(draftKey);
+            } else {
+              setRecovered(draft);
+            }
+          }
+        } catch {
+          // Ignore malformed or unavailable drafts.
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -119,7 +154,7 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
     return () => {
       cancelled = true;
     };
-  }, [slug, pageId]);
+  }, [slug, pageId, ru, draftKey]);
 
   const dirty = useMemo(() => {
     if (!page) {
@@ -144,6 +179,67 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+
+  useEffect(() => {
+    if (loading || !dirty) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const draft: StoredDraft = {
+        title,
+        pageSlug,
+        summary,
+        content,
+        editSummary,
+        categoryText,
+        tagText,
+        savedAt: Date.now(),
+      };
+      try {
+        window.localStorage.setItem(draftKey, JSON.stringify(draft));
+        setAutosavedAt(draft.savedAt);
+      } catch {
+        // Autosave is best-effort: storage may be unavailable or full.
+      }
+    }, AUTOSAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [
+    dirty,
+    loading,
+    draftKey,
+    title,
+    pageSlug,
+    summary,
+    content,
+    editSummary,
+    categoryText,
+    tagText,
+  ]);
+
+  function restoreDraft() {
+    if (!recovered) {
+      return;
+    }
+    setTitle(recovered.title);
+    setPageSlug(recovered.pageSlug);
+    setSummary(recovered.summary);
+    setContent(recovered.content);
+    setEditSummary(recovered.editSummary);
+    setCategoryText(recovered.categoryText);
+    setTagText(recovered.tagText);
+    setRecovered(null);
+    setNotice(ru ? 'Восстановлен автосохранённый черновик.' : 'Autosaved draft restored.');
+  }
+
+  function discardDraft() {
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      // Nothing to clean up when storage is unavailable.
+    }
+    setRecovered(null);
+    setAutosavedAt(null);
+  }
 
   function payload(): PageInput {
     return {
@@ -176,6 +272,13 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
       setCategoryText(saved.categories.map((category) => category.slug).join(', '));
       setTagText(saved.tags.map((tag) => tag.name).join(', '));
       setEditSummary('');
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        // Autosave cleanup is best-effort.
+      }
+      setAutosavedAt(null);
+      setRecovered(null);
       setNotice(
         ru
           ? `Сохранена ревизия ${saved.revisionNumber}.`
@@ -334,6 +437,15 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
                   {ru ? 'Несохранённые изменения' : 'Unsaved changes'}
                 </Badge>
               ) : null}
+              {autosavedAt && dirty ? (
+                <span className="text-xs text-text-subtle" aria-live="polite">
+                  {ru ? 'Автосохранено в' : 'Autosaved at'}{' '}
+                  {new Intl.DateTimeFormat(ru ? 'ru-RU' : 'en', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }).format(autosavedAt)}
+                </span>
+              ) : null}
             </div>
             {page ? (
               <Link
@@ -345,6 +457,29 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
               </Link>
             ) : null}
           </div>
+
+          {recovered ? (
+            <Alert>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  {ru ? 'Найден автосохранённый черновик от' : 'An autosaved draft from'}{' '}
+                  {new Intl.DateTimeFormat(ru ? 'ru-RU' : 'en', {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  }).format(recovered.savedAt)}
+                  .
+                </span>
+                <span className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={restoreDraft}>
+                    {ru ? 'Восстановить' : 'Restore'}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={discardDraft}>
+                    {ru ? 'Удалить' : 'Discard'}
+                  </Button>
+                </span>
+              </div>
+            </Alert>
+          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
