@@ -12,7 +12,7 @@ import { ReadingTools } from '@/components/reading-tools';
 import { pluralize } from '@/lib/plural';
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
 import { getPublicFeatures } from '@/lib/platform-api';
-import { getPublicPage, getPublicWiki } from '@/lib/wiki-api';
+import { getPublicPage, getPublicWiki, listPublicPages } from '@/lib/wiki-api';
 import { getLocale } from '@/lib/locale';
 
 export const dynamic = 'force-dynamic';
@@ -41,10 +41,11 @@ export default async function WikiArticlePage({ params }: PageProps) {
   const { slug, pageSlug } = await params;
   const locale = await getLocale();
   const ru = locale === 'ru';
-  const [wiki, article, features] = await Promise.all([
+  const [wiki, article, features, pages] = await Promise.all([
     getPublicWiki(slug).catch(() => null),
     getPublicPage(slug, pageSlug).catch(() => null),
     getPublicFeatures(slug).catch(() => null),
+    listPublicPages(slug).catch(() => []),
   ]);
 
   if (!wiki || !article) {
@@ -57,6 +58,10 @@ export default async function WikiArticlePage({ params }: PageProps) {
     .split(/\s+/)
     .filter(Boolean).length;
   const readingMinutes = Math.max(1, Math.round(wordCount / 200));
+  const related = pages
+    .filter((page) => page.slug !== pageSlug)
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    .slice(0, 4);
 
   return (
     <WikiThemeShell theme={wiki.theme}>
@@ -185,6 +190,38 @@ export default async function WikiArticlePage({ params }: PageProps) {
                 />
               </div>
             </details>
+
+            {related.length > 0 ? (
+              <section aria-labelledby="related-articles" className="mt-10">
+                <h2 id="related-articles" className="font-display text-xl font-semibold text-text">
+                  {ru ? 'Ещё в этой вики' : 'More from this wiki'}
+                </h2>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {related.map((page) => (
+                    <li key={page.id}>
+                      <Link
+                        href={`/w/${slug}/wiki/${page.slug}`}
+                        className="group flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface-1 p-4 transition-colors hover:border-[var(--wiki-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      >
+                        <span className="font-medium text-text transition-colors group-hover:text-[var(--wiki-accent)]">
+                          {page.title}
+                        </span>
+                        {page.summary ? (
+                          <span className="mt-1 line-clamp-2 text-sm leading-relaxed text-text-muted">
+                            {page.summary}
+                          </span>
+                        ) : null}
+                        <span className="mt-auto pt-3 text-xs tabular-nums text-text-subtle">
+                          <time dateTime={page.publishedAt}>
+                            {formatDate(page.publishedAt, locale)}
+                          </time>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </article>
 
           <aside className="space-y-6">
