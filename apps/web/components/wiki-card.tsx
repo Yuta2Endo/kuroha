@@ -3,10 +3,25 @@ import Link from 'next/link';
 
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@kuroha/ui';
 
+import type { Locale } from '@/lib/i18n';
 import type { PortalWiki } from '@/lib/portal-data';
 import { WikiMonogram } from './wiki-monogram';
 
-export function WikiCard({ wiki }: { wiki: PortalWiki }) {
+function articleWord(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) {
+    return 'статья';
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return 'статьи';
+  }
+  return 'статей';
+}
+
+export function WikiCard({ wiki, locale = 'en' }: { wiki: PortalWiki; locale?: Locale }) {
+  const ru = locale === 'ru';
+
   return (
     <Card variant="interactive" className="group relative h-full overflow-hidden">
       <div
@@ -35,7 +50,9 @@ export function WikiCard({ wiki }: { wiki: PortalWiki }) {
       <CardContent className="pt-4">
         <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-xs text-text-subtle">
           <span>
-            {wiki.articleCount} sample {wiki.articleCount === 1 ? 'article' : 'articles'}
+            {ru
+              ? `${wiki.articleCount} ${articleWord(wiki.articleCount)}`
+              : `${wiki.articleCount} sample ${wiki.articleCount === 1 ? 'article' : 'articles'}`}
           </span>
           <span className="inline-flex items-center gap-1 transition-colors group-hover:text-accent-text">
             {wiki.updatedAt}

@@ -22,6 +22,18 @@ type CategoryPageProps = {
   params: Promise<{ slug: string }>;
 };
 
+function articleWord(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) {
+    return 'статья';
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return 'статьи';
+  }
+  return 'статей';
+}
+
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
   const data = getPortalData();
@@ -84,9 +96,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             {category.wikiCount} {ru ? 'вики' : category.wikiCount === 1 ? 'wiki' : 'wikis'} ·{' '}
             {category.articleCount}{' '}
             {ru
-              ? category.articleCount === 1
-                ? 'статья'
-                : 'статей'
+              ? articleWord(category.articleCount)
               : category.articleCount === 1
                 ? 'article'
                 : 'articles'}
@@ -100,7 +110,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           {wikis.length > 0 ? (
             <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {wikis.map((wiki) => (
-                <WikiCard key={wiki.slug} wiki={wiki} />
+                <WikiCard key={wiki.slug} wiki={wiki} locale={locale} />
               ))}
             </div>
           ) : (
@@ -160,7 +170,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             </h2>
             <div className="mt-4 flex flex-wrap gap-2">
               {otherCategories.map((item) => (
-                <CategoryPill key={item.slug} category={item} />
+                <CategoryPill key={item.slug} category={item} locale={locale} />
               ))}
             </div>
           </section>

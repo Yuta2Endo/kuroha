@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
+import type { Locale } from '@/lib/i18n';
+
 import { buttonVariants, cn } from '@kuroha/ui';
 
 export type PaginationProps = {
@@ -10,6 +12,7 @@ export type PaginationProps = {
   totalItems: number;
   pageSize: number;
   itemLabel?: string;
+  locale?: Locale;
 };
 
 export function Pagination({
@@ -19,19 +22,25 @@ export function Pagination({
   totalItems,
   pageSize,
   itemLabel = 'items',
+  locale = 'en',
 }: PaginationProps) {
+  const ru = locale === 'ru';
   const firstItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
   const lastItem = Math.min(page * pageSize, totalItems);
 
   return (
     <nav
-      aria-label="Pagination"
+      aria-label={ru ? 'Пагинация' : 'Pagination'}
       className="mt-8 flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="text-sm text-text-muted" aria-live="polite">
         {totalItems === 0
-          ? `No ${itemLabel}`
-          : `Showing ${firstItem}–${lastItem} of ${totalItems} ${itemLabel}`}
+          ? ru
+            ? `Нет ${itemLabel}`
+            : `No ${itemLabel}`
+          : ru
+            ? `Показано ${firstItem}–${lastItem} из ${totalItems} ${itemLabel}`
+            : `Showing ${firstItem}–${lastItem} of ${totalItems} ${itemLabel}`}
       </p>
 
       {totalPages > 1 ? (
@@ -43,7 +52,7 @@ export function Pagination({
               className={buttonVariants({ variant: 'secondary', size: 'sm' })}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
-              Previous
+              {ru ? 'Назад' : 'Previous'}
             </Link>
           ) : (
             <span
@@ -54,12 +63,12 @@ export function Pagination({
               )}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
-              Previous
+              {ru ? 'Назад' : 'Previous'}
             </span>
           )}
 
           <span className="text-sm text-text-muted">
-            Page {page} of {totalPages}
+            {ru ? `Страница ${page} из ${totalPages}` : `Page ${page} of ${totalPages}`}
           </span>
 
           {page < totalPages ? (
@@ -68,7 +77,7 @@ export function Pagination({
               rel="next"
               className={buttonVariants({ variant: 'secondary', size: 'sm' })}
             >
-              Next
+              {ru ? 'Вперёд' : 'Next'}
               <ChevronRight className="size-4" aria-hidden="true" />
             </Link>
           ) : (
@@ -79,7 +88,7 @@ export function Pagination({
                 'pointer-events-none opacity-50',
               )}
             >
-              Next
+              {ru ? 'Вперёд' : 'Next'}
               <ChevronRight className="size-4" aria-hidden="true" />
             </span>
           )}

@@ -1,8 +1,15 @@
 import Link from 'next/link';
 
+import type { Locale } from '@/lib/i18n';
 import type { PortalCategory } from '@/lib/portal-data';
 
-export function CategoryPill({ category }: { category: PortalCategory }) {
+export function CategoryPill({
+  category,
+  locale = 'en',
+}: {
+  category: PortalCategory;
+  locale?: Locale;
+}) {
   return (
     <Link
       href={`/category/${category.slug}`}
@@ -12,7 +19,7 @@ export function CategoryPill({ category }: { category: PortalCategory }) {
       <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs tabular-nums text-text-muted transition-colors group-hover:text-text">
         {category.articleCount}
       </span>
-      <span className="sr-only">sample entries</span>
+      <span className="sr-only">{locale === 'ru' ? 'примерных записей' : 'sample entries'}</span>
     </Link>
   );
 }

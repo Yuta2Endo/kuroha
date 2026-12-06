@@ -39,10 +39,17 @@ export default async function WikisPage({ searchParams }: WikisPageProps) {
           as="h1"
           eyebrow={ru ? 'Вики' : 'Wikis'}
           title={ru ? 'Независимые пространства знаний' : 'Independent knowledge spaces'}
-          description={ru ? 'У каждой вики своё сообщество, правила и редакционная идентичность при общих основах KUROHA.' : "Every wiki has its own community, governance, and editorial identity while sharing KUROHA's foundations."}
+          description={
+            ru
+              ? 'У каждой вики своё сообщество, правила и редакционная идентичность при общих основах KUROHA.'
+              : "Every wiki has its own community, governance, and editorial identity while sharing KUROHA's foundations."
+          }
         />
 
-        <div className="mt-8 flex flex-wrap gap-2" aria-label="Filter wikis by category">
+        <div
+          className="mt-8 flex flex-wrap gap-2"
+          aria-label={ru ? 'Фильтр вики по категориям' : 'Filter wikis by category'}
+        >
           <Link
             href="/wikis"
             aria-current={!activeCategory ? 'page' : undefined}
@@ -51,7 +58,7 @@ export default async function WikisPage({ searchParams }: WikisPageProps) {
               size: 'sm',
             })}
           >
-            All wikis
+            {ru ? 'Все вики' : 'All wikis'}
           </Link>
           {data.categories.map((category) => (
             <Link
@@ -71,22 +78,34 @@ export default async function WikisPage({ searchParams }: WikisPageProps) {
         {wikis.length > 0 ? (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {wikis.map((wiki) => (
-              <WikiCard key={wiki.slug} wiki={wiki} />
+              <WikiCard key={wiki.slug} wiki={wiki} locale={locale} />
             ))}
           </div>
         ) : (
           <div className="mt-8">
             <EmptyState
               icon={<Library className="size-8" aria-hidden="true" />}
-              title={activeCategory ? 'No wikis in this category yet' : 'No public wikis yet'}
+              title={
+                activeCategory
+                  ? ru
+                    ? 'В этой категории пока нет вики'
+                    : 'No wikis in this category yet'
+                  : ru
+                    ? 'Публичных вики пока нет'
+                    : 'No public wikis yet'
+              }
               description={
                 activeCategory
-                  ? 'Try another category or browse the full directory.'
-                  : 'The public directory will appear when tenancy and visibility are connected.'
+                  ? ru
+                    ? 'Попробуйте другую категорию или откройте полный каталог.'
+                    : 'Try another category or browse the full directory.'
+                  : ru
+                    ? 'Публичный каталог появится, когда будут подключены аренда и видимость.'
+                    : 'The public directory will appear when tenancy and visibility are connected.'
               }
               action={
                 <Link href="/wikis" className={buttonVariants({ variant: 'secondary' })}>
-                  Browse all wikis
+                  {ru ? 'Все вики' : 'Browse all wikis'}
                 </Link>
               }
             />
