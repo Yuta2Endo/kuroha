@@ -9,6 +9,7 @@ import { Alert, buttonVariants, Container, EmptyState, SectionHeading } from '@k
 import { RecentSearches } from '@/components/recent-searches';
 import { SearchForm } from '@/components/search-form';
 import { createPageMetadata } from '@/lib/metadata';
+import { pluralize } from '@/lib/plural';
 import { searchPublicContent, WikiApiError } from '@/lib/wiki-api';
 import { getLocale } from '@/lib/locale';
 
@@ -123,7 +124,15 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         <div className="mt-8 space-y-10">
           <p className="text-sm text-text-muted" aria-live="polite">
             {results.total}{' '}
-            {results.total === 1 ? (ru ? 'результат' : 'result') : ru ? 'результатов' : 'results'}{' '}
+            {ru
+              ? pluralize(results.total, {
+                  one: 'результат',
+                  few: 'результата',
+                  many: 'результатов',
+                })
+              : results.total === 1
+                ? 'result'
+                : 'results'}{' '}
             {ru ? 'по запросу' : 'for'} &quot;{results.query}&quot;.
           </p>
 

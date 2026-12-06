@@ -6,8 +6,10 @@ import { notFound } from 'next/navigation';
 import { Badge, buttonVariants, Container } from '@kuroha/ui';
 
 import { ArticleToc } from '@/components/article-toc';
+import { CiteButton } from '@/components/cite-button';
 import { ReadingProgress } from '@/components/reading-progress';
 import { ReadingTools } from '@/components/reading-tools';
+import { pluralize } from '@/lib/plural';
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
 import { getPublicFeatures } from '@/lib/platform-api';
 import { getPublicPage, getPublicWiki } from '@/lib/wiki-api';
@@ -110,7 +112,14 @@ export default async function WikiArticlePage({ params }: PageProps) {
                   {ru ? 'Язык' : 'Language'}: {article.language}
                 </span>
                 <span className="tabular-nums">
-                  {readingMinutes} {ru ? 'мин чтения' : 'min read'}
+                  {readingMinutes}{' '}
+                  {ru
+                    ? pluralize(readingMinutes, {
+                        one: 'минута чтения',
+                        few: 'минуты чтения',
+                        many: 'минут чтения',
+                      })
+                    : 'min read'}
                 </span>
               </div>
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
@@ -167,6 +176,14 @@ export default async function WikiArticlePage({ params }: PageProps) {
                 {formatDate(article.publishedAt, locale)}. https://kuroha.org/w/{slug}/wiki/
                 {pageSlug}
               </p>
+              <div className="mt-3">
+                <CiteButton
+                  citation={`${article.authorName}. “${article.title}”. KUROHA, ${wiki.name}, ${formatDate(article.publishedAt, locale)}. https://kuroha.org/w/${slug}/wiki/${pageSlug}`}
+                  label={ru ? 'Копировать' : 'Copy'}
+                  copiedLabel={ru ? 'Скопировано' : 'Copied'}
+                  failedLabel={ru ? 'Не удалось скопировать' : 'Could not copy'}
+                />
+              </div>
             </details>
           </article>
 
