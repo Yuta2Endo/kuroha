@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import type { PlatformPermission, PlatformSession } from '@kuroha/contracts';
 import { Badge, Container, SectionHeading } from '@kuroha/ui';
 
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 import { API_BASE_URL } from '@/lib/wiki-api';
 
@@ -20,17 +21,48 @@ export const dynamic = 'force-dynamic';
 type NavItem = {
   href: string;
   label: string;
+  ruLabel: string;
   permission?: PlatformPermission;
 };
 
 const NAV: NavItem[] = [
-  { href: '/platform', label: 'Overview' },
-  { href: '/platform/tenants', label: 'Tenants', permission: 'platform:tenants_read' },
-  { href: '/platform/audit', label: 'Audit', permission: 'platform:audit_read' },
-  { href: '/platform/access-review', label: 'Access review', permission: 'platform:access_review' },
-  { href: '/platform/feedback', label: 'Feedback', permission: 'platform:feedback_manage' },
-  { href: '/platform/flags', label: 'Feature flags', permission: 'platform:flags_manage' },
-  { href: '/platform/support', label: 'Support access', permission: 'platform:support_access' },
+  { href: '/platform', label: 'Overview', ruLabel: 'Обзор' },
+  {
+    href: '/platform/tenants',
+    label: 'Tenants',
+    ruLabel: 'Тенанты',
+    permission: 'platform:tenants_read',
+  },
+  {
+    href: '/platform/audit',
+    label: 'Audit',
+    ruLabel: 'Аудит',
+    permission: 'platform:audit_read',
+  },
+  {
+    href: '/platform/access-review',
+    label: 'Access review',
+    ruLabel: 'Проверка доступа',
+    permission: 'platform:access_review',
+  },
+  {
+    href: '/platform/feedback',
+    label: 'Feedback',
+    ruLabel: 'Обратная связь',
+    permission: 'platform:feedback_manage',
+  },
+  {
+    href: '/platform/flags',
+    label: 'Feature flags',
+    ruLabel: 'Флаги функций',
+    permission: 'platform:flags_manage',
+  },
+  {
+    href: '/platform/support',
+    label: 'Support access',
+    ruLabel: 'Доступ поддержки',
+    permission: 'platform:support_access',
+  },
 ];
 
 async function loadSession(): Promise<PlatformSession | 'unauthenticated'> {
@@ -53,6 +85,8 @@ async function loadSession(): Promise<PlatformSession | 'unauthenticated'> {
 }
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
+  const ru = locale === 'ru';
   const session = await loadSession();
   if (session === 'unauthenticated') {
     redirect('/login?next=/platform');
@@ -63,16 +97,20 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       <Container className="py-16 sm:py-20">
         <SectionHeading
           as="h1"
-          eyebrow="Platform"
-          title="Platform access required"
-          description="This area is limited to platform administrators, support staff, and auditors."
+          eyebrow={ru ? 'Платформа' : 'Platform'}
+          title={ru ? 'Требуется доступ к платформе' : 'Platform access required'}
+          description={
+            ru
+              ? 'Этот раздел доступен только администраторам платформы, сотрудникам поддержки и аудиторам.'
+              : 'This area is limited to platform administrators, support staff, and auditors.'
+          }
         />
         <p className="mt-6 text-sm text-text-muted">
           <Link
             href="/account"
             className="text-accent-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            Return to your account
+            {ru ? 'Вернуться в аккаунт' : 'Return to your account'}
           </Link>
         </p>
       </Container>
@@ -90,15 +128,15 @@ export default async function PlatformLayout({ children }: { children: React.Rea
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-text-muted">
-              KUROHA platform
+              {ru ? 'Платформа KUROHA' : 'KUROHA platform'}
             </p>
             <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-text">
-              Administration
+              {ru ? 'Администрирование' : 'Administration'}
             </h1>
           </div>
           <Badge variant="accent">{access.role.replaceAll('_', ' ')}</Badge>
         </div>
-        <nav aria-label="Platform navigation" className="mt-5">
+        <nav aria-label={ru ? 'Навигация платформы' : 'Platform navigation'} className="mt-5">
           <ul className="flex flex-wrap gap-2">
             {nav.map((item) => (
               <li key={item.href}>
@@ -106,7 +144,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
                   href={item.href}
                   className="inline-flex rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 py-2 text-sm font-medium text-text transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
-                  {item.label}
+                  {ru ? item.ruLabel : item.label}
                 </Link>
               </li>
             ))}

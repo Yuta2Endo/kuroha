@@ -3,6 +3,8 @@ import type { ComponentPropsWithRef } from 'react';
 import type { AccessReviewFinding } from '@kuroha/contracts';
 import { cn } from '@kuroha/ui';
 
+import type { Locale } from '@/lib/i18n';
+
 const inputClassName =
   'h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 px-3 text-base text-text placeholder:text-text-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
@@ -49,14 +51,17 @@ export function findingVariant(
   return 'success';
 }
 
-export const TENANT_REASONS = [
-  ['abuse', 'Abuse'],
-  ['security', 'Security'],
-  ['billing', 'Billing'],
-  ['request', 'Owner request'],
-  ['policy', 'Policy'],
-  ['other', 'Other'],
-] as const;
+export function tenantReasonOptions(locale: Locale = 'en') {
+  const ru = locale === 'ru';
+  return [
+    ['abuse', ru ? 'Злоупотребление' : 'Abuse'],
+    ['security', ru ? 'Безопасность' : 'Security'],
+    ['billing', ru ? 'Оплата' : 'Billing'],
+    ['request', ru ? 'Запрос владельца' : 'Owner request'],
+    ['policy', ru ? 'Политика' : 'Policy'],
+    ['other', ru ? 'Другое' : 'Other'],
+  ] as const;
+}
 
 export const SUPPORT_REASONS = [
   ['incident', 'Incident'],
