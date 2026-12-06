@@ -39,7 +39,7 @@ export default async function NotificationsPage() {
         </Link>
       </p>
       <div className="mt-8">
-        <NotificationCenter />
+        <NotificationCenter locale={locale} />
       </div>
     </Container>
   );

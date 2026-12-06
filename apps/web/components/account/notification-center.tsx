@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import type { NotificationList } from '@kuroha/contracts';
 import { Alert, Button, Card, CardContent, EmptyState } from '@kuroha/ui';
 
+import type { Locale } from '@/lib/i18n';
 import {
   getNotificationPreferences,
   listNotifications,
@@ -19,7 +20,8 @@ function formatTimestamp(value: string): string {
   return new Date(value).toISOString().replace('T', ' ').slice(0, 16);
 }
 
-export function NotificationCenter() {
+export function NotificationCenter({ locale }: { locale?: Locale }) {
+  const ru = locale === 'ru';
   const [data, setData] = useState<NotificationList | null>(null);
   const [inAppEnabled, setInAppEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -42,7 +44,13 @@ export function NotificationCenter() {
         }
       } catch (caught) {
         if (active) {
-          setError(caught instanceof Error ? caught.message : 'Notifications could not be loaded.');
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : ru
+                ? 'Не удалось загрузить уведомления.'
+                : 'Notifications could not be loaded.',
+          );
         }
       } finally {
         if (active) {
@@ -54,6 +62,7 @@ export function NotificationCenter() {
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function refresh() {
@@ -66,9 +75,15 @@ export function NotificationCenter() {
     try {
       await markAllNotificationsRead();
       await refresh();
-      setNotice('All notifications marked as read.');
+      setNotice(ru ? 'Все уведомления отмечены как прочитанные.' : 'All notifications marked as read.');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Notifications could not be updated.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось обновить уведомления.'
+            : 'Notifications could not be updated.',
+      );
     } finally {
       setBusy(false);
     }
@@ -81,7 +96,13 @@ export function NotificationCenter() {
       await markNotificationRead(id);
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The notification could not be updated.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось обновить уведомление.'
+            : 'The notification could not be updated.',
+      );
     } finally {
       setBusy(false);
     }
@@ -94,9 +115,15 @@ export function NotificationCenter() {
     try {
       const preferences = await updateNotificationPreferences(next);
       setInAppEnabled(preferences.inAppEnabled);
-      setNotice('Notification preference saved.');
+      setNotice(ru ? 'Настройка уведомлений сохранена.' : 'Notification preference saved.');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The preference could not be saved.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось сохранить настройку.'
+            : 'The preference could not be saved.',
+      );
     } finally {
       setBusy(false);
     }
@@ -106,7 +133,9 @@ export function NotificationCenter() {
     return (
       <Card>
         <CardContent className="space-y-3 p-6" aria-busy="true" aria-live="polite">
-          <p className="text-sm text-text-muted">Loading notifications.</p>
+          <p className="text-sm text-text-muted">
+            {ru ? 'Загрузка уведомлений.' : 'Loading notifications.'}
+          </p>
           <div className="h-20 animate-pulse rounded-[var(--radius-control)] bg-surface-2" />
         </CardContent>
       </Card>
@@ -133,14 +162,18 @@ export function NotificationCenter() {
                 disabled={busy}
                 className="mt-1 size-4 rounded border-border accent-[var(--accent)]"
               />
-              <span className="font-medium">In-app notifications</span>
+              <span className="font-medium">
+                {ru ? 'Уведомления в приложении' : 'In-app notifications'}
+              </span>
             </label>
             <p className="ml-7 mt-1 text-sm text-text-muted">
-              Replies and moderation actions appear here. Email notifications are not enabled.
+              {ru
+                ? 'Здесь появляются ответы и действия модерации. Email-уведомления не включены.'
+                : 'Replies and moderation actions appear here. Email notifications are not enabled.'}
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => void markAll()} isLoading={busy}>
-            Mark all read
+            {ru ? 'Отметить все прочитанными' : 'Mark all read'}
           </Button>
         </CardContent>
       </Card>
@@ -148,8 +181,12 @@ export function NotificationCenter() {
       {!data || data.notifications.length === 0 ? (
         <EmptyState
           icon={<Bell className="size-8" aria-hidden="true" />}
-          title="No notifications"
-          description="Replies to your threads and moderation actions will appear here."
+          title={ru ? 'Нет уведомлений' : 'No notifications'}
+          description={
+            ru
+              ? 'Здесь появятся ответы в ваших темах и действия модерации.'
+              : 'Replies to your threads and moderation actions will appear here.'
+          }
         />
       ) : (
         <ul className="space-y-3">
@@ -175,7 +212,7 @@ export function NotificationCenter() {
                       href={notification.href}
                       className="rounded-[var(--radius-control)] border border-border px-3 py-2 text-sm font-medium text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
-                      Open
+                      {ru ? 'Открыть' : 'Open'}
                     </Link>
                   ) : null}
                   {!notification.readAt ? (
@@ -185,7 +222,7 @@ export function NotificationCenter() {
                       onClick={() => void markOne(notification.id)}
                       disabled={busy}
                     >
-                      Mark read
+                      {ru ? 'Отметить прочитанным' : 'Mark read'}
                     </Button>
                   ) : null}
                 </div>
