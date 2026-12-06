@@ -78,7 +78,9 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
         const wikis = await listMyWikis();
         const wiki = wikis.find((candidate) => candidate.slug === slug);
         if (!wiki) {
-          throw new Error(ru ? 'У вас нет доступа к этой вики.' : 'You do not have access to this Wiki.');
+          throw new Error(
+            ru ? 'У вас нет доступа к этой вики.' : 'You do not have access to this Wiki.',
+          );
         }
         if (cancelled) {
           return;
@@ -99,7 +101,13 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : (ru ? 'Не удалось загрузить редактор.' : 'The editor could not load.'));
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : ru
+                ? 'Не удалось загрузить редактор.'
+                : 'The editor could not load.',
+          );
         }
       } finally {
         if (!cancelled) {
@@ -168,13 +176,23 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
       setCategoryText(saved.categories.map((category) => category.slug).join(', '));
       setTagText(saved.tags.map((tag) => tag.name).join(', '));
       setEditSummary('');
-      setNotice(ru ? `Сохранена ревизия ${saved.revisionNumber}.` : `Saved revision ${saved.revisionNumber}.`);
+      setNotice(
+        ru
+          ? `Сохранена ревизия ${saved.revisionNumber}.`
+          : `Saved revision ${saved.revisionNumber}.`,
+      );
       if (!pageId) {
         router.replace(`/w/${slug}/pages/${saved.id}/edit`);
       }
       return saved;
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : (ru ? 'Не удалось сохранить страницу.' : 'The page could not be saved.'));
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : ru
+            ? 'Не удалось сохранить страницу.'
+            : 'The page could not be saved.',
+      );
       return null;
     } finally {
       setBusy(null);
@@ -199,12 +217,20 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
       setPage(updated);
       setNotice(
         action === 'submit'
-          ? 'Submitted for review.'
-          : (ru ? `Опубликована ревизия ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.` : `Published revision ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.`),
+          ? ru
+            ? 'Отправлено на проверку.'
+            : 'Submitted for review.'
+          : ru
+            ? `Опубликована ревизия ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.`
+            : `Published revision ${updated.publishedRevision?.revisionNumber ?? updated.revisionNumber}.`,
       );
     } catch (actionError) {
       setError(
-        actionError instanceof Error ? actionError.message : (ru ? 'Не удалось выполнить действие со страницей.' : 'The page action could not complete.'),
+        actionError instanceof Error
+          ? actionError.message
+          : ru
+            ? 'Не удалось выполнить действие со страницей.'
+            : 'The page action could not complete.',
       );
     } finally {
       setBusy(null);
@@ -220,15 +246,24 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
     setNotice(null);
     try {
       const asset = await uploadMedia(wikiId, file);
-      const alt = file.name.replace(/\.[^.]+$/, '') || 'Uploaded image';
+      const alt =
+        file.name.replace(/\.[^.]+$/, '') || (ru ? 'Загруженное изображение' : 'Uploaded image');
       setContent((current) => {
         const separator = current.length === 0 || current.endsWith('\n') ? '' : '\n\n';
         return `${current}${separator}![${alt}](${asset.url})\n`;
       });
-      setNotice(ru ? 'Изображение загружено. Сохраните черновик, чтобы оставить вставленный Markdown.' : 'Image uploaded. Save the draft to keep the inserted Markdown.');
+      setNotice(
+        ru
+          ? 'Изображение загружено. Сохраните черновик, чтобы оставить вставленный Markdown.'
+          : 'Image uploaded. Save the draft to keep the inserted Markdown.',
+      );
     } catch (uploadError) {
       setError(
-        uploadError instanceof Error ? uploadError.message : (ru ? 'Не удалось загрузить изображение.' : 'The image could not be uploaded.'),
+        uploadError instanceof Error
+          ? uploadError.message
+          : ru
+            ? 'Не удалось загрузить изображение.'
+            : 'The image could not be uploaded.',
       );
     } finally {
       setBusy(null);
@@ -248,7 +283,13 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
       const result = await previewPage(wikiId, content);
       setPreview({ html: result.html });
     } catch (previewError) {
-      setError(previewError instanceof Error ? previewError.message : (ru ? 'Не удалось показать предпросмотр.' : 'Preview failed.'));
+      setError(
+        previewError instanceof Error
+          ? previewError.message
+          : ru
+            ? 'Не удалось показать предпросмотр.'
+            : 'Preview failed.',
+      );
     } finally {
       setBusy(null);
     }
@@ -258,7 +299,9 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
     return (
       <Card>
         <CardContent className="space-y-3 p-6" aria-busy="true" aria-live="polite">
-          <p className="text-sm text-text-muted">Loading the editor…</p>
+          <p className="text-sm text-text-muted">
+            {ru ? 'Загрузка редактора…' : 'Loading the editor…'}
+          </p>
           <div className="h-11 animate-pulse rounded-[var(--radius-control)] bg-surface-2" />
           <div className="h-48 animate-pulse rounded-[var(--radius-control)] bg-surface-2" />
         </CardContent>
@@ -281,8 +324,16 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="neutral">{pageStatusLabel(status, ru)}</Badge>
-              {page ? <Badge variant="neutral">Revision {page.revisionNumber}</Badge> : null}
-              {dirty ? <Badge variant="warning">Unsaved changes</Badge> : null}
+              {page ? (
+                <Badge variant="neutral">
+                  {ru ? `Ревизия ${page.revisionNumber}` : `Revision ${page.revisionNumber}`}
+                </Badge>
+              ) : null}
+              {dirty ? (
+                <Badge variant="warning">
+                  {ru ? 'Несохранённые изменения' : 'Unsaved changes'}
+                </Badge>
+              ) : null}
             </div>
             {page ? (
               <Link
@@ -290,62 +341,84 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
                 className="inline-flex items-center gap-2 text-sm text-text-muted underline-offset-4 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 <History className="size-4" aria-hidden="true" />
-                {ru ? "История ревизий" : "Revision history"}
+                {ru ? 'История ревизий' : 'Revision history'}
               </Link>
             ) : null}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label={ru ? "Заголовок" : "Title"}
+              label={ru ? 'Заголовок' : 'Title'}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={200}
               required
             />
             <Input
-              label="Page slug"
+              label={ru ? 'Слаг страницы' : 'Page slug'}
               value={pageSlug}
               onChange={(event) => setPageSlug(event.target.value)}
-              hint="Lowercase letters, numbers, and hyphens."
+              hint={
+                ru ? 'Строчные буквы, цифры и дефисы.' : 'Lowercase letters, numbers, and hyphens.'
+              }
               maxLength={80}
               required
             />
           </div>
           <Textarea
-            label="Short summary"
+            label={ru ? 'Краткое описание' : 'Short summary'}
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             maxLength={500}
             className="min-h-20"
-            hint="Shown on the Wiki home and in article metadata."
+            hint={
+              ru
+                ? 'Показывается на главной странице вики и в метаданных статьи.'
+                : 'Shown on the Wiki home and in article metadata.'
+            }
           />
           <Input
-            label="Edit summary"
+            label={ru ? 'Описание правки' : 'Edit summary'}
             value={editSummary}
             onChange={(event) => setEditSummary(event.target.value)}
             maxLength={500}
-            hint="Optional note stored with the next revision."
+            hint={
+              ru
+                ? 'Необязательная заметка к следующей ревизии.'
+                : 'Optional note stored with the next revision.'
+            }
           />
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
-              label="Categories"
+              label={ru ? 'Категории' : 'Categories'}
               value={categoryText}
               onChange={(event) => setCategoryText(event.target.value)}
-              hint="Comma-separated slugs, for example reference, history."
+              hint={
+                ru
+                  ? 'Слаги через запятую, например reference, history.'
+                  : 'Comma-separated slugs, for example reference, history.'
+              }
             />
             <Input
-              label={ru ? "Теги" : "Tags"}
+              label={ru ? 'Теги' : 'Tags'}
               value={tagText}
               onChange={(event) => setTagText(event.target.value)}
-              hint="Comma-separated labels, for example sources, research."
+              hint={
+                ru
+                  ? 'Метки через запятую, например sources, research.'
+                  : 'Comma-separated labels, for example sources, research.'
+              }
             />
           </div>
           <Textarea
-            label="Article content"
+            label={ru ? 'Содержание статьи' : 'Article content'}
             value={content}
             onChange={(event) => setContent(event.target.value)}
-            hint="Controlled Markdown. Raw HTML is escaped; links and headings are sanitized."
+            hint={
+              ru
+                ? 'Управляемый Markdown. Сырой HTML экранируется; ссылки и заголовки очищаются.'
+                : 'Controlled Markdown. Raw HTML is escaped; links and headings are sanitized.'
+            }
             className="min-h-80 font-mono text-sm"
             required
           />
@@ -371,10 +444,12 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
               onClick={() => fileInput.current?.click()}
             >
               <ImagePlus className="size-4" aria-hidden="true" />
-              Upload image
+              {ru ? 'Загрузить изображение' : 'Upload image'}
             </Button>
             <span className="text-xs text-text-subtle">
-              PNG, JPEG, or WebP up to 5 MB. Images are normalized and stored on the Wiki.
+              {ru
+                ? 'PNG, JPEG или WebP до 5 МБ. Изображения нормализуются и хранятся в вики.'
+                : 'PNG, JPEG, or WebP up to 5 MB. Images are normalized and stored on the Wiki.'}
             </span>
           </div>
           {error ? <Alert variant="danger">{error}</Alert> : null}
@@ -382,7 +457,7 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void saveDraft()} isLoading={busy === 'save'}>
               <Save className="size-4" aria-hidden="true" />
-              Save draft
+              {ru ? 'Сохранить черновик' : 'Save draft'}
             </Button>
             <Button
               variant="secondary"
@@ -390,7 +465,7 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
               isLoading={busy === 'preview'}
             >
               <Eye className="size-4" aria-hidden="true" />
-              Preview
+              {ru ? 'Предпросмотр' : 'Preview'}
             </Button>
             {canSubmit ? (
               <Button
@@ -399,7 +474,7 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
                 isLoading={busy === 'submit'}
               >
                 <Send className="size-4" aria-hidden="true" />
-                Submit for review
+                {ru ? 'Отправить на проверку' : 'Submit for review'}
               </Button>
             ) : null}
             {canPublish ? (
@@ -409,13 +484,14 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
                 isLoading={busy === 'publish'}
               >
                 <Upload className="size-4" aria-hidden="true" />
-                Publish
+                {ru ? 'Опубликовать' : 'Publish'}
               </Button>
             ) : null}
           </div>
           <p className="text-xs leading-relaxed text-text-subtle">
-            Published revisions stay public while you prepare a new draft. Restoring an older
-            revision creates a new revision instead of rewriting history.
+            {ru
+              ? 'Опубликованные ревизии остаются публичными, пока вы готовите новый черновик. Восстановление старой ревизии создаёт новую ревизию и не переписывает историю.'
+              : 'Published revisions stay public while you prepare a new draft. Restoring an older revision creates a new revision instead of rewriting history.'}
           </p>
         </CardContent>
       </Card>
@@ -424,9 +500,11 @@ export function PageEditor({ slug, pageId, locale = 'en' }: PageEditorProps) {
         <Card>
           <CardContent className="p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-semibold text-text">Sanitized preview</h2>
+              <h2 className="font-display text-lg font-semibold text-text">
+                {ru ? 'Очищенный предпросмотр' : 'Sanitized preview'}
+              </h2>
               <Button variant="ghost" size="sm" onClick={() => setPreview(null)}>
-                Close preview
+                {ru ? 'Закрыть предпросмотр' : 'Close preview'}
               </Button>
             </div>
             <div
