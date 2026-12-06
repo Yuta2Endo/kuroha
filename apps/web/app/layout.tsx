@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Exo_2, Inter } from 'next/font/google';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 import { SkipLink, Toaster } from '@kuroha/ui';
@@ -57,6 +57,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       : 'system';
   const resolvedTheme = theme === 'system' ? 'dark' : theme;
   const locale = await getLocale();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
     <html
@@ -68,6 +69,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     >
       <body className="min-h-dvh bg-bg text-text antialiased">
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var m=document.cookie.match(/(?:^|; )kuroha-theme=([^;]*)/);var p=m?decodeURIComponent(m[1]):'system';if(p!=='light'&&p!=='dark'){p=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}document.documentElement.dataset.theme=p}catch(e){}})();`,
           }}
