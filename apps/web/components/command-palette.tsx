@@ -72,6 +72,9 @@ export function CommandPalette({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        if (!triggerRef.current || triggerRef.current.offsetParent === null) {
+          return;
+        }
         event.preventDefault();
         setOpen((value) => !value);
       }

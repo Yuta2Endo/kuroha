@@ -76,7 +76,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         />
         <SkipLink />
         <SiteHeader initialTheme={theme} locale={locale} />
-        <main id="main-content" className="min-h-[calc(100dvh-4rem)]">
+        <main id="main-content" tabIndex={-1} className="min-h-[calc(100dvh-4rem)]">
           {children}
         </main>
         <SiteFooter locale={locale} />

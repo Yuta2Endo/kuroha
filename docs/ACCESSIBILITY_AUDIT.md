@@ -28,6 +28,18 @@ Covered by Playwright:
 Latest local result: 39 passed, 1 intentionally skipped. No critical or serious
 axe violations.
 
+The standalone `scripts/axe-audit.mjs` audit (`pnpm audit:a11y`) covers nine
+public routes in both themes and runs in CI via
+`.github/workflows/accessibility.yml`.
+
+`apps/web/e2e/keyboard.spec.ts` adds keyboard-only checks:
+
+- the skip link is the first tab stop and moves focus to `#main-content`;
+- the command palette opens with `Ctrl+K`, moves the active option with arrow
+  keys, and closes with `Escape`;
+- the mobile menu opens with `Enter`, closes with `Escape`, and restores focus
+  to its trigger.
+
 Automated axe does **not** detect: focus order problems, misleading reading
 order, keyboard traps in custom widgets, screen-reader announcements after
 dynamic updates, insufficient time limits, or content that only makes sense
