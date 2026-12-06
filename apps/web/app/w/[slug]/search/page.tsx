@@ -50,7 +50,9 @@ export default async function WikiSearchPage({ params, searchParams }: WikiSearc
       error =
         searchError instanceof WikiApiError
           ? searchError.message
-          : ru ? 'Поиск временно недоступен.' : 'Search is temporarily unavailable.';
+          : ru
+            ? 'Поиск временно недоступен.'
+            : 'Search is temporarily unavailable.';
     }
   }
 
@@ -88,13 +90,25 @@ export default async function WikiSearchPage({ params, searchParams }: WikiSearc
         {query && results ? (
           <div className="mt-10 max-w-3xl space-y-6">
             <p className="text-sm text-text-muted" aria-live="polite">
-              {results.total} {ru ? (results.total === 1 ? 'результат' : 'результатов') : (results.total === 1 ? 'result' : 'results')} {ru ? 'в этой вики.' : 'in this Wiki.'}
+              {results.total}{' '}
+              {ru
+                ? results.total === 1
+                  ? 'результат'
+                  : 'результатов'
+                : results.total === 1
+                  ? 'result'
+                  : 'results'}{' '}
+              {ru ? 'в этой вики.' : 'in this Wiki.'}
             </p>
             {results.total === 0 ? (
               <EmptyState
                 icon={<SearchX className="size-8" aria-hidden="true" />}
                 title={ru ? 'Ничего не найдено' : 'No published articles match'}
-                description={ru ? `В ${wiki.name} нет опубликованных статей по запросу "${results.query}".` : `Nothing published in ${wiki.name} matches "${results.query}".`}
+                description={
+                  ru
+                    ? `В ${wiki.name} нет опубликованных статей по запросу "${results.query}".`
+                    : `Nothing published in ${wiki.name} matches "${results.query}".`
+                }
                 action={
                   <Link href={`/w/${slug}`} className={buttonVariants({ variant: 'secondary' })}>
                     {ru ? 'Назад к вики' : 'Back to the Wiki'}
@@ -117,7 +131,12 @@ export default async function WikiSearchPage({ params, searchParams }: WikiSearc
                       {article.summary || article.snippet}
                     </p>
                     <p className="mt-2 text-xs text-text-subtle">
-                      {ru ? 'Обновлено' : 'Updated'} {new Date(article.updatedAt).toLocaleDateString(ru ? 'ru' : 'en')}
+                      {ru ? 'Обновлено' : 'Updated'}{' '}
+                      <time dateTime={article.updatedAt} className="tabular-nums">
+                        {new Intl.DateTimeFormat(ru ? 'ru-RU' : 'en-US', {
+                          dateStyle: 'medium',
+                        }).format(new Date(article.updatedAt))}
+                      </time>
                     </p>
                   </article>
                 ))}

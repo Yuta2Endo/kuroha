@@ -22,6 +22,7 @@ import {
   CardTitle,
   Container,
   EmptyState,
+  EnsoMark,
   SectionHeading,
 } from '@kuroha/ui';
 
@@ -30,6 +31,7 @@ import { CategoryPill } from '@/components/category-pill';
 import { DemoBanner } from '@/components/demo-banner';
 import { Hero } from '@/components/hero';
 import { WikiCard } from '@/components/wiki-card';
+import { WikiSpotlight } from '@/components/wiki-spotlight';
 import { createPageMetadata } from '@/lib/metadata';
 import { getLocale } from '@/lib/locale';
 import {
@@ -82,10 +84,17 @@ export default async function HomePage() {
             }
           />
           {featuredWikis.length > 0 ? (
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {featuredWikis.map((wiki) => (
-                <WikiCard key={wiki.slug} wiki={wiki} />
-              ))}
+            <div className="mt-8 space-y-5">
+              {featuredWikis[0] ? (
+                <WikiSpotlight wiki={featuredWikis[0]} locale={locale} />
+              ) : null}
+              {featuredWikis.length > 1 ? (
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {featuredWikis.slice(1).map((wiki) => (
+                    <WikiCard key={wiki.slug} wiki={wiki} />
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="mt-8">
@@ -233,9 +242,13 @@ export default async function HomePage() {
 
         <section
           aria-labelledby="create-wiki-cta"
-          className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface-1"
+          className="relative overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface-1"
         >
-          <div className="grid gap-6 p-8 sm:p-10 lg:grid-cols-[1.5fr_1fr] lg:items-center">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <div className="absolute -right-24 -top-32 size-80 rounded-full bg-accent/10 blur-3xl" />
+            <EnsoMark className="absolute -bottom-40 -right-10 size-96 text-accent/20" />
+          </div>
+          <div className="relative grid gap-6 p-8 sm:p-10 lg:grid-cols-[1.5fr_1fr] lg:items-center">
             <div className="space-y-3">
               <Badge variant="accent">
                 <Sparkles className="mr-1 size-3.5" aria-hidden="true" />

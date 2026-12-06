@@ -1,8 +1,10 @@
 import Link from 'next/link';
 
 import { brand } from '@kuroha/config';
+import { EnsoMark } from '@kuroha/ui';
 
 import { t, type Locale } from '@/lib/i18n';
+import { LocaleToggle } from './locale-toggle';
 
 export function SiteFooter({ locale = 'en' }: { locale?: Locale }) {
   const footerNav = [
@@ -36,9 +38,12 @@ export function SiteFooter({ locale = 'en' }: { locale?: Locale }) {
     <footer className="border-t border-border bg-surface-1">
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_2fr] lg:px-8">
         <div className="max-w-sm space-y-3">
-          <p className="font-display text-lg font-semibold tracking-[0.22em] text-text">
-            {brand.name}
-          </p>
+          <div className="flex items-center gap-3">
+            <EnsoMark className="size-8 shrink-0 text-accent/70" />
+            <p className="font-display text-lg font-semibold tracking-[0.22em] text-text">
+              {brand.name}
+            </p>
+          </div>
           <p className="text-sm leading-relaxed text-text-muted">{t(locale, 'footer.tagline')}</p>
           <p className="text-xs text-text-subtle">{brand.tagline}</p>
         </div>
@@ -54,7 +59,7 @@ export function SiteFooter({ locale = 'en' }: { locale?: Locale }) {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="rounded-sm text-sm text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      className="rounded-sm text-sm text-text-muted underline-offset-4 transition-colors hover:text-text hover:underline hover:decoration-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
                       {link.label}
                     </Link>
@@ -68,8 +73,13 @@ export function SiteFooter({ locale = 'en' }: { locale?: Locale }) {
 
       <div className="border-t border-border">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-text-subtle sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} KUROHA. {t(locale, 'footer.rights')}</p>
-          <p>{t(locale, 'footer.note')}</p>
+          <p className="tabular-nums">
+            © {new Date().getFullYear()} KUROHA. {t(locale, 'footer.rights')}
+          </p>
+          <div className="flex items-center gap-3">
+            <p>{t(locale, 'footer.note')}</p>
+            <LocaleToggle locale={locale} />
+          </div>
         </div>
       </div>
     </footer>

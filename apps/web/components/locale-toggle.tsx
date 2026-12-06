@@ -9,7 +9,7 @@ export function LocaleToggle({ locale }: { locale: Locale }) {
       <button
         type="submit"
         className="rounded-[var(--radius-control)] px-2.5 py-2 text-xs font-semibold tracking-wide text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        aria-label={t(locale, 'nav.language')}
+        aria-label={`${t(locale, 'nav.language')}: ${label}`}
         title={t(locale, 'nav.language')}
       >
         {label}

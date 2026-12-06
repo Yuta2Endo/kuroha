@@ -22,6 +22,7 @@ export function AccountNav({ variant = 'desktop', locale = 'en' }: AccountNavPro
   const [signingOut, setSigningOut] = useState(false);
   const signInLabel = t(locale, 'nav.signIn');
   const signOutLabel = t(locale, 'nav.signOut');
+  const readingLabel = locale === 'ru' ? 'Моё чтение' : 'My reading';
 
   useEffect(() => {
     let active = true;
@@ -85,6 +86,12 @@ export function AccountNav({ variant = 'desktop', locale = 'en' }: AccountNavPro
         >
           {user.name}
         </Link>
+        <Link
+          href="/account/reading"
+          className="block rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-medium text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          {readingLabel}
+        </Link>
         <button
           type="button"
           onClick={handleSignOut}
@@ -105,6 +112,9 @@ export function AccountNav({ variant = 'desktop', locale = 'en' }: AccountNavPro
         className="max-w-40 truncate rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         {user.name}
+      </Link>
+      <Link href="/account/reading" className={`hidden md:inline-flex ${linkClassName}`}>
+        {readingLabel}
       </Link>
       <button
         type="button"

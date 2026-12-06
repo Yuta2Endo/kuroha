@@ -5,6 +5,9 @@ import { notFound } from 'next/navigation';
 
 import { Badge, buttonVariants, Container } from '@kuroha/ui';
 
+import { ArticleToc } from '@/components/article-toc';
+import { ReadingProgress } from '@/components/reading-progress';
+import { ReadingTools } from '@/components/reading-tools';
 import { WikiThemeShell } from '@/components/wiki/wiki-theme-shell';
 import { getPublicFeatures } from '@/lib/platform-api';
 import { getPublicPage, getPublicWiki } from '@/lib/wiki-api';
@@ -46,15 +49,25 @@ export default async function WikiArticlePage({ params }: PageProps) {
     notFound();
   }
 
+  const wordCount = article.contentHtml
+    .replace(/<[^>]+>/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const readingMinutes = Math.max(1, Math.round(wordCount / 200));
+
   return (
     <WikiThemeShell theme={wiki.theme}>
+      <ReadingProgress targetId="article-content" />
       <Container className="py-10 sm:py-14">
         <Link
           href={`/w/${wiki.slug}`}
+          transitionTypes={['nav-back']}
           className="inline-flex items-center gap-2 text-sm text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          {ru ? 'Назад к ' : 'Back to '}{wiki.name}
+          {ru ? 'Назад к ' : 'Back to '}
+          {wiki.name}
         </Link>
 
         <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_16rem]">
@@ -62,7 +75,9 @@ export default async function WikiArticlePage({ params }: PageProps) {
             <header className="border-b border-border pb-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="accent">{ru ? 'Опубликовано' : 'Published'}</Badge>
-                <Badge variant="neutral">{ru ? 'Ревизия' : 'Revision'} {article.revisionNumber}</Badge>
+                <Badge variant="neutral">
+                  {ru ? 'Ревизия' : 'Revision'} {article.revisionNumber}
+                </Badge>
                 {article.categories.map((category) => (
                   <Badge key={category.id} variant="neutral">
                     {category.name}
@@ -87,13 +102,32 @@ export default async function WikiArticlePage({ params }: PageProps) {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="size-4" aria-hidden="true" />
-                  <time dateTime={article.publishedAt}>{formatDate(article.publishedAt, locale)}</time>
+                  <time dateTime={article.publishedAt}>
+                    {formatDate(article.publishedAt, locale)}
+                  </time>
                 </span>
-                <span>{ru ? 'Язык' : 'Language'}: {article.language}</span>
+                <span>
+                  {ru ? 'Язык' : 'Language'}: {article.language}
+                </span>
+                <span className="tabular-nums">
+                  {readingMinutes} {ru ? 'мин чтения' : 'min read'}
+                </span>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+                <ReadingTools
+                  title={article.title}
+                  url={`/w/${slug}/wiki/${pageSlug}`}
+                  wiki={wiki.name}
+                  ru={ru}
+                />
+                <span className="text-xs tabular-nums text-text-subtle">
+                  {ru ? 'Ревизия' : 'Rev'} {article.revisionNumber}
+                </span>
               </div>
             </header>
 
             <div
+              id="article-content"
               className="wiki-prose mt-8"
               // The API renders controlled Markdown and sanitizes the HTML before it reaches this page.
               dangerouslySetInnerHTML={{ __html: article.contentHtml }}
@@ -123,30 +157,25 @@ export default async function WikiArticlePage({ params }: PageProps) {
                 </ul>
               </footer>
             ) : null}
+
+            <details className="mt-8 rounded-[var(--radius-card)] border border-border bg-surface-2 p-5 text-sm">
+              <summary className="cursor-pointer font-medium text-text">
+                {ru ? 'Процитировать статью' : 'Cite this article'}
+              </summary>
+              <p className="mt-3 break-words font-mono text-xs leading-relaxed text-text-muted">
+                {article.authorName}. “{article.title}”. KUROHA, {wiki.name},{' '}
+                {formatDate(article.publishedAt, locale)}. https://kuroha.org/w/{slug}/wiki/
+                {pageSlug}
+              </p>
+            </details>
           </article>
 
           <aside className="space-y-6">
             {article.headings.length > 0 ? (
-              <nav
-                aria-labelledby="article-toc"
-                className="rounded-[var(--radius-card)] border border-border bg-surface-1 p-5"
-              >
-                <h2 id="article-toc" className="font-display text-sm font-semibold text-text">
-                  {ru ? 'На этой странице' : 'On this page'}
-                </h2>
-                <ol className="mt-3 space-y-2 text-sm">
-                  {article.headings.map((heading) => (
-                    <li key={heading.id} className={heading.level > 2 ? 'pl-3' : undefined}>
-                      <a
-                        href={`#${heading.id}`}
-                        className="text-text-muted underline-offset-4 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                      >
-                        {heading.text}
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
+              <ArticleToc
+                headings={article.headings}
+                label={ru ? 'На этой странице' : 'On this page'}
+              />
             ) : null}
 
             <div className="rounded-[var(--radius-card)] border border-border bg-surface-1 p-5 text-sm">

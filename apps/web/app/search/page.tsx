@@ -1,10 +1,12 @@
 import { SearchX } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import type { SearchResponse } from '@kuroha/contracts';
 import { Alert, buttonVariants, Container, EmptyState, SectionHeading } from '@kuroha/ui';
 
+import { RecentSearches } from '@/components/recent-searches';
 import { SearchForm } from '@/components/search-form';
 import { createPageMetadata } from '@/lib/metadata';
 import { searchPublicContent, WikiApiError } from '@/lib/wiki-api';
@@ -17,6 +19,24 @@ type SearchPageProps = {
 function getQuery(params: { q?: string | string[] }): string {
   const raw = Array.isArray(params.q) ? params.q[0] : params.q;
   return raw?.trim().slice(0, 120) ?? '';
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function Highlight({ text, query }: { text: string; query: string }): ReactNode {
+  if (!query) return text;
+  const needle = query.toLowerCase();
+  return text.split(new RegExp(`(${escapeRegExp(query)})`, 'gi')).map((part, index) =>
+    part.toLowerCase() === needle ? (
+      <mark key={`${index}-${part}`} className="rounded-sm bg-accent/20 px-0.5 text-text">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
 }
 
 export async function generateMetadata({ searchParams }: SearchPageProps): Promise<Metadata> {
@@ -34,6 +54,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const locale = await getLocale();
   const ru = locale === 'ru';
   const query = getQuery(await searchParams);
+  const dateFormat = new Intl.DateTimeFormat(ru ? 'ru-RU' : 'en-US', { dateStyle: 'medium' });
   let results: SearchResponse | null = null;
   let error: string | null = null;
 
@@ -53,12 +74,25 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       <SectionHeading
         as="h1"
         eyebrow={ru ? 'Поиск' : 'Search'}
-        title={query ? (ru ? `Результаты для "${query}"` : `Results for "${query}"`) : (ru ? 'Поиск по KUROHA' : 'Search KUROHA')}
-        description={ru ? 'Поиск по публичным вики и опубликованным статьям. Приватный и приостановленный контент исключается API.' : 'Search public Wikis and published articles. Private and suspended tenant content is excluded by the API before results are returned.'}
+        title={
+          query
+            ? ru
+              ? `Результаты для "${query}"`
+              : `Results for "${query}"`
+            : ru
+              ? 'Поиск по KUROHA'
+              : 'Search KUROHA'
+        }
+        description={
+          ru
+            ? 'Поиск по публичным вики и опубликованным статьям. Приватный и приостановленный контент исключается API.'
+            : 'Search public Wikis and published articles. Private and suspended tenant content is excluded by the API before results are returned.'
+        }
       />
 
       <div className="mt-8 max-w-3xl">
         <SearchForm id="search-page-input" defaultValue={query} locale={locale} />
+        <RecentSearches query={query} locale={locale} />
       </div>
 
       {error ? (
@@ -70,7 +104,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       {!query ? (
         <div className="mt-8 max-w-3xl space-y-6">
           <Alert variant="info">
-            {ru ? 'Введите тему, название статьи или вики. Поиск возвращает только публичный опубликованный контент активных вики.' : 'Enter a subject, article title, or Wiki name. Search only returns public, published content from active Wikis.'}
+            {ru
+              ? 'Введите тему, название статьи или вики. Поиск возвращает только публичный опубликованный контент активных вики.'
+              : 'Enter a subject, article title, or Wiki name. Search only returns public, published content from active Wikis.'}
           </Alert>
           <div className="flex flex-wrap gap-3">
             <Link href="/discover" className={buttonVariants({ variant: 'secondary' })}>
@@ -86,14 +122,20 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       {query && results ? (
         <div className="mt-8 space-y-10">
           <p className="text-sm text-text-muted" aria-live="polite">
-            {results.total} {results.total === 1 ? (ru ? 'результат' : 'result') : (ru ? 'результатов' : 'results')} {ru ? 'по запросу' : 'for'} &quot;{results.query}&quot;.
+            {results.total}{' '}
+            {results.total === 1 ? (ru ? 'результат' : 'result') : ru ? 'результатов' : 'results'}{' '}
+            {ru ? 'по запросу' : 'for'} &quot;{results.query}&quot;.
           </p>
 
           {results.total === 0 ? (
             <EmptyState
               icon={<SearchX className="size-8" aria-hidden="true" />}
               title={ru ? 'Нет публичных результатов' : 'No public results'}
-              description={ru ? `Ничего публичного не найдено по запросу "${results.query}". Попробуйте другой запрос.` : `Nothing public matches "${results.query}". Try a broader term or check the spelling.`}
+              description={
+                ru
+                  ? `Ничего публичного не найдено по запросу "${results.query}". Попробуйте другой запрос.`
+                  : `Nothing public matches "${results.query}". Try a broader term or check the spelling.`
+              }
               action={
                 <Link href="/discover" className={buttonVariants({ variant: 'secondary' })}>
                   {ru ? 'Открыть портал' : 'Browse the portal'}
@@ -105,24 +147,31 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           {results.wikis.length > 0 ? (
             <section aria-labelledby="search-wikis">
               <h2 id="search-wikis" className="font-display text-2xl font-semibold text-text">
-                {ru ? 'Вики' : 'Wikis'} <span className="text-text-subtle">({results.wikis.length})</span>
+                {ru ? 'Вики' : 'Wikis'}{' '}
+                <span className="text-text-subtle">({results.wikis.length})</span>
               </h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {results.wikis.map((wiki) => (
                   <article
                     key={wiki.slug}
-                    className="rounded-[var(--radius-card)] border border-border bg-surface-1 p-5"
+                    className="rounded-[var(--radius-card)] border border-border bg-surface-1 p-5 transition-colors hover:border-border-strong"
                   >
                     <h3 className="font-display text-lg font-semibold text-text">
                       <Link
                         href={`/w/${wiki.slug}`}
                         className="rounded-sm hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
-                        {wiki.name}
+                        <Highlight text={wiki.name} query={results.query} />
                       </Link>
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-text-muted">
-                      {wiki.description || 'No public description yet.'}
+                      <Highlight
+                        text={
+                          wiki.description ||
+                          (ru ? 'Публичного описания пока нет.' : 'No public description yet.')
+                        }
+                        query={results.query}
+                      />
                     </p>
                   </article>
                 ))}
@@ -133,27 +182,31 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           {results.articles.length > 0 ? (
             <section aria-labelledby="search-articles">
               <h2 id="search-articles" className="font-display text-2xl font-semibold text-text">
-                Articles <span className="text-text-subtle">({results.articles.length})</span>
+                {ru ? 'Статьи' : 'Articles'}{' '}
+                <span className="text-text-subtle">({results.articles.length})</span>
               </h2>
               <div className="mt-4 divide-y divide-border rounded-[var(--radius-card)] border border-border bg-surface-1">
                 {results.articles.map((article) => (
                   <article key={`${article.wikiSlug}-${article.slug}`} className="p-5">
                     <p className="text-xs font-medium uppercase tracking-wide text-text-subtle">
-                      {article.wikiName}
+                      <Highlight text={article.wikiName} query={results.query} />
                     </p>
                     <h3 className="mt-1 font-display text-xl font-semibold text-text">
                       <Link
                         href={article.canonicalPath}
                         className="rounded-sm hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
-                        {article.title}
+                        <Highlight text={article.title} query={results.query} />
                       </Link>
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-text-muted">
-                      {article.summary || article.snippet}
+                      <Highlight text={article.summary || article.snippet} query={results.query} />
                     </p>
                     <p className="mt-2 text-xs text-text-subtle">
-                      Updated {new Date(article.updatedAt).toLocaleDateString('en')}
+                      {ru ? 'Обновлено' : 'Updated'}{' '}
+                      <time dateTime={article.updatedAt} className="tabular-nums">
+                        {dateFormat.format(new Date(article.updatedAt))}
+                      </time>
                     </p>
                   </article>
                 ))}
@@ -166,7 +219,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               href="/search"
               className="rounded-sm text-sm font-medium text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              Clear search
+              {ru ? 'Сбросить поиск' : 'Clear search'}
             </Link>
           </p>
         </div>

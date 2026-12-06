@@ -50,18 +50,28 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
-  const theme = cookieStore.get('kuroha-theme')?.value === 'light' ? 'light' : 'dark';
+  const themeCookie = cookieStore.get('kuroha-theme')?.value;
+  const theme =
+    themeCookie === 'light' || themeCookie === 'dark' || themeCookie === 'system'
+      ? themeCookie
+      : 'system';
+  const resolvedTheme = theme === 'system' ? 'dark' : theme;
   const locale = await getLocale();
 
   return (
     <html
       lang={locale}
-      data-theme={theme}
+      data-theme={resolvedTheme}
       data-scroll-behavior="smooth"
       className={`${exo.variable} ${inter.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-dvh bg-bg text-text antialiased">
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var m=document.cookie.match(/(?:^|; )kuroha-theme=([^;]*)/);var p=m?decodeURIComponent(m[1]):'system';if(p!=='light'&&p!=='dark'){p=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}document.documentElement.dataset.theme=p}catch(e){}})();`,
+          }}
+        />
         <SkipLink />
         <SiteHeader initialTheme={theme} locale={locale} />
         <main id="main-content">{children}</main>

@@ -85,7 +85,10 @@ export default async function WikiPage({ params }: WikiPageProps) {
               <span className="text-xs text-text-subtle">Sample wiki preview</span>
             </div>
 
-            <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-text sm:text-5xl">
+            <h1
+              style={{ viewTransitionName: `wiki-title-${wiki.slug}` }}
+              className="mt-4 font-display text-4xl font-semibold tracking-tight text-text sm:text-5xl"
+            >
               {wiki.name}
             </h1>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-text-muted">

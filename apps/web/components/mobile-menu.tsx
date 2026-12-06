@@ -1,11 +1,11 @@
 'use client';
 
 import { Menu, X } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { t, type Locale } from '@/lib/i18n';
 import { AccountNav } from './account-nav';
+import { NavLink } from './nav-link';
 import { SearchForm } from './search-form';
 
 export function MobileMenu({ locale = 'en' }: { locale?: Locale }) {
@@ -27,6 +27,32 @@ export function MobileMenu({ locale = 'en' }: { locale?: Locale }) {
       if (event.key === 'Escape') {
         setOpen(false);
         buttonRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !panelRef.current) {
+        return;
+      }
+
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) {
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        return;
+      }
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
@@ -55,7 +81,15 @@ export function MobileMenu({ locale = 'en' }: { locale?: Locale }) {
         type="button"
         aria-expanded={open}
         aria-controls="mobile-menu"
-        aria-label={open ? (locale === 'ru' ? 'Закрыть меню' : 'Close menu') : (locale === 'ru' ? 'Открыть меню' : 'Open menu')}
+        aria-label={
+          open
+            ? locale === 'ru'
+              ? 'Закрыть меню'
+              : 'Close menu'
+            : locale === 'ru'
+              ? 'Открыть меню'
+              : 'Open menu'
+        }
         onClick={() => setOpen((value) => !value)}
         className="inline-flex size-10 items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface-1 text-text transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
@@ -74,14 +108,13 @@ export function MobileMenu({ locale = 'en' }: { locale?: Locale }) {
         >
           <nav aria-label="Mobile primary" className="space-y-1">
             {nav.map((item) => (
-              <Link
+              <NavLink
                 key={item.href}
                 href={item.href}
+                label={item.label}
                 onClick={() => setOpen(false)}
-                className="block rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-medium text-text hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                {item.label}
-              </Link>
+                className="block px-3 py-2.5 hover:bg-surface-2"
+              />
             ))}
           </nav>
           <div className="mt-2">

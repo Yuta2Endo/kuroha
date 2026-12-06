@@ -6,7 +6,7 @@ import type { PortalCategory } from '@/lib/portal-data';
 
 export function CategoryCard({ category }: { category: PortalCategory }) {
   return (
-    <Card className="h-full transition-colors hover:border-border-strong">
+    <Card variant="interactive" className="h-full">
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="neutral">

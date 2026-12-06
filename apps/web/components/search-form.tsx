@@ -40,7 +40,11 @@ export function SearchForm({
             autoComplete="off"
             defaultValue={defaultValue}
             placeholder={t(locale, 'home.searchPlaceholder')}
-            className="h-10 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 pl-9 pr-3 text-sm text-text placeholder:text-text-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className={
+              compact
+                ? 'h-10 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 pl-9 pr-3 text-sm text-text transition-colors placeholder:text-text-subtle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+                : 'h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface-1 pl-9 pr-3 text-sm text-text transition-colors placeholder:text-text-subtle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+            }
           />
         </div>
         {!compact ? (

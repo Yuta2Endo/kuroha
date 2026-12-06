@@ -1,4 +1,4 @@
-import { BookOpen, Compass, FileText, PenLine, Search, Settings2 } from 'lucide-react';
+import { BookOpen, Compass, PenLine, Search, Settings2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -68,8 +68,27 @@ export default async function WikiHomePage({ params }: PageProps) {
                   {wiki.name}
                 </h1>
                 <p className="mt-2 max-w-2xl text-base leading-relaxed text-text-muted">
-                  {wiki.description || (ru ? 'Эта вики готовит публичное описание.' : 'This Wiki is preparing its public introduction.')}
+                  {wiki.description ||
+                    (ru
+                      ? 'Эта вики готовит публичное описание.'
+                      : 'This Wiki is preparing its public introduction.')}
                 </p>
+                <dl className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-text-subtle">
+                  <div className="flex items-baseline gap-1.5">
+                    <dt>{ru ? 'Страниц' : 'Pages'}</dt>
+                    <dd className="font-display text-base font-semibold tabular-nums text-text">
+                      {pages.length}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <dt>{ru ? 'Язык' : 'Locale'}</dt>
+                    <dd className="text-text">{wiki.defaultLocale}</dd>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <dt>{ru ? 'Видимость' : 'Visibility'}</dt>
+                    <dd className="capitalize text-text">{wiki.visibility}</dd>
+                  </div>
+                </dl>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -116,7 +135,9 @@ export default async function WikiHomePage({ params }: PageProps) {
       <Container className="grid gap-8 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-8">
           <Alert variant="info">
-            {ru ? 'Эта вики подключена к движку контента. Публикации используют контролируемый Markdown и серверную санитизацию; медиа и обсуждения будут добавлены на следующих одобренных этапах.' : 'This Wiki is connected to the content engine. Published articles use controlled Markdown and server-side sanitization; media and discussions arrive in later approved stages.'}
+            {ru
+              ? 'Эта вики подключена к движку контента. Публикации используют контролируемый Markdown и серверную санитизацию; медиа и обсуждения будут добавлены на следующих одобренных этапах.'
+              : 'This Wiki is connected to the content engine. Published articles use controlled Markdown and server-side sanitization; media and discussions arrive in later approved stages.'}
           </Alert>
 
           <section aria-labelledby="wiki-about">
@@ -126,11 +147,15 @@ export default async function WikiHomePage({ params }: PageProps) {
             <Card className="mt-4">
               <CardContent className="space-y-3 p-6 text-sm leading-relaxed text-text-muted">
                 <p>
-                  {ru ? `${wiki.name} — независимая вики KUROHA. Сообщество определит редакционные рамки, роли и публичный контент.` : `${wiki.name} is an independent KUROHA Wiki. Its community will define the editorial scope, roles, and public content.`}
+                  {ru
+                    ? `${wiki.name} — независимая вики KUROHA. Сообщество определит редакционные рамки, роли и публичный контент.`
+                    : `${wiki.name} is an independent KUROHA Wiki. Its community will define the editorial scope, roles, and public content.`}
                 </p>
                 <p>
-                  {ru ? 'Язык по умолчанию' : 'Default locale'}: <span className="text-text">{wiki.defaultLocale}</span>.
-                  {ru ? 'Видимость' : 'Visibility'}: <span className="text-text">{wiki.visibility}</span>.
+                  {ru ? 'Язык по умолчанию' : 'Default locale'}:{' '}
+                  <span className="text-text">{wiki.defaultLocale}</span>.
+                  {ru ? 'Видимость' : 'Visibility'}:{' '}
+                  <span className="text-text">{wiki.visibility}</span>.
                 </p>
               </CardContent>
             </Card>
@@ -156,38 +181,39 @@ export default async function WikiHomePage({ params }: PageProps) {
             </div>
 
             {pages.length > 0 ? (
-              <ul className="mt-4 divide-y divide-border rounded-[var(--radius-card)] border border-border bg-surface-1">
+              <ol className="mt-6 space-y-0 border-l border-border pl-5">
                 {pages.map((page) => (
-                  <li key={page.id}>
+                  <li key={page.id} className="relative pb-6 last:pb-0">
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-[1.5rem] top-2 size-2 rounded-full border border-accent bg-bg"
+                    />
                     <Link
                       href={`/w/${wiki.slug}/wiki/${page.slug}`}
-                      className="flex items-start gap-3 p-4 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+                      className="group block rounded-[var(--radius-control)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
                     >
-                      <FileText
-                        className="mt-0.5 size-5 shrink-0 text-[var(--wiki-accent)]"
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0">
-                        <span className="block font-medium text-text">{page.title}</span>
-                        {page.summary ? (
-                          <span className="mt-1 block text-sm leading-relaxed text-text-muted">
-                            {page.summary}
-                          </span>
-                        ) : null}
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <span className="font-medium text-text transition-colors group-hover:text-accent-text">
+                          {page.title}
+                        </span>
                         <time
                           dateTime={page.updatedAt}
-                          className="mt-1 block text-xs text-text-subtle"
+                          className="text-xs tabular-nums text-text-subtle"
                         >
-                          Updated{' '}
-                          {new Date(page.updatedAt).toLocaleDateString('en', {
+                          {new Date(page.updatedAt).toLocaleDateString(locale, {
                             dateStyle: 'medium',
                           })}
                         </time>
                       </span>
+                      {page.summary ? (
+                        <span className="mt-1 block text-sm leading-relaxed text-text-muted">
+                          {page.summary}
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}
-              </ul>
+              </ol>
             ) : (
               <div className="mt-4">
                 <EmptyState
