@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { ArrowDownToLine, Bookmark, BookmarkCheck, Maximize2, Minus, Plus } from 'lucide-react';
 
-import { cn } from '@kuroha/ui';
+import { cn, toast } from '@kuroha/ui';
 
 const BOOKMARKS_KEY = 'kuroha-bookmarks';
 const CONTINUE_KEY = 'kuroha-continue-reading';
@@ -174,9 +174,17 @@ export function ReadingTools({ title, url, wiki, ru = false, className }: Readin
 
   const toggleBookmark = () => {
     const list = readBookmarks();
-    persist(
-      BOOKMARKS_KEY,
-      snapshot.bookmarked ? list.filter((item) => item !== url) : [...list, url],
+    const nextBookmarked = !snapshot.bookmarked;
+    persist(BOOKMARKS_KEY, nextBookmarked ? [...list, url] : list.filter((item) => item !== url));
+    toast(
+      nextBookmarked
+        ? ru
+          ? 'Добавлено в закладки'
+          : 'Bookmarked'
+        : ru
+          ? 'Удалено из закладок'
+          : 'Bookmark removed',
+      { tone: 'success' },
     );
   };
 

@@ -3,7 +3,7 @@ import { Exo_2, Inter } from 'next/font/google';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 
-import { SkipLink } from '@kuroha/ui';
+import { SkipLink, Toaster } from '@kuroha/ui';
 
 import { StepUpGate } from '@/components/auth/step-up-gate';
 import { SiteFooter } from '@/components/site-footer';
@@ -77,6 +77,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <main id="main-content">{children}</main>
         <SiteFooter locale={locale} />
         <StepUpGate />
+        <Toaster />
       </body>
     </html>
   );

@@ -15,6 +15,7 @@ export { EnsoMark, type EnsoMarkProps } from './components/enso-mark';
 export { Input, type InputProps } from './components/input';
 export { SectionHeading, type SectionHeadingProps } from './components/section-heading';
 export { Skeleton } from './components/skeleton';
+export { Toaster, toast, type ToastTone } from './components/toast';
 export { SkipLink } from './components/skip-link';
 export { Textarea, type TextareaProps } from './components/textarea';
 export { VisuallyHidden } from './components/visually-hidden';
