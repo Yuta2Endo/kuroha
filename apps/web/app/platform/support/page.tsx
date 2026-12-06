@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { SupportAccessAdmin } from '@/components/platform/support-access-admin';
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = createPageMetadata({
@@ -9,6 +10,7 @@ export const metadata: Metadata = createPageMetadata({
   path: '/platform/support',
 });
 
-export default function PlatformSupportPage() {
-  return <SupportAccessAdmin />;
+export default async function PlatformSupportPage() {
+  const locale = await getLocale();
+  return <SupportAccessAdmin locale={locale} />;
 }

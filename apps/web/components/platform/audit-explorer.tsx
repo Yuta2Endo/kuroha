@@ -11,11 +11,13 @@ import type {
 } from '@kuroha/contracts';
 import { Alert, Badge, Button, Card, CardContent } from '@kuroha/ui';
 
+import type { Locale } from '@/lib/i18n';
 import {
   getPlatformAuditActions,
   listPlatformAudit,
   verifyPlatformAudit,
 } from '@/lib/platform-api';
+import { pluralize } from '@/lib/plural';
 
 import {
   formatDateTime,
@@ -45,7 +47,8 @@ const EMPTY_FILTERS: AuditFilters = {
   limit: '50',
 };
 
-export function AuditExplorer() {
+export function AuditExplorer({ locale = 'en' }: { locale?: Locale }) {
+  const ru = locale === 'ru';
   const [events, setEvents] = useState<PlatformAuditEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
@@ -81,7 +84,13 @@ export function AuditExplorer() {
       setCursor(page.nextCursor);
       setTotal(page.total);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Audit events could not be loaded.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось загрузить события аудита.'
+            : 'Audit events could not be loaded.',
+      );
     } finally {
       setLoading(false);
     }
@@ -94,11 +103,25 @@ export function AuditExplorer() {
       setVerification(result);
       setNotice(
         result.valid
-          ? `Chain verified across ${result.events} events.`
-          : `Chain broken at sequence ${result.brokenAtSequence ?? 'unknown'}.`,
+          ? ru
+            ? `Цепочка проверена: ${result.events} ${pluralize(
+                result.events,
+                { one: 'событие', few: 'события', many: 'событий' },
+                'ru',
+              )}.`
+            : `Chain verified across ${result.events} events.`
+          : ru
+            ? `Цепочка нарушена на последовательности ${result.brokenAtSequence ?? 'неизвестно'}.`
+            : `Chain broken at sequence ${result.brokenAtSequence ?? 'unknown'}.`,
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Verification failed.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось проверить цепочку.'
+            : 'Verification failed.',
+      );
     }
   }
 
@@ -125,19 +148,29 @@ export function AuditExplorer() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-text">Audit explorer</h2>
+          <h2 className="font-display text-xl font-semibold text-text">
+            {ru ? 'Журнал аудита' : 'Audit explorer'}
+          </h2>
           <p className="mt-1 text-sm text-text-muted">
-            The audit trail is append-only and hash-chained. Filters and pagination are read-only.
+            {ru
+              ? 'Журнал аудита доступен только для добавления и связан хеш-цепочкой. Фильтры и пагинация работают только на чтение.'
+              : 'The audit trail is append-only and hash-chained. Filters and pagination are read-only.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {verification ? (
             <Badge variant={verification.valid ? 'success' : 'danger'}>
-              {verification.valid ? 'Chain valid' : `Broken at ${verification.brokenAtSequence}`}
+              {verification.valid
+                ? ru
+                  ? 'Цепочка валидна'
+                  : 'Chain valid'
+                : ru
+                  ? `Нарушена на ${verification.brokenAtSequence}`
+                  : `Broken at ${verification.brokenAtSequence}`}
             </Badge>
           ) : null}
           <Button variant="secondary" onClick={() => void verify()}>
-            Verify chain
+            {ru ? 'Проверить цепочку' : 'Verify chain'}
           </Button>
         </div>
       </div>
@@ -149,12 +182,14 @@ export function AuditExplorer() {
         <CardContent className="p-5">
           <form onSubmit={applyFilters} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Action</span>
+              <span className="mb-1 block font-medium text-text">{ru ? 'Действие' : 'Action'}</span>
               <Input
                 value={action}
                 onChange={(event) => setAction(event.target.value)}
                 list="audit-actions"
-                placeholder="e.g. platform.tenant_suspended"
+                placeholder={
+                  ru ? 'например, platform.tenant_suspended' : 'e.g. platform.tenant_suspended'
+                }
               />
               <datalist id="audit-actions">
                 {actions.map((entry) => (
@@ -163,7 +198,9 @@ export function AuditExplorer() {
               </datalist>
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Actor user ID</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'ID пользователя-актора' : 'Actor user ID'}
+              </span>
               <Input
                 value={actorUserId}
                 onChange={(event) => setActorUserId(event.target.value)}
@@ -171,7 +208,9 @@ export function AuditExplorer() {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Tenant ID</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'ID тенанта' : 'Tenant ID'}
+              </span>
               <Input
                 value={wikiId}
                 onChange={(event) => setWikiId(event.target.value)}
@@ -179,7 +218,9 @@ export function AuditExplorer() {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Target type</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'Тип цели' : 'Target type'}
+              </span>
               <Input
                 value={targetType}
                 onChange={(event) => setTargetType(event.target.value)}
@@ -187,7 +228,9 @@ export function AuditExplorer() {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">From (local)</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'С (локальное время)' : 'From (local)'}
+              </span>
               <Input
                 type="datetime-local"
                 value={from}
@@ -195,7 +238,9 @@ export function AuditExplorer() {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">To (local)</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'По (локальное время)' : 'To (local)'}
+              </span>
               <Input
                 type="datetime-local"
                 value={to}
@@ -203,7 +248,9 @@ export function AuditExplorer() {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Page size</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'Размер страницы' : 'Page size'}
+              </span>
               <select
                 className={selectClassName}
                 value={limit}
@@ -217,7 +264,7 @@ export function AuditExplorer() {
             </label>
             <div className="flex items-end">
               <Button type="submit" isLoading={loading}>
-                Search audit
+                {ru ? 'Искать в аудите' : 'Search audit'}
               </Button>
             </div>
           </form>
@@ -230,14 +277,14 @@ export function AuditExplorer() {
             <table className={tableClassName}>
               <thead>
                 <tr>
-                  <th className={thClassName}>Seq</th>
-                  <th className={thClassName}>Time</th>
-                  <th className={thClassName}>Action</th>
-                  <th className={thClassName}>Actor</th>
-                  <th className={thClassName}>Tenant</th>
-                  <th className={thClassName}>Target</th>
-                  <th className={thClassName}>Reason</th>
-                  <th className={thClassName}>Hash</th>
+                  <th className={thClassName}>{ru ? '№' : 'Seq'}</th>
+                  <th className={thClassName}>{ru ? 'Время' : 'Time'}</th>
+                  <th className={thClassName}>{ru ? 'Действие' : 'Action'}</th>
+                  <th className={thClassName}>{ru ? 'Актор' : 'Actor'}</th>
+                  <th className={thClassName}>{ru ? 'Тенант' : 'Tenant'}</th>
+                  <th className={thClassName}>{ru ? 'Цель' : 'Target'}</th>
+                  <th className={thClassName}>{ru ? 'Причина' : 'Reason'}</th>
+                  <th className={thClassName}>{ru ? 'Хеш' : 'Hash'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -249,7 +296,7 @@ export function AuditExplorer() {
                       <p className="font-mono text-xs">{event.action}</p>
                       <details className="mt-1">
                         <summary className="cursor-pointer text-xs text-text-muted">
-                          Metadata
+                          {ru ? 'Метаданные' : 'Metadata'}
                         </summary>
                         <pre className="mt-1 max-w-xs overflow-x-auto rounded bg-surface-2 p-2 text-xs">
                           {JSON.stringify(event.metadataRedacted, null, 2)}
@@ -257,7 +304,7 @@ export function AuditExplorer() {
                       </details>
                     </td>
                     <td className="px-3 py-2">
-                      <p>{event.actorEmail ?? 'system'}</p>
+                      <p>{event.actorEmail ?? (ru ? 'система' : 'system')}</p>
                       {event.actorUserId ? (
                         <p className="font-mono text-[10px] text-text-muted">{event.actorUserId}</p>
                       ) : null}
@@ -277,22 +324,34 @@ export function AuditExplorer() {
           </div>
           {events.length === 0 && !loading ? (
             <p className="p-6 text-sm text-text-muted">
-              No audit events match the current filters.
+              {ru
+                ? 'Нет событий аудита по текущим фильтрам.'
+                : 'No audit events match the current filters.'}
             </p>
           ) : null}
-          {loading ? <p className="p-6 text-sm text-text-muted">Loading audit events.</p> : null}
+          {loading ? (
+            <p className="p-6 text-sm text-text-muted">
+              {ru ? 'Загрузка событий аудита.' : 'Loading audit events.'}
+            </p>
+          ) : null}
           {events.length > 0 || cursor ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-4">
               {events.length > 0 ? (
                 <p className="text-xs text-text-muted" aria-live="polite">
-                  Showing {events.length} of {total} {total === 1 ? 'event' : 'events'}
+                  {ru
+                    ? `Показано ${events.length} из ${total} ${pluralize(
+                        total,
+                        { one: 'событие', few: 'события', many: 'событий' },
+                        'ru',
+                      )}`
+                    : `Showing ${events.length} of ${total} ${total === 1 ? 'event' : 'events'}`}
                 </p>
               ) : (
                 <span />
               )}
               {cursor ? (
                 <Button variant="secondary" onClick={() => void load(false)} isLoading={loading}>
-                  Load older events
+                  {ru ? 'Загрузить более старые события' : 'Load older events'}
                 </Button>
               ) : null}
             </div>
@@ -302,8 +361,17 @@ export function AuditExplorer() {
 
       {verification ? (
         <p className="break-all text-xs text-text-muted">
-          Last verified {formatDateTime(verification.verifiedAt)} · {verification.events} events ·
-          head {verification.lastHash}
+          {ru
+            ? `Последняя проверка ${formatDateTime(verification.verifiedAt)} · ${
+                verification.events
+              } ${pluralize(
+                verification.events,
+                { one: 'событие', few: 'события', many: 'событий' },
+                'ru',
+              )} · головной хеш ${verification.lastHash}`
+            : `Last verified ${formatDateTime(verification.verifiedAt)} · ${
+                verification.events
+              } events · head ${verification.lastHash}`}
         </p>
       ) : null}
     </div>

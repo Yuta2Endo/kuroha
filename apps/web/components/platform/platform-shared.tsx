@@ -63,14 +63,17 @@ export function tenantReasonOptions(locale: Locale = 'en') {
   ] as const;
 }
 
-export const SUPPORT_REASONS = [
-  ['incident', 'Incident'],
-  ['security', 'Security'],
-  ['data_request', 'Data request'],
-  ['migration', 'Migration'],
-  ['billing', 'Billing'],
-  ['other', 'Other'],
-] as const;
+export function supportReasonOptions(locale: Locale = 'en') {
+  const ru = locale === 'ru';
+  return [
+    ['incident', ru ? 'Инцидент' : 'Incident'],
+    ['security', ru ? 'Безопасность' : 'Security'],
+    ['data_request', ru ? 'Запрос данных' : 'Data request'],
+    ['migration', ru ? 'Миграция' : 'Migration'],
+    ['billing', ru ? 'Оплата' : 'Billing'],
+    ['other', ru ? 'Другое' : 'Other'],
+  ] as const;
+}
 
 export const selectClassName =
   'h-11 w-full rounded-[var(--radius-control)] border border-border-strong bg-surface-1 px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';

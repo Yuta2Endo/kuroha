@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { SupportViewPanel } from '@/components/platform/support-view';
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = createPageMetadata({
@@ -15,5 +16,6 @@ export default async function PlatformSupportViewPage({
   params: Promise<{ wikiId: string }>;
 }) {
   const { wikiId } = await params;
-  return <SupportViewPanel wikiId={wikiId} />;
+  const locale = await getLocale();
+  return <SupportViewPanel wikiId={wikiId} locale={locale} />;
 }

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import type { FeatureFlag, PlatformTenant } from '@kuroha/contracts';
 import { Alert, Badge, Button, Card, CardContent } from '@kuroha/ui';
 
+import type { Locale } from '@/lib/i18n';
 import {
   createFeatureFlag,
   listFeatureFlags,
@@ -21,14 +22,17 @@ import { formatDateTime, Input, selectClassName, Textarea } from './platform-sha
 function FlagCard({
   flag,
   tenants,
+  locale,
   onUpdated,
   onError,
 }: {
   flag: FeatureFlag;
   tenants: PlatformTenant[];
+  locale: Locale;
   onUpdated: (flag: FeatureFlag) => void;
   onError: (message: string) => void;
 }) {
+  const ru = locale === 'ru';
   const [name, setName] = useState(flag.name);
   const [description, setDescription] = useState(flag.description);
   const [enabled, setEnabled] = useState(flag.enabled);
@@ -51,7 +55,13 @@ function FlagCard({
         }),
       );
     } catch (caught) {
-      onError(caught instanceof Error ? caught.message : 'The flag could not be updated.');
+      onError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось обновить флаг.'
+            : 'The flag could not be updated.',
+      );
     } finally {
       setBusy(false);
     }
@@ -63,7 +73,13 @@ function FlagCard({
     try {
       onUpdated(await setFeatureFlagOverride(flag.key, overrideWiki, overrideEnabled === 'true'));
     } catch (caught) {
-      onError(caught instanceof Error ? caught.message : 'The override could not be set.');
+      onError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось установить переопределение.'
+            : 'The override could not be set.',
+      );
     } finally {
       setBusy(false);
     }
@@ -78,7 +94,13 @@ function FlagCard({
         overrides: flag.overrides.filter((override) => override.wikiId !== wikiId),
       });
     } catch (caught) {
-      onError(caught instanceof Error ? caught.message : 'The override could not be removed.');
+      onError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось удалить переопределение.'
+            : 'The override could not be removed.',
+      );
     } finally {
       setBusy(false);
     }
@@ -91,13 +113,19 @@ function FlagCard({
           <div>
             <p className="font-mono text-sm font-medium text-text">{flag.key}</p>
             <p className="text-xs text-text-muted">
-              Updated {formatDateTime(flag.updatedAt)}
-              {flag.isPublic ? ' · public' : ' · internal'}
+              {ru ? 'Обновлён' : 'Updated'} {formatDateTime(flag.updatedAt)}
+              {flag.isPublic
+                ? ru
+                  ? ' · публичный'
+                  : ' · public'
+                : ru
+                  ? ' · внутренний'
+                  : ' · internal'}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={flag.enabled ? 'success' : 'neutral'}>
-              {flag.enabled ? 'enabled' : 'disabled'}
+              {flag.enabled ? (ru ? 'включён' : 'enabled') : ru ? 'отключён' : 'disabled'}
             </Badge>
             <Badge variant="neutral">{flag.rolloutPercentage}%</Badge>
           </div>
@@ -105,11 +133,13 @@ function FlagCard({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-text">Name</span>
+            <span className="mb-1 block font-medium text-text">{ru ? 'Название' : 'Name'}</span>
             <Input value={name} onChange={(event) => setName(event.target.value)} />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-text">Rollout percentage</span>
+            <span className="mb-1 block font-medium text-text">
+              {ru ? 'Процент раскатки' : 'Rollout percentage'}
+            </span>
             <Input
               type="number"
               min={0}
@@ -119,7 +149,9 @@ function FlagCard({
             />
           </label>
           <label className="text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium text-text">Description</span>
+            <span className="mb-1 block font-medium text-text">
+              {ru ? 'Описание' : 'Description'}
+            </span>
             <Textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -135,7 +167,7 @@ function FlagCard({
               checked={enabled}
               onChange={(event) => setEnabled(event.target.checked)}
             />
-            Enabled globally
+            {ru ? 'Включён глобально' : 'Enabled globally'}
           </label>
           <label className="inline-flex items-center gap-2">
             <input
@@ -143,17 +175,21 @@ function FlagCard({
               checked={isPublic}
               onChange={(event) => setIsPublic(event.target.checked)}
             />
-            Exposed to public clients
+            {ru ? 'Доступен публичным клиентам' : 'Exposed to public clients'}
           </label>
           <Button size="sm" variant="secondary" onClick={() => void save()} isLoading={busy}>
-            Save flag
+            {ru ? 'Сохранить флаг' : 'Save flag'}
           </Button>
         </div>
 
         <div className="border-t border-border pt-4">
-          <h4 className="text-sm font-medium text-text">Tenant overrides</h4>
+          <h4 className="text-sm font-medium text-text">
+            {ru ? 'Переопределения для тенантов' : 'Tenant overrides'}
+          </h4>
           {flag.overrides.length === 0 ? (
-            <p className="mt-1 text-sm text-text-muted">No overrides.</p>
+            <p className="mt-1 text-sm text-text-muted">
+              {ru ? 'Нет переопределений.' : 'No overrides.'}
+            </p>
           ) : (
             <ul className="mt-2 space-y-2 text-sm">
               {flag.overrides.map((override) => (
@@ -167,14 +203,20 @@ function FlagCard({
                   </span>
                   <span className="flex items-center gap-2">
                     <Badge variant={override.enabled ? 'success' : 'neutral'}>
-                      {override.enabled ? 'enabled' : 'disabled'}
+                      {override.enabled
+                        ? ru
+                          ? 'включён'
+                          : 'enabled'
+                        : ru
+                          ? 'отключён'
+                          : 'disabled'}
                     </Badge>
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => void removeOverride(override.wikiId)}
                     >
-                      Remove
+                      {ru ? 'Удалить' : 'Remove'}
                     </Button>
                   </span>
                 </li>
@@ -183,13 +225,13 @@ function FlagCard({
           )}
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="min-w-56 flex-1 text-sm">
-              <span className="mb-1 block font-medium text-text">Tenant</span>
+              <span className="mb-1 block font-medium text-text">{ru ? 'Тенант' : 'Tenant'}</span>
               <select
                 className={selectClassName}
                 value={overrideWiki}
                 onChange={(event) => setOverrideWiki(event.target.value)}
               >
-                <option value="">Choose a tenant</option>
+                <option value="">{ru ? 'Выберите тенанта' : 'Choose a tenant'}</option>
                 {tenants.map((tenant) => (
                   <option key={tenant.id} value={tenant.id}>
                     {tenant.name} ({tenant.slug})
@@ -198,14 +240,14 @@ function FlagCard({
               </select>
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Value</span>
+              <span className="mb-1 block font-medium text-text">{ru ? 'Значение' : 'Value'}</span>
               <select
                 className={selectClassName}
                 value={overrideEnabled}
                 onChange={(event) => setOverrideEnabled(event.target.value)}
               >
-                <option value="true">enabled</option>
-                <option value="false">disabled</option>
+                <option value="true">{ru ? 'включён' : 'enabled'}</option>
+                <option value="false">{ru ? 'отключён' : 'disabled'}</option>
               </select>
             </label>
             <Button
@@ -214,7 +256,7 @@ function FlagCard({
               disabled={!overrideWiki}
               isLoading={busy}
             >
-              Set override
+              {ru ? 'Установить переопределение' : 'Set override'}
             </Button>
           </div>
         </div>
@@ -223,7 +265,8 @@ function FlagCard({
   );
 }
 
-export function FeatureFlagsAdmin() {
+export function FeatureFlagsAdmin({ locale = 'en' }: { locale?: Locale }) {
+  const ru = locale === 'ru';
   const [flags, setFlags] = useState<FeatureFlag[]>([]);
   const [tenants, setTenants] = useState<PlatformTenant[]>([]);
   const [key, setKey] = useState('');
@@ -247,7 +290,13 @@ export function FeatureFlagsAdmin() {
       setFlags(flagList.flags);
       setTenants(tenantList);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Feature flags could not be loaded.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось загрузить флаги функций.'
+            : 'Feature flags could not be loaded.',
+      );
     } finally {
       setLoading(false);
     }
@@ -256,6 +305,7 @@ export function FeatureFlagsAdmin() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function create(event: React.FormEvent) {
@@ -279,9 +329,15 @@ export function FeatureFlagsAdmin() {
       setEnabled(false);
       setRollout('100');
       setIsPublic(false);
-      setNotice(`Flag ${flag.key} created.`);
+      setNotice(ru ? `Флаг ${flag.key} создан.` : `Flag ${flag.key} created.`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The flag could not be created.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось создать флаг.'
+            : 'The flag could not be created.',
+      );
     } finally {
       setBusy(false);
     }
@@ -291,7 +347,9 @@ export function FeatureFlagsAdmin() {
     return (
       <Card>
         <CardContent className="p-6" aria-busy="true">
-          <p className="text-sm text-text-muted">Loading feature flags.</p>
+          <p className="text-sm text-text-muted">
+            {ru ? 'Загрузка флагов функций.' : 'Loading feature flags.'}
+          </p>
         </CardContent>
       </Card>
     );
@@ -300,10 +358,13 @@ export function FeatureFlagsAdmin() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-semibold text-text">Feature flags</h2>
+        <h2 className="font-display text-xl font-semibold text-text">
+          {ru ? 'Флаги функций' : 'Feature flags'}
+        </h2>
         <p className="mt-1 text-sm text-text-muted">
-          Global flags, deterministic percentage rollouts, and per-tenant overrides. Overrides take
-          precedence.
+          {ru
+            ? 'Глобальные флаги, детерминированная процентная раскатка и переопределения для тенантов. Переопределения имеют приоритет.'
+            : 'Global flags, deterministic percentage rollouts, and per-tenant overrides. Overrides take precedence.'}
         </p>
       </div>
 
@@ -312,10 +373,12 @@ export function FeatureFlagsAdmin() {
 
       <Card>
         <CardContent className="p-5">
-          <h3 className="font-display text-base font-semibold text-text">Create a flag</h3>
+          <h3 className="font-display text-base font-semibold text-text">
+            {ru ? 'Создать флаг' : 'Create a flag'}
+          </h3>
           <form onSubmit={create} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Key</span>
+              <span className="mb-1 block font-medium text-text">{ru ? 'Ключ' : 'Key'}</span>
               <Input
                 value={key}
                 onChange={(event) => setKey(event.target.value)}
@@ -325,11 +388,13 @@ export function FeatureFlagsAdmin() {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Name</span>
+              <span className="mb-1 block font-medium text-text">{ru ? 'Название' : 'Name'}</span>
               <Input value={name} onChange={(event) => setName(event.target.value)} required />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block font-medium text-text">Rollout percentage</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'Процент раскатки' : 'Rollout percentage'}
+              </span>
               <Input
                 type="number"
                 min={0}
@@ -339,7 +404,9 @@ export function FeatureFlagsAdmin() {
               />
             </label>
             <label className="text-sm sm:col-span-2 lg:col-span-3">
-              <span className="mb-1 block font-medium text-text">Description</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'Описание' : 'Description'}
+              </span>
               <Textarea
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
@@ -353,7 +420,7 @@ export function FeatureFlagsAdmin() {
                   checked={enabled}
                   onChange={(event) => setEnabled(event.target.checked)}
                 />
-                Enabled
+                {ru ? 'Включён' : 'Enabled'}
               </label>
               <label className="inline-flex items-center gap-2 text-sm">
                 <input
@@ -361,10 +428,10 @@ export function FeatureFlagsAdmin() {
                   checked={isPublic}
                   onChange={(event) => setIsPublic(event.target.checked)}
                 />
-                Public
+                {ru ? 'Публичный' : 'Public'}
               </label>
               <Button type="submit" isLoading={busy}>
-                Create flag
+                {ru ? 'Создать флаг' : 'Create flag'}
               </Button>
             </div>
           </form>
@@ -377,11 +444,12 @@ export function FeatureFlagsAdmin() {
             key={flag.key}
             flag={flag}
             tenants={tenants}
+            locale={locale}
             onUpdated={(updated) => {
               setFlags((current) =>
                 current.map((entry) => (entry.key === updated.key ? updated : entry)),
               );
-              setNotice(`${updated.key} saved.`);
+              setNotice(ru ? `Флаг ${updated.key} сохранён.` : `${updated.key} saved.`);
             }}
             onError={setError}
           />

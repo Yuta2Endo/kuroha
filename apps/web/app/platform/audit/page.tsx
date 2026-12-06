@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { AuditExplorer } from '@/components/platform/audit-explorer';
+import { getLocale } from '@/lib/locale';
 import { createPageMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = createPageMetadata({
@@ -9,6 +10,7 @@ export const metadata: Metadata = createPageMetadata({
   path: '/platform/audit',
 });
 
-export default function PlatformAuditPage() {
-  return <AuditExplorer />;
+export default async function PlatformAuditPage() {
+  const locale = await getLocale();
+  return <AuditExplorer locale={locale} />;
 }

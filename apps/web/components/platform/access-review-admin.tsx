@@ -12,6 +12,7 @@ import type {
 } from '@kuroha/contracts';
 import { Alert, Badge, Button, Card, CardContent } from '@kuroha/ui';
 
+import type { Locale } from '@/lib/i18n';
 import {
   getPlatformReview,
   getPlatformSession,
@@ -19,6 +20,7 @@ import {
   recordPlatformReview,
   updatePlatformStaff,
 } from '@/lib/platform-api';
+import { pluralize } from '@/lib/plural';
 
 import {
   findingVariant,
@@ -33,15 +35,46 @@ import {
 
 const ROLES: PlatformRole[] = ['platform_admin', 'support', 'auditor'];
 
+function roleLabel(role: PlatformRole, ru: boolean): string {
+  switch (role) {
+    case 'platform_admin':
+      return ru ? 'администратор платформы' : 'platform admin';
+    case 'support':
+      return ru ? 'поддержка' : 'support';
+    case 'auditor':
+      return ru ? 'аудитор' : 'auditor';
+  }
+}
+
+function staffStatusLabel(status: PlatformStaff['status'], ru: boolean): string {
+  switch (status) {
+    case 'active':
+      return ru ? 'активен' : 'active';
+    case 'suspended':
+      return ru ? 'приостановлен' : 'suspended';
+    case 'revoked':
+      return ru ? 'отозван' : 'revoked';
+  }
+}
+
+function findingSeverityLabel(severity: string, ru: boolean): string {
+  if (severity === 'critical') return ru ? 'критично' : 'critical';
+  if (severity === 'warning') return ru ? 'предупреждение' : 'warning';
+  return ru ? 'инфо' : 'info';
+}
+
 function StaffRow({
   member,
   canManage,
+  locale,
   onUpdated,
 }: {
   member: PlatformStaff;
   canManage: boolean;
+  locale: Locale;
   onUpdated: (member: PlatformStaff) => void;
 }) {
+  const ru = locale === 'ru';
   const [role, setRole] = useState<PlatformRole>(member.role);
   const [status, setStatus] = useState(member.status);
   const [busy, setBusy] = useState(false);
@@ -53,7 +86,13 @@ function StaffRow({
     try {
       onUpdated(await updatePlatformStaff(member.userId, { role, status }));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The staff member could not be updated.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось обновить сотрудника.'
+            : 'The staff member could not be updated.',
+      );
     } finally {
       setBusy(false);
     }
@@ -69,45 +108,47 @@ function StaffRow({
       <td className="px-3 py-3">
         {canManage ? (
           <select
-            aria-label={`Role for ${member.email}`}
+            aria-label={ru ? `Роль для ${member.email}` : `Role for ${member.email}`}
             className={selectClassName}
             value={role}
             onChange={(event) => setRole(event.target.value as PlatformRole)}
           >
             {ROLES.map((value) => (
               <option key={value} value={value}>
-                {value.replaceAll('_', ' ')}
+                {roleLabel(value, ru)}
               </option>
             ))}
           </select>
         ) : (
-          <Badge variant="accent">{member.role.replaceAll('_', ' ')}</Badge>
+          <Badge variant="accent">{roleLabel(member.role, ru)}</Badge>
         )}
       </td>
       <td className="px-3 py-3">
         {canManage ? (
           <select
-            aria-label={`Status for ${member.email}`}
+            aria-label={ru ? `Статус для ${member.email}` : `Status for ${member.email}`}
             className={selectClassName}
             value={status}
             onChange={(event) => setStatus(event.target.value as typeof status)}
           >
-            <option value="active">active</option>
-            <option value="suspended">suspended</option>
-            <option value="revoked">revoked</option>
+            <option value="active">{staffStatusLabel('active', ru)}</option>
+            <option value="suspended">{staffStatusLabel('suspended', ru)}</option>
+            <option value="revoked">{staffStatusLabel('revoked', ru)}</option>
           </select>
         ) : (
-          <Badge variant={statusVariant(member.status)}>{member.status}</Badge>
+          <Badge variant={statusVariant(member.status)}>
+            {staffStatusLabel(member.status, ru)}
+          </Badge>
         )}
       </td>
       <td className="px-3 py-3 text-text-muted">{formatDateTime(member.grantedAt)}</td>
       <td className="px-3 py-3 text-text-muted">
-        {member.lastAuditAt ? formatDateTime(member.lastAuditAt) : 'None'}
+        {member.lastAuditAt ? formatDateTime(member.lastAuditAt) : ru ? 'Нет' : 'None'}
       </td>
       {canManage ? (
         <td className="px-3 py-3">
           <Button size="sm" variant="secondary" onClick={() => void save()} isLoading={busy}>
-            Save
+            {ru ? 'Сохранить' : 'Save'}
           </Button>
         </td>
       ) : null}
@@ -115,7 +156,8 @@ function StaffRow({
   );
 }
 
-export function AccessReviewAdmin() {
+export function AccessReviewAdmin({ locale = 'en' }: { locale?: Locale }) {
+  const ru = locale === 'ru';
   const [review, setReview] = useState<PlatformReview | null>(null);
   const [access, setAccess] = useState<PlatformAccess | null>(null);
   const [notes, setNotes] = useState('');
@@ -134,7 +176,13 @@ export function AccessReviewAdmin() {
       setReview(nextReview);
       setAccess(session.access);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The access review could not load.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось загрузить проверку доступа.'
+            : 'The access review could not load.',
+      );
     } finally {
       setLoading(false);
     }
@@ -143,6 +191,7 @@ export function AccessReviewAdmin() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function addStaff(event: React.FormEvent) {
@@ -153,10 +202,16 @@ export function AccessReviewAdmin() {
     try {
       await grantPlatformStaff(email, newRole);
       setEmail('');
-      setNotice('Platform access granted.');
+      setNotice(ru ? 'Доступ к платформе предоставлен.' : 'Platform access granted.');
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Platform access could not be granted.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось предоставить доступ к платформе.'
+            : 'Platform access could not be granted.',
+      );
     } finally {
       setBusy(false);
     }
@@ -170,10 +225,20 @@ export function AccessReviewAdmin() {
     try {
       const created = await recordPlatformReview(notes);
       setNotes('');
-      setNotice(`Access review recorded with ${created.findings.length} finding(s).`);
+      setNotice(
+        ru
+          ? `Проверка доступа записана: находок — ${created.findings.length}.`
+          : `Access review recorded with ${created.findings.length} finding(s).`,
+      );
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The review could not be recorded.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось записать проверку.'
+            : 'The review could not be recorded.',
+      );
     } finally {
       setBusy(false);
     }
@@ -183,7 +248,9 @@ export function AccessReviewAdmin() {
     return (
       <Card>
         <CardContent className="p-6" aria-busy="true">
-          <p className="text-sm text-text-muted">Loading access review.</p>
+          <p className="text-sm text-text-muted">
+            {ru ? 'Загрузка проверки доступа.' : 'Loading access review.'}
+          </p>
         </CardContent>
       </Card>
     );
@@ -196,10 +263,17 @@ export function AccessReviewAdmin() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-semibold text-text">Access review</h2>
+        <h2 className="font-display text-xl font-semibold text-text">
+          {ru ? 'Проверка доступа' : 'Access review'}
+        </h2>
         <p className="mt-1 text-sm text-text-muted">
-          Generated {formatDateTime(review.generatedAt)}. Findings are derived from current staff,
-          tenant, grant, and audit state.
+          {ru
+            ? `Сформировано ${formatDateTime(
+                review.generatedAt,
+              )}. Находки основаны на текущих сотрудниках, тенантах, грантах и аудите.`
+            : `Generated ${formatDateTime(
+                review.generatedAt,
+              )}. Findings are derived from current staff, tenant, grant, and audit state.`}
         </p>
       </div>
 
@@ -208,11 +282,37 @@ export function AccessReviewAdmin() {
 
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={review.auditVerification.valid ? 'success' : 'danger'}>
-          Audit {review.auditVerification.valid ? 'valid' : 'broken'}
+          {ru
+            ? `Аудит ${review.auditVerification.valid ? 'валиден' : 'нарушен'}`
+            : `Audit ${review.auditVerification.valid ? 'valid' : 'broken'}`}
         </Badge>
-        <Badge variant="neutral">{review.staff.length} staff</Badge>
-        <Badge variant="neutral">{review.tenants.length} tenants</Badge>
-        <Badge variant="neutral">{review.activeGrants.length} active grants</Badge>
+        <Badge variant="neutral">
+          {ru
+            ? `${review.staff.length} ${pluralize(
+                review.staff.length,
+                { one: 'сотрудник', few: 'сотрудника', many: 'сотрудников' },
+                'ru',
+              )}`
+            : `${review.staff.length} staff`}
+        </Badge>
+        <Badge variant="neutral">
+          {ru
+            ? `${review.tenants.length} ${pluralize(
+                review.tenants.length,
+                { one: 'тенант', few: 'тенанта', many: 'тенантов' },
+                'ru',
+              )}`
+            : `${review.tenants.length} tenants`}
+        </Badge>
+        <Badge variant="neutral">
+          {ru
+            ? `${review.activeGrants.length} ${pluralize(
+                review.activeGrants.length,
+                { one: 'активный грант', few: 'активных гранта', many: 'активных грантов' },
+                'ru',
+              )}`
+            : `${review.activeGrants.length} active grants`}
+        </Badge>
         <Badge
           variant={
             review.findings.some((finding) => finding.severity === 'critical')
@@ -220,15 +320,25 @@ export function AccessReviewAdmin() {
               : 'warning'
           }
         >
-          {review.findings.length} findings
+          {ru
+            ? `${review.findings.length} ${pluralize(
+                review.findings.length,
+                { one: 'находка', few: 'находки', many: 'находок' },
+                'ru',
+              )}`
+            : `${review.findings.length} findings`}
         </Badge>
       </div>
 
       <Card>
         <CardContent className="p-5">
-          <h3 className="font-display text-base font-semibold text-text">Findings</h3>
+          <h3 className="font-display text-base font-semibold text-text">
+            {ru ? 'Находки' : 'Findings'}
+          </h3>
           {review.findings.length === 0 ? (
-            <p className="mt-2 text-sm text-text-muted">No findings in this review.</p>
+            <p className="mt-2 text-sm text-text-muted">
+              {ru ? 'В этой проверке находок нет.' : 'No findings in this review.'}
+            </p>
           ) : (
             <ul className="mt-3 space-y-2">
               {review.findings.map((finding, index) => (
@@ -237,7 +347,9 @@ export function AccessReviewAdmin() {
                   className="rounded-[var(--radius-control)] border border-border p-3 text-sm"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={findingVariant(finding.severity)}>{finding.severity}</Badge>
+                    <Badge variant={findingVariant(finding.severity)}>
+                      {findingSeverityLabel(finding.severity, ru)}
+                    </Badge>
                     <span className="font-mono text-xs text-text-muted">{finding.code}</span>
                     {finding.wikiSlug ? <span className="text-xs">{finding.wikiSlug}</span> : null}
                   </div>
@@ -255,18 +367,22 @@ export function AccessReviewAdmin() {
       <Card>
         <CardContent className="p-0">
           <div className="p-5 pb-2">
-            <h3 className="font-display text-base font-semibold text-text">Platform staff</h3>
+            <h3 className="font-display text-base font-semibold text-text">
+              {ru ? 'Сотрудники платформы' : 'Platform staff'}
+            </h3>
           </div>
           <div className="overflow-x-auto">
             <table className={tableClassName}>
               <thead>
                 <tr>
-                  <th className={thClassName}>Staff</th>
-                  <th className={thClassName}>Role</th>
-                  <th className={thClassName}>Status</th>
-                  <th className={thClassName}>Granted</th>
-                  <th className={thClassName}>Last audit</th>
-                  {canManageStaff ? <th className={thClassName}>Update</th> : null}
+                  <th className={thClassName}>{ru ? 'Сотрудник' : 'Staff'}</th>
+                  <th className={thClassName}>{ru ? 'Роль' : 'Role'}</th>
+                  <th className={thClassName}>{ru ? 'Статус' : 'Status'}</th>
+                  <th className={thClassName}>{ru ? 'Выдан' : 'Granted'}</th>
+                  <th className={thClassName}>{ru ? 'Последний аудит' : 'Last audit'}</th>
+                  {canManageStaff ? (
+                    <th className={thClassName}>{ru ? 'Обновить' : 'Update'}</th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -275,6 +391,7 @@ export function AccessReviewAdmin() {
                     key={member.userId}
                     member={member}
                     canManage={canManageStaff}
+                    locale={locale}
                     onUpdated={(updated) => {
                       setReview((current) =>
                         current
@@ -286,7 +403,9 @@ export function AccessReviewAdmin() {
                             }
                           : current,
                       );
-                      setNotice(`${updated.displayName} updated.`);
+                      setNotice(
+                        ru ? `${updated.displayName} обновлён.` : `${updated.displayName} updated.`,
+                      );
                     }}
                   />
                 ))}
@@ -300,11 +419,13 @@ export function AccessReviewAdmin() {
         <Card>
           <CardContent className="p-5">
             <h3 className="font-display text-base font-semibold text-text">
-              Grant platform access
+              {ru ? 'Предоставить доступ к платформе' : 'Grant platform access'}
             </h3>
             <form onSubmit={addStaff} className="mt-3 grid gap-3 sm:grid-cols-3">
               <label className="text-sm sm:col-span-2">
-                <span className="mb-1 block font-medium text-text">User email</span>
+                <span className="mb-1 block font-medium text-text">
+                  {ru ? 'Email пользователя' : 'User email'}
+                </span>
                 <Input
                   type="email"
                   value={email}
@@ -314,7 +435,7 @@ export function AccessReviewAdmin() {
                 />
               </label>
               <label className="text-sm">
-                <span className="mb-1 block font-medium text-text">Role</span>
+                <span className="mb-1 block font-medium text-text">{ru ? 'Роль' : 'Role'}</span>
                 <select
                   className={selectClassName}
                   value={newRole}
@@ -322,14 +443,14 @@ export function AccessReviewAdmin() {
                 >
                   {ROLES.map((role) => (
                     <option key={role} value={role}>
-                      {role.replaceAll('_', ' ')}
+                      {roleLabel(role, ru)}
                     </option>
                   ))}
                 </select>
               </label>
               <div className="sm:col-span-3">
                 <Button type="submit" isLoading={busy}>
-                  Grant access
+                  {ru ? 'Предоставить доступ' : 'Grant access'}
                 </Button>
               </div>
             </form>
@@ -339,10 +460,14 @@ export function AccessReviewAdmin() {
 
       <Card>
         <CardContent className="p-5">
-          <h3 className="font-display text-base font-semibold text-text">Record a review</h3>
+          <h3 className="font-display text-base font-semibold text-text">
+            {ru ? 'Записать проверку' : 'Record a review'}
+          </h3>
           <form onSubmit={record} className="mt-3 space-y-3">
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-text">Reviewer notes</span>
+              <span className="mb-1 block font-medium text-text">
+                {ru ? 'Заметки проверяющего' : 'Reviewer notes'}
+              </span>
               <Textarea
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
@@ -350,11 +475,15 @@ export function AccessReviewAdmin() {
                 maxLength={2000}
                 required
                 rows={4}
-                placeholder="Summarize the review, decisions, and any follow-up."
+                placeholder={
+                  ru
+                    ? 'Кратко опишите проверку, решения и дальнейшие шаги.'
+                    : 'Summarize the review, decisions, and any follow-up.'
+                }
               />
             </label>
             <Button type="submit" isLoading={busy} disabled={notes.trim().length < 10}>
-              Record access review
+              {ru ? 'Записать проверку доступа' : 'Record access review'}
             </Button>
           </form>
         </CardContent>
@@ -364,10 +493,12 @@ export function AccessReviewAdmin() {
         <Card>
           <CardContent className="p-5">
             <h3 className="font-display text-base font-semibold text-text">
-              Active support grants
+              {ru ? 'Активные гранты поддержки' : 'Active support grants'}
             </h3>
             {review.activeGrants.length === 0 ? (
-              <p className="mt-2 text-sm text-text-muted">No active grants.</p>
+              <p className="mt-2 text-sm text-text-muted">
+                {ru ? 'Нет активных грантов.' : 'No active grants.'}
+              </p>
             ) : (
               <ul className="mt-3 space-y-2 text-sm">
                 {review.activeGrants.map((grant) => (
@@ -376,8 +507,15 @@ export function AccessReviewAdmin() {
                       {grant.wikiSlug} · {grant.grantedToName}
                     </p>
                     <p className="text-xs text-text-muted">
-                      {grant.kind.replace('_', ' ')} · {grant.reasonCode} · expires{' '}
-                      {formatDateTime(grant.expiresAt)}
+                      {ru
+                        ? grant.kind === 'break_glass'
+                          ? 'аварийный доступ'
+                          : 'стандартный доступ'
+                        : grant.kind.replace('_', ' ')}{' '}
+                      · {grant.reasonCode} ·{' '}
+                      {ru
+                        ? `истекает ${formatDateTime(grant.expiresAt)}`
+                        : `expires ${formatDateTime(grant.expiresAt)}`}
                     </p>
                   </li>
                 ))}
@@ -388,9 +526,13 @@ export function AccessReviewAdmin() {
 
         <Card>
           <CardContent className="p-5">
-            <h3 className="font-display text-base font-semibold text-text">Recent reviews</h3>
+            <h3 className="font-display text-base font-semibold text-text">
+              {ru ? 'Последние проверки' : 'Recent reviews'}
+            </h3>
             {review.recentReviews.length === 0 ? (
-              <p className="mt-2 text-sm text-text-muted">No reviews recorded yet.</p>
+              <p className="mt-2 text-sm text-text-muted">
+                {ru ? 'Проверок пока нет.' : 'No reviews recorded yet.'}
+              </p>
             ) : (
               <ul className="mt-3 space-y-3 text-sm">
                 {review.recentReviews.map((entry) => (
@@ -400,7 +542,13 @@ export function AccessReviewAdmin() {
                     </p>
                     <p className="mt-1 whitespace-pre-wrap text-text-muted">{entry.notes}</p>
                     <p className="mt-1 text-xs text-text-muted">
-                      {entry.findings.length} finding(s)
+                      {ru
+                        ? `${entry.findings.length} ${pluralize(
+                            entry.findings.length,
+                            { one: 'находка', few: 'находки', many: 'находок' },
+                            'ru',
+                          )}`
+                        : `${entry.findings.length} finding(s)`}
                     </p>
                   </li>
                 ))}

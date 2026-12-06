@@ -6,11 +6,45 @@ import { useEffect, useState } from 'react';
 import type { SupportView } from '@kuroha/contracts';
 import { Alert, Badge, Card, CardContent, Skeleton } from '@kuroha/ui';
 
+import type { Locale } from '@/lib/i18n';
 import { getSupportView } from '@/lib/platform-api';
 
 import { formatDateTime, statusVariant, tableClassName, thClassName } from './platform-shared';
 
-export function SupportViewPanel({ wikiId }: { wikiId: string }) {
+function tenantStatusLabel(status: string, ru: boolean): string {
+  switch (status) {
+    case 'active':
+      return ru ? 'активен' : 'active';
+    case 'suspended':
+      return ru ? 'приостановлен' : 'suspended';
+    case 'archived':
+      return ru ? 'в архиве' : 'archived';
+    case 'draft':
+      return ru ? 'черновик' : 'draft';
+    case 'deletion_pending':
+      return ru ? 'удаление запланировано' : 'deletion pending';
+    case 'deleted':
+      return ru ? 'удалён' : 'deleted';
+    default:
+      return status;
+  }
+}
+
+function visibilityLabel(visibility: string, ru: boolean): string {
+  switch (visibility) {
+    case 'public':
+      return ru ? 'публичная' : 'public';
+    case 'unlisted':
+      return ru ? 'скрытая' : 'unlisted';
+    case 'private':
+      return ru ? 'приватная' : 'private';
+    default:
+      return visibility;
+  }
+}
+
+export function SupportViewPanel({ wikiId, locale = 'en' }: { wikiId: string; locale?: Locale }) {
+  const ru = locale === 'ru';
   const [view, setView] = useState<SupportView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +58,13 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
         if (active) setView(next);
       } catch (caught) {
         if (active) {
-          setError(caught instanceof Error ? caught.message : 'The support view could not load.');
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : ru
+                ? 'Не удалось загрузить просмотр поддержки.'
+                : 'The support view could not load.',
+          );
         }
       } finally {
         if (active) setLoading(false);
@@ -34,7 +74,7 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
     return () => {
       active = false;
     };
-  }, [wikiId]);
+  }, [wikiId, ru]);
 
   if (loading && !view) {
     return (
@@ -53,7 +93,7 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
           href="/platform/support"
           className="text-sm text-accent-text underline underline-offset-4"
         >
-          Back to support access
+          {ru ? 'Назад к доступу поддержки' : 'Back to support access'}
         </Link>
       </div>
     );
@@ -69,29 +109,43 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
               href="/platform/support"
               className="text-accent-text underline underline-offset-4"
             >
-              Support access
+              {ru ? 'Доступ поддержки' : 'Support access'}
             </Link>{' '}
-            / read-only view
+            / {ru ? 'просмотр только для чтения' : 'read-only view'}
           </p>
           <h2 className="mt-1 font-display text-xl font-semibold text-text">{view.tenant.name}</h2>
           <p className="mt-1 text-sm text-text-muted">
-            {view.tenant.slug} · {view.tenant.status} · {view.tenant.visibility}
+            {view.tenant.slug} · {tenantStatusLabel(view.tenant.status, ru)} ·{' '}
+            {visibilityLabel(view.tenant.visibility, ru)}
           </p>
         </div>
-        <Badge variant="warning">{view.grant.kind.replace('_', ' ')} access</Badge>
+        <Badge variant="warning">
+          {view.grant.kind === 'break_glass'
+            ? ru
+              ? 'аварийный доступ'
+              : 'break-glass access'
+            : ru
+              ? 'стандартный доступ'
+              : 'standard access'}
+        </Badge>
       </div>
 
       <Alert variant="warning">
-        Read-only surface. This view is available until {formatDateTime(view.grant.expiresAt)} under
-        grant {view.grant.reasonCode}. Every access is audited.
+        {ru
+          ? `Только чтение. Просмотр доступен до ${formatDateTime(
+              view.grant.expiresAt,
+            )} по гранту ${view.grant.reasonCode}. Каждый доступ фиксируется в аудите.`
+          : `Read-only surface. This view is available until ${formatDateTime(
+              view.grant.expiresAt,
+            )} under grant ${view.grant.reasonCode}. Every access is audited.`}
       </Alert>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ['Owner', view.tenant.ownerEmail],
-          ['Members', view.tenant.memberCount],
-          ['Pages', view.tenant.pageCount],
-          ['Open reports', view.tenant.openReportCount],
+          [ru ? 'Владелец' : 'Owner', view.tenant.ownerEmail],
+          [ru ? 'Участники' : 'Members', view.tenant.memberCount],
+          [ru ? 'Страницы' : 'Pages', view.tenant.pageCount],
+          [ru ? 'Открытые жалобы' : 'Open reports', view.tenant.openReportCount],
         ].map(([label, value]) => (
           <Card key={String(label)}>
             <CardContent className="p-4">
@@ -105,14 +159,16 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardContent className="p-0">
-            <h3 className="p-5 pb-2 font-display text-base font-semibold text-text">Members</h3>
+            <h3 className="p-5 pb-2 font-display text-base font-semibold text-text">
+              {ru ? 'Участники' : 'Members'}
+            </h3>
             <div className="max-h-80 overflow-auto">
               <table className={tableClassName}>
                 <thead>
                   <tr>
-                    <th className={thClassName}>User</th>
-                    <th className={thClassName}>Status</th>
-                    <th className={thClassName}>Roles</th>
+                    <th className={thClassName}>{ru ? 'Пользователь' : 'User'}</th>
+                    <th className={thClassName}>{ru ? 'Статус' : 'Status'}</th>
+                    <th className={thClassName}>{ru ? 'Роли' : 'Roles'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,15 +195,15 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
         <Card>
           <CardContent className="p-0">
             <h3 className="p-5 pb-2 font-display text-base font-semibold text-text">
-              Pages (titles only)
+              {ru ? 'Страницы (только заголовки)' : 'Pages (titles only)'}
             </h3>
             <div className="max-h-80 overflow-auto">
               <table className={tableClassName}>
                 <thead>
                   <tr>
-                    <th className={thClassName}>Title</th>
-                    <th className={thClassName}>Status</th>
-                    <th className={thClassName}>Updated</th>
+                    <th className={thClassName}>{ru ? 'Заголовок' : 'Title'}</th>
+                    <th className={thClassName}>{ru ? 'Статус' : 'Status'}</th>
+                    <th className={thClassName}>{ru ? 'Обновлено' : 'Updated'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -169,7 +225,7 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
               </table>
             </div>
             {view.pages.length === 0 ? (
-              <p className="p-5 text-sm text-text-muted">No pages.</p>
+              <p className="p-5 text-sm text-text-muted">{ru ? 'Нет страниц.' : 'No pages.'}</p>
             ) : null}
           </CardContent>
         </Card>
@@ -178,15 +234,33 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardContent className="p-5">
-            <h3 className="font-display text-base font-semibold text-text">Community settings</h3>
+            <h3 className="font-display text-base font-semibold text-text">
+              {ru ? 'Настройки сообщества' : 'Community settings'}
+            </h3>
             <dl className="mt-3 space-y-2 text-sm">
               <div className="flex justify-between gap-2">
-                <dt>Discussions</dt>
-                <dd>{view.communitySettings.discussionsEnabled ? 'Enabled' : 'Disabled'}</dd>
+                <dt>{ru ? 'Обсуждения' : 'Discussions'}</dt>
+                <dd>
+                  {view.communitySettings.discussionsEnabled
+                    ? ru
+                      ? 'Включены'
+                      : 'Enabled'
+                    : ru
+                      ? 'Отключены'
+                      : 'Disabled'}
+                </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt>Reports</dt>
-                <dd>{view.communitySettings.reportsEnabled ? 'Enabled' : 'Disabled'}</dd>
+                <dt>{ru ? 'Жалобы' : 'Reports'}</dt>
+                <dd>
+                  {view.communitySettings.reportsEnabled
+                    ? ru
+                      ? 'Включены'
+                      : 'Enabled'
+                    : ru
+                      ? 'Отключены'
+                      : 'Disabled'}
+                </dd>
               </div>
             </dl>
           </CardContent>
@@ -194,9 +268,13 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
 
         <Card>
           <CardContent className="p-5">
-            <h3 className="font-display text-base font-semibold text-text">Domains</h3>
+            <h3 className="font-display text-base font-semibold text-text">
+              {ru ? 'Домены' : 'Domains'}
+            </h3>
             {view.domains.length === 0 ? (
-              <p className="mt-2 text-sm text-text-muted">No custom domains.</p>
+              <p className="mt-2 text-sm text-text-muted">
+                {ru ? 'Нет пользовательских доменов.' : 'No custom domains.'}
+              </p>
             ) : (
               <ul className="mt-2 space-y-1 text-sm">
                 {view.domains.map((domain) => (
@@ -213,16 +291,16 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
       <Card>
         <CardContent className="p-0">
           <h3 className="p-5 pb-2 font-display text-base font-semibold text-text">
-            Recent audit events
+            {ru ? 'Последние события аудита' : 'Recent audit events'}
           </h3>
           <div className="overflow-x-auto">
             <table className={tableClassName}>
               <thead>
                 <tr>
-                  <th className={thClassName}>Time</th>
-                  <th className={thClassName}>Action</th>
-                  <th className={thClassName}>Actor</th>
-                  <th className={thClassName}>Reason</th>
+                  <th className={thClassName}>{ru ? 'Время' : 'Time'}</th>
+                  <th className={thClassName}>{ru ? 'Действие' : 'Action'}</th>
+                  <th className={thClassName}>{ru ? 'Актор' : 'Actor'}</th>
+                  <th className={thClassName}>{ru ? 'Причина' : 'Reason'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -230,7 +308,7 @@ export function SupportViewPanel({ wikiId }: { wikiId: string }) {
                   <tr key={event.id} className="border-b border-border last:border-0">
                     <td className="px-3 py-2 text-text-muted">{formatDateTime(event.createdAt)}</td>
                     <td className="px-3 py-2 font-mono text-xs">{event.action}</td>
-                    <td className="px-3 py-2">{event.actorEmail ?? 'system'}</td>
+                    <td className="px-3 py-2">{event.actorEmail ?? (ru ? 'система' : 'system')}</td>
                     <td className="px-3 py-2 text-text-muted">{event.reason ?? '—'}</td>
                   </tr>
                 ))}
