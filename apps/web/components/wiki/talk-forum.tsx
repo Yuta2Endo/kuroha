@@ -15,14 +15,28 @@ import {
   reportContent,
 } from '@/lib/community-api';
 
+type Locale = 'en' | 'ru';
+
 const REASONS = [
-  { value: 'spam', label: 'Spam' },
-  { value: 'abuse', label: 'Abuse' },
-  { value: 'harassment', label: 'Harassment' },
-  { value: 'misinformation', label: 'Misinformation' },
-  { value: 'off_topic', label: 'Off topic' },
-  { value: 'other', label: 'Other' },
+  { value: 'spam', label: 'Spam', ru: 'Спам' },
+  { value: 'abuse', label: 'Abuse', ru: 'Оскорбления' },
+  { value: 'harassment', label: 'Harassment', ru: 'Травля' },
+  { value: 'misinformation', label: 'Misinformation', ru: 'Дезинформация' },
+  { value: 'off_topic', label: 'Off topic', ru: 'Не по теме' },
+  { value: 'other', label: 'Other', ru: 'Другое' },
 ];
+
+function replyWord(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) {
+    return 'ответ';
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return 'ответа';
+  }
+  return 'ответов';
+}
 
 function formatDate(value: string): string {
   return new Date(value).toISOString().slice(0, 10);
@@ -32,13 +46,16 @@ function ReportForm({
   wikiId,
   targetType,
   targetId,
+  locale = 'en',
   onReported,
 }: {
   wikiId: string;
   targetType: 'thread' | 'post';
   targetId: string;
+  locale?: Locale;
   onReported: (message: string) => void;
 }) {
+  const ru = locale === 'ru';
   const id = useId();
   const [reasonCode, setReasonCode] = useState('spam');
   const [reasonText, setReasonText] = useState('');
@@ -51,9 +68,19 @@ function ReportForm({
     try {
       await reportContent({ wikiId, targetType, targetId, reasonCode, reasonText });
       setReasonText('');
-      onReported('Report submitted. Moderators will review it.');
+      onReported(
+        ru
+          ? 'Жалоба отправлена. Модераторы рассмотрят её.'
+          : 'Report submitted. Moderators will review it.',
+      );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The report could not be submitted.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось отправить жалобу.'
+            : 'The report could not be submitted.',
+      );
     } finally {
       setBusy(false);
     }
@@ -62,12 +89,12 @@ function ReportForm({
   return (
     <details className="mt-3 text-sm">
       <summary className="cursor-pointer rounded-sm text-text-muted underline-offset-4 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        Report
+        {ru ? 'Пожаловаться' : 'Report'}
       </summary>
       <div className="mt-3 space-y-3 rounded-[var(--radius-control)] border border-border bg-surface-2 p-4">
         <div>
           <label htmlFor={`${id}-reason`} className="text-sm font-medium text-text">
-            Reason
+            {ru ? 'Причина' : 'Reason'}
           </label>
           <select
             id={`${id}-reason`}
@@ -77,13 +104,13 @@ function ReportForm({
           >
             {REASONS.map((reason) => (
               <option key={reason.value} value={reason.value}>
-                {reason.label}
+                {ru ? reason.ru : reason.label}
               </option>
             ))}
           </select>
         </div>
         <Textarea
-          label="Details (optional)"
+          label={ru ? 'Детали (необязательно)' : 'Details (optional)'}
           value={reasonText}
           onChange={(event) => setReasonText(event.target.value)}
           maxLength={1000}
@@ -91,7 +118,7 @@ function ReportForm({
         />
         {error ? <Alert variant="danger">{error}</Alert> : null}
         <Button size="sm" variant="secondary" onClick={() => void submit()} isLoading={busy}>
-          Submit report
+          {ru ? 'Отправить жалобу' : 'Submit report'}
         </Button>
       </div>
     </details>
@@ -101,12 +128,15 @@ function ReportForm({
 function ReplyForm({
   wikiId,
   threadId,
+  locale = 'en',
   onReplied,
 }: {
   wikiId: string;
   threadId: string;
+  locale?: Locale;
   onReplied: (message: string) => void;
 }) {
+  const ru = locale === 'ru';
   const id = useId();
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -118,9 +148,15 @@ function ReplyForm({
     try {
       await createDiscussionPost(wikiId, threadId, body);
       setBody('');
-      onReplied('Reply posted.');
+      onReplied(ru ? 'Ответ опубликован.' : 'Reply posted.');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The reply could not be posted.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось опубликовать ответ.'
+            : 'The reply could not be posted.',
+      );
     } finally {
       setBusy(false);
     }
@@ -130,7 +166,7 @@ function ReplyForm({
     <div className="mt-4 border-t border-border pt-4">
       <Textarea
         id={`${id}-reply`}
-        label="Reply"
+        label={ru ? 'Ответ' : 'Reply'}
         value={body}
         onChange={(event) => setBody(event.target.value)}
         maxLength={20000}
@@ -145,7 +181,7 @@ function ReplyForm({
         isLoading={busy}
         disabled={body.trim().length === 0}
       >
-        Post reply
+        {ru ? 'Опубликовать ответ' : 'Post reply'}
       </Button>
     </div>
   );
@@ -155,11 +191,13 @@ function PostItem({
   post,
   wikiId,
   signedIn,
+  locale = 'en',
   onChanged,
 }: {
   post: DiscussionPost;
   wikiId: string;
   signedIn: boolean;
+  locale?: Locale;
   onChanged: (message: string) => void;
 }) {
   return (
@@ -176,7 +214,13 @@ function PostItem({
         dangerouslySetInnerHTML={{ __html: post.bodyHtml }}
       />
       {signedIn ? (
-        <ReportForm wikiId={wikiId} targetType="post" targetId={post.id} onReported={onChanged} />
+        <ReportForm
+          wikiId={wikiId}
+          targetType="post"
+          targetId={post.id}
+          locale={locale}
+          onReported={onChanged}
+        />
       ) : null}
     </li>
   );
@@ -188,13 +232,16 @@ export function TalkForum({
   pageId,
   pageSlug,
   initialForum,
+  locale = 'en',
 }: {
   wikiId: string;
   wikiSlug: string;
   pageId: string;
   pageSlug: string;
   initialForum: DiscussionForum;
+  locale?: Locale;
 }) {
+  const ru = locale === 'ru';
   const { data: session } = authClient.useSession();
   const [forum, setForum] = useState(initialForum);
   const [title, setTitle] = useState('');
@@ -217,10 +264,16 @@ export function TalkForum({
       await createDiscussionThread(wikiId, { pageId, title, body });
       setTitle('');
       setBody('');
-      setNotice('Thread created.');
+      setNotice(ru ? 'Обсуждение создано.' : 'Thread created.');
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The thread could not be created.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось создать обсуждение.'
+            : 'The thread could not be created.',
+      );
     } finally {
       setBusy(false);
     }
@@ -232,14 +285,22 @@ export function TalkForum({
     try {
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Discussions could not be refreshed.');
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : ru
+            ? 'Не удалось обновить обсуждения.'
+            : 'Discussions could not be refreshed.',
+      );
     }
   }
 
   if (!forum.settings.discussionsEnabled) {
     return (
       <Alert variant="info">
-        Discussions are disabled for this Wiki. Public articles remain readable.
+        {ru
+          ? 'Обсуждения в этой вики отключены. Публичные статьи остаются доступными для чтения.'
+          : 'Discussions are disabled for this Wiki. Public articles remain readable.'}
       </Alert>
     );
   }
@@ -253,10 +314,12 @@ export function TalkForum({
         <CardContent className="p-5 sm:p-6">
           <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-text">
             <MessageSquare className="size-5" aria-hidden="true" />
-            Start a discussion
+            {ru ? 'Начать обсуждение' : 'Start a discussion'}
           </h2>
           <p className="mt-1 text-sm text-text-muted">
-            Wiki members can start threads and reply. Public visitors can read visible discussions.
+            {ru
+              ? 'Участники вики могут создавать темы и отвечать. Публичные посетители видят открытые обсуждения.'
+              : 'Wiki members can start threads and reply. Public visitors can read visible discussions.'}
           </p>
           {!signedIn ? (
             <p className="mt-4 text-sm">
@@ -264,15 +327,15 @@ export function TalkForum({
                 href={`/login?next=${encodeURIComponent(`/w/${wikiSlug}/talk/${pageSlug}`)}`}
                 className="text-accent-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                Sign in
+                {ru ? 'Войти' : 'Sign in'}
               </Link>{' '}
-              to participate.
+              {ru ? 'чтобы участвовать.' : 'to participate.'}
             </p>
           ) : (
             <div className="mt-4 space-y-4">
               <Input
                 id={`${formId}-title`}
-                label="Thread title"
+                label={ru ? 'Заголовок темы' : 'Thread title'}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={200}
@@ -280,7 +343,7 @@ export function TalkForum({
               />
               <Textarea
                 id={`${formId}-body`}
-                label="Opening message"
+                label={ru ? 'Первое сообщение' : 'Opening message'}
                 value={body}
                 onChange={(event) => setBody(event.target.value)}
                 maxLength={20000}
@@ -292,7 +355,7 @@ export function TalkForum({
                 isLoading={busy}
                 disabled={title.trim().length === 0 || body.trim().length === 0}
               >
-                Create thread
+                {ru ? 'Создать тему' : 'Create thread'}
               </Button>
             </div>
           )}
@@ -301,11 +364,14 @@ export function TalkForum({
 
       <section aria-labelledby="talk-threads">
         <h2 id="talk-threads" className="font-display text-2xl font-semibold text-text">
-          Discussions <span className="text-text-subtle">({forum.threads.length})</span>
+          {ru ? 'Обсуждения' : 'Discussions'}{' '}
+          <span className="text-text-subtle">({forum.threads.length})</span>
         </h2>
         {forum.threads.length === 0 ? (
           <p className="mt-3 text-sm text-text-muted">
-            No discussions yet. Start the first thread above.
+            {ru
+              ? 'Обсуждений пока нет. Начните первую тему выше.'
+              : 'No discussions yet. Start the first thread above.'}
           </p>
         ) : (
           <ul className="mt-4 space-y-5">
@@ -317,6 +383,7 @@ export function TalkForum({
                       thread={thread}
                       wikiId={wikiId}
                       signedIn={signedIn}
+                      locale={locale}
                       onChanged={handleChanged}
                     />
                     <div
@@ -325,27 +392,42 @@ export function TalkForum({
                       dangerouslySetInnerHTML={{ __html: thread.bodyHtml }}
                     />
                     {thread.posts.length > 0 ? (
-                      <ul className="mt-5 space-y-3" aria-label={`Replies to ${thread.title}`}>
+                      <ul
+                        className="mt-5 space-y-3"
+                        aria-label={
+                          ru ? `Ответы на «${thread.title}»` : `Replies to ${thread.title}`
+                        }
+                      >
                         {thread.posts.map((post) => (
                           <PostItem
                             key={post.id}
                             post={post}
                             wikiId={wikiId}
                             signedIn={signedIn}
+                            locale={locale}
                             onChanged={handleChanged}
                           />
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-4 text-sm text-text-muted">No replies yet.</p>
+                      <p className="mt-4 text-sm text-text-muted">
+                        {ru ? 'Ответов пока нет.' : 'No replies yet.'}
+                      </p>
                     )}
                     {signedIn && thread.status === 'visible' ? (
-                      <ReplyForm wikiId={wikiId} threadId={thread.id} onReplied={handleChanged} />
+                      <ReplyForm
+                        wikiId={wikiId}
+                        threadId={thread.id}
+                        locale={locale}
+                        onReplied={handleChanged}
+                      />
                     ) : null}
                     {thread.status === 'locked' ? (
                       <p className="mt-4 flex items-center gap-2 text-sm text-text-muted">
                         <ShieldAlert className="size-4" aria-hidden="true" />
-                        This thread is locked. New replies are disabled.
+                        {ru
+                          ? 'Тема закрыта. Новые ответы отключены.'
+                          : 'This thread is locked. New replies are disabled.'}
                       </p>
                     ) : null}
                   </CardContent>
@@ -363,24 +445,29 @@ function ThreadHeader({
   thread,
   wikiId,
   signedIn,
+  locale = 'en',
   onChanged,
 }: {
   thread: DiscussionThread;
   wikiId: string;
   signedIn: boolean;
+  locale?: Locale;
   onChanged: (message: string) => void;
 }) {
+  const ru = locale === 'ru';
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-display text-xl font-semibold text-text">{thread.title}</h3>
-          {thread.pinned ? <Badge variant="accent">Pinned</Badge> : null}
-          {thread.status === 'locked' ? <Badge variant="warning">Locked</Badge> : null}
+          {thread.pinned ? <Badge variant="accent">{ru ? 'Закреплено' : 'Pinned'}</Badge> : null}
+          {thread.status === 'locked' ? (
+            <Badge variant="warning">{ru ? 'Закрыто' : 'Locked'}</Badge>
+          ) : null}
         </div>
         <p className="mt-1 text-xs text-text-subtle">
           {thread.authorName} · {formatDate(thread.createdAt)} · {thread.postCount}{' '}
-          {thread.postCount === 1 ? 'reply' : 'replies'}
+          {ru ? replyWord(thread.postCount) : thread.postCount === 1 ? 'reply' : 'replies'}
         </p>
       </div>
       {signedIn ? (
@@ -388,6 +475,7 @@ function ThreadHeader({
           wikiId={wikiId}
           targetType="thread"
           targetId={thread.id}
+          locale={locale}
           onReported={onChanged}
         />
       ) : null}

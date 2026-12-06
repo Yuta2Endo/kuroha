@@ -68,6 +68,7 @@ export default async function TalkPage({ params }: TalkPageProps) {
             pageId={page.id}
             pageSlug={pageSlug}
             initialForum={forum}
+            locale={locale}
           />
         </div>
       </Container>
